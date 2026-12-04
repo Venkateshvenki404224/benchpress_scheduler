@@ -18,7 +18,7 @@
     <img width="1400" alt="Benchpress Scheduler: the host dashboard on a laptop and the booking page on a phone" src=".github/screenshots/hero.png">
 </div>
 
-[Key Features](#key-features) - [Install](#getting-started-production) - [Roles](#roles) - [Try it with demo data](#demo-data) - [Integrations](#integrations)
+[Key Features](#key-features) - [User guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki) - [Install](#getting-started-production) - [Roles](#roles) - [Try it with demo data](#demo-data) - [Integrations](#integrations)
 
 </div>
 

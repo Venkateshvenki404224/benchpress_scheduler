@@ -1,0 +1,27 @@
+[project]
+name = "benchpress_scheduler"
+authors = [
+    { name = "Benchpress", email = "dev@benchpress.example.com"}
+]
+description = "Scheduling for meetings and appointments: event types, availability, public booking pages, calendar and CRM integrations."
+requires-python = ">=3.14"
+readme = "README.md"
+dynamic = ["version"]
+license = { text = "MIT" }
+# No runtime dependency beyond Frappe itself (requests, cryptography, vobject and werkzeug come with it).
+dependencies = []
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"

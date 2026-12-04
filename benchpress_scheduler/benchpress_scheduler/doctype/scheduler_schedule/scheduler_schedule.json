@@ -1,0 +1,119 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Schedule",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 09:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "istable": 0,
+ "issingle": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "host",
+   "fieldtype": "Link",
+   "label": "Host",
+   "options": "Scheduler Host",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "timezone",
+   "fieldtype": "Data",
+   "label": "Time zone",
+   "reqd": 1,
+   "default": "UTC"
+  },
+  {
+   "fieldname": "is_default",
+   "fieldtype": "Check",
+   "label": "Default schedule",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_demo",
+   "fieldtype": "Check",
+   "label": "Demo data",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "hours_sb",
+   "fieldtype": "Section Break",
+   "label": "Weekly hours"
+  },
+  {
+   "fieldname": "hours",
+   "fieldtype": "Table",
+   "label": "Weekly hours",
+   "options": "Scheduler Schedule Hours"
+  },
+  {
+   "fieldname": "ovr_sb",
+   "fieldtype": "Section Break",
+   "label": "Date overrides"
+  },
+  {
+   "fieldname": "overrides",
+   "fieldtype": "Table",
+   "label": "Date overrides",
+   "options": "Scheduler Date Override"
+  }
+ ],
+ "field_order": [
+  "host",
+  "title",
+  "timezone",
+  "is_default",
+  "is_demo",
+  "hours_sb",
+  "hours",
+  "ovr_sb",
+  "overrides"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Scheduler Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Scheduler Host",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "title",
+ "show_title_field_in_link": 1
+}

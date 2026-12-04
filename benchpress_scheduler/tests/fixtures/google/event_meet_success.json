@@ -1,0 +1,29 @@
+{
+  "kind": "calendar#event",
+  "id": "bpFAKE",
+  "status": "confirmed",
+  "organizer": {
+    "email": "demo.host1@example.com",
+    "self": true
+  },
+  "summary": "Intro call with Demo Invitee",
+  "hangoutLink": "https://meet.google.com/fake-abcd-efg",
+  "conferenceData": {
+    "createRequest": {
+      "requestId": "bk_1",
+      "status": {
+        "statusCode": "success"
+      },
+      "conferenceSolutionKey": {
+        "type": "hangoutsMeet"
+      }
+    },
+    "entryPoints": [
+      {
+        "entryPointType": "video",
+        "uri": "https://meet.google.com/fake-abcd-efg",
+        "label": "meet.google.com/fake-abcd-efg"
+      }
+    ]
+  }
+}

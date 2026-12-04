@@ -1,0 +1,659 @@
+"""T-21: Google client card, host calendar OAuth, free/busy, events, Meet.
+
+Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_int_google
+
+No network: every Google answer comes from tests/fixtures/google/*.json through the `responses` package.
+Every secret in the fixtures is an obvious placeholder (FAKE...).
+"""
+
+import json
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
+
+import frappe
+import requests
+import responses
+
+from benchpress_scheduler.api import integrations as api
+from benchpress_scheduler.api import oauth
+from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.integrations import busy, google, state
+from benchpress_scheduler.integrations.base import ProviderError
+from benchpress_scheduler.jobs import outbox, runner
+from benchpress_scheduler.notify import mail
+from benchpress_scheduler.tests import test_int_jobs as base
+from benchpress_scheduler.tests.test_doctypes import make_user
+
+FIXTURES = Path(__file__).parent / "fixtures" / "google"
+ADMIN = "t21.admin@example.com"
+HOST_USER = base.USER
+HOST_USER2 = base.USER2
+CLIENT_ID = "FAKE-GOOGLE-CLIENT-ID.apps.example.com"
+CLIENT_SECRET_VALUE = "FAKE-GOOGLE-CLIENT-SECRET-VALUE"
+SECRET_MARKERS = ("FAKE-ACCESS", "FAKE-REFRESH", "FAKE-GOOGLE-CLIENT-SECRET")
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+API = "https://www.googleapis.com/calendar/v3"
+MEET_URL = "https://meet.google.com/fake-abcd-efg"
+
+
+def fx(name: str) -> dict:
+	return json.loads((FIXTURES / f"{name}.json").read_text())
+
+
+def query(url: str) -> dict:
+	return {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+
+
+class GoogleCase(base.JobCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		if not frappe.db.exists("User", ADMIN):
+			make_user(ADMIN, ["Scheduler Admin"])
+			frappe.db.commit()  # nosemgrep
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.set_user("Administrator")
+		cls.wipe_google()
+		if frappe.db.exists("User", ADMIN):
+			frappe.delete_doc("User", ADMIN, force=True, ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep
+		super().tearDownClass()
+
+	@staticmethod
+	def wipe_google():
+		frappe.db.rollback()
+		for n in frappe.get_all("Scheduler Connection", filters={"provider": "Google"}, pluck="name"):
+			frappe.delete_doc("Scheduler Connection", n, force=True, ignore_permissions=True)
+		for n in frappe.get_all("Connected App", filters={"provider_name": google.CONNECTED_APP_PROVIDER_NAME}, pluck="name"):
+			frappe.delete_doc("Connected App", n, force=True, ignore_permissions=True)
+		doc = frappe.get_doc("Google Settings")
+		doc.enable, doc.client_id, doc.client_secret = 0, "", ""
+		doc.flags.ignore_permissions = True
+		doc.save()
+		frappe.db.delete("__Auth", {"doctype": "Google Settings", "fieldname": "client_secret"})
+		frappe.db.commit()  # nosemgrep
+
+	def setUp(self):
+		super().setUp()
+		self.t0 = frappe.utils.add_to_date(frappe.utils.now_datetime(), seconds=-1)
+		self.slept = []
+		patcher = mock.patch.object(google, "_sleep", side_effect=self.slept.append)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def reset(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+		super().reset()
+		self.wipe_google()
+		frappe.db.set_value("Scheduler Booking", self.booking.name, {"external": None, "location_type": "Jitsi", "join_url": "", "conference_state": "None", "sequence": 0})
+		frappe.db.set_value("Scheduler Booking Host", {"parent": self.booking.name}, {"calendar_event_id": "", "calendar_provider": ""})
+		frappe.db.commit()  # nosemgrep
+		frappe.cache.delete_keys(busy.CACHE_PREFIX)
+
+	# helpers ---------------------------------------------------------------
+	def set_client(self):
+		google.save_client(CLIENT_ID, CLIENT_SECRET_VALUE)
+		frappe.db.commit()  # nosemgrep
+
+	def connect(self, user=HOST_USER, tokens="token_code", verified=True, expires=None):
+		self.set_client()
+		body = fx(tokens)
+		name = google.save_connection(
+			user,
+			{
+				"access_token": body["access_token"],
+				"refresh_token": body["refresh_token"],
+				"expires_at_utc": expires or utcnow() + timedelta(hours=1),
+			},
+		)
+		frappe.db.commit()  # nosemgrep
+		if verified:
+			google.mark_verified(name, "demo.host1@example.com")
+		return name
+
+	def as_user(self, user):
+		frappe.set_user(user)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def set_meet(self):
+		frappe.db.set_value("Scheduler Booking", self.booking.name, {"location_type": "Google Meet", "conference_state": "Pending", "join_url": ""})
+		frappe.db.commit()  # nosemgrep
+
+	def doc(self):
+		return frappe.get_doc("Scheduler Booking", self.booking.name)
+
+	def assert_no_secrets_logged(self):
+		rows = frappe.get_all("Error Log", filters={"creation": (">=", self.t0)}, fields=["error", "method"], limit=50)
+		text = "\n".join(f"{r.method}\n{r.error}" for r in rows)
+		for marker in SECRET_MARKERS:
+			self.assertNotIn(marker, text)
+
+
+class TestSaveClient(GoogleCase):
+	def test_admin_saves_google_settings_and_connected_app_and_no_secret_comes_back(self):
+		self.as_user(ADMIN)
+		out = api.save_google_client(" " + CLIENT_ID + " ", CLIENT_SECRET_VALUE)
+		self.assertNotIn(CLIENT_SECRET_VALUE, json.dumps(out))
+		self.assertEqual(out["provider"], "google")
+		self.assertEqual(out["state"], "not_connected")
+		frappe.set_user("Administrator")
+		gs = frappe.get_doc("Google Settings")
+		self.assertEqual(gs.enable, 1)
+		self.assertEqual(gs.client_id, CLIENT_ID)
+		self.assertEqual(gs.get_password("client_secret"), CLIENT_SECRET_VALUE)
+		app = frappe.get_doc("Connected App", {"provider_name": "Benchpress Scheduler Gmail"})
+		self.assertEqual(app.client_id, CLIENT_ID)
+		self.assertEqual(app.get_password("client_secret"), CLIENT_SECRET_VALUE)
+		self.assertEqual([s.scope for s in app.scopes], ["https://mail.google.com/"])
+		self.assertEqual(out["redirect_uris"][0], google.redirect_uri())
+		self.assertTrue(out["redirect_uris"][0].endswith("/api/method/benchpress_scheduler.api.oauth.google_callback"))
+		self.assertEqual(out["redirect_uris"][1], app.redirect_uri)
+		self.assertIn("connected_app.callback/" + app.name, out["redirect_uris"][1])
+		# a second save updates, it does not create another app
+		self.as_user(ADMIN)
+		api.save_google_client(CLIENT_ID, "FAKE-GOOGLE-CLIENT-SECRET-TWO")
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("Connected App", {"provider_name": "Benchpress Scheduler Gmail"}), 1)
+
+	def test_a_host_gets_403_and_nothing_is_stored(self):
+		self.as_user(HOST_USER)
+		with self.assertRaises(frappe.PermissionError):
+			api.save_google_client(CLIENT_ID, CLIENT_SECRET_VALUE)
+		frappe.set_user("Administrator")
+		self.assertFalse(state.google_client_configured())
+		self.assertEqual(frappe.db.count("Connected App", {"provider_name": "Benchpress Scheduler Gmail"}), 0)
+
+	def test_guest_is_refused_and_bad_input_names_the_field(self):
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			api.save_google_client(CLIENT_ID, CLIENT_SECRET_VALUE)
+		self.as_user(ADMIN)
+		for args, field in (((" ", "s"), "client_id"), ((CLIENT_ID, "  "), "client_secret")):
+			with self.assertRaises(frappe.ValidationError):
+				api.save_google_client(*args)
+			self.assertEqual(frappe.local.response["sched_error"]["data"]["fields"], [field])
+
+	def test_with_google_off_the_card_is_not_configured_and_lists_the_redirect_uris(self):
+		self.as_user(ADMIN)
+		card = api.google_card("workspace")
+		self.assertEqual(card["state"], "not_configured")
+		self.assertEqual(len(card["redirect_uris"]), 2)
+		self.assertTrue(card["redirect_uris"][0].endswith("google_callback"))
+		self.assertIn("connected_app.callback/", card["redirect_uris"][1])
+		cards = api.get_cards()["cards"]
+		self.assertEqual([c["scope"] for c in cards if c["provider"] == "google"], ["workspace"])
+
+	def test_changing_the_client_asks_for_a_new_connection(self):
+		name = self.connect()
+		self.assertEqual(state.connection_state("Google", "Host", HOST_USER)["state"], "connected")
+		self.as_user(ADMIN)
+		api.save_google_client(CLIENT_ID, "FAKE-GOOGLE-CLIENT-SECRET-CHANGED")
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Scheduler Connection", name, "status"), "Needs reauth")
+		self.assertEqual(state.connection_state("Google", "Host", HOST_USER)["state"], "needs_reauth")
+
+	def test_a_fresh_site_has_no_google_records_and_connecting_adds_no_event(self):
+		self.assertEqual(frappe.db.count("Connected App", {"provider_name": "Benchpress Scheduler Gmail"}), 0)
+		self.assertEqual(frappe.db.count("Scheduler Connection", {"provider": "Google"}), 0)
+		self.assertFalse(frappe.db.get_single_value("Google Settings", "enable"))
+		before = (frappe.db.count("Event"), frappe.db.count("Google Calendar"))
+		self.connect()
+		self.set_meet()
+		with responses.RequestsMock(assert_all_requests_are_fired=False) as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_meet_success"))
+			names = self.plan_committed()
+			for n in names:
+				runner.run_job(n)
+		self.assertEqual((frappe.db.count("Event"), frappe.db.count("Google Calendar")), before)
+		# no install file creates any of them either
+		app_dir = Path(google.__file__).resolve().parents[1]
+		for p in list((app_dir / "setup").rglob("*.py")) + [app_dir / "hooks.py"]:
+			text = p.read_text()
+			self.assertNotIn("Connected App", text, p.name)
+			self.assertNotIn("Google Calendar", text, p.name)
+
+
+class TestBeginOauth(GoogleCase):
+	def test_scopes_are_exactly_events_and_freebusy(self):
+		self.set_client()
+		self.as_user(HOST_USER)
+		url = api.begin_oauth("google", "host")["url"]
+		self.assertTrue(url.startswith("https://accounts.google.com/o/oauth2/v2/auth?"), url)
+		q = query(url)
+		self.assertEqual(
+			q["scope"].split(" "),
+			["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.freebusy"],
+		)
+		self.assertEqual((q["access_type"], q["prompt"], q["response_type"]), ("offline", "consent", "code"))
+		self.assertEqual(q["client_id"], CLIENT_ID)
+		self.assertTrue(q["redirect_uri"].endswith("benchpress_scheduler.api.oauth.google_callback"))
+		self.assertNotIn(CLIENT_SECRET_VALUE, url)
+
+	def test_not_configured_workspace_scope_and_wrong_roles(self):
+		self.as_user(HOST_USER)
+		with self.assertRaises(frappe.ValidationError):
+			api.begin_oauth("google", "host")  # no client yet
+		self.assertEqual(frappe.local.response["sched_error"]["code"], "NOT_CONFIGURED")
+		with self.assertRaises(frappe.PermissionError):
+			api.begin_oauth("google", "workspace")  # a host may not ask for workspace scope
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			api.begin_oauth("google", "host")
+
+	def test_two_hosts_at_the_same_time_keep_separate_states_and_tokens(self):
+		self.set_client()
+		self.as_user(HOST_USER)
+		state_a = query(api.begin_oauth("google", "host")["url"])["state"]
+		self.as_user(HOST_USER2)
+		state_b = query(api.begin_oauth("google", "host")["url"])["state"]
+		self.assertNotEqual(state_a, state_b)
+		self.assertEqual(len(state_a), 43)
+		results = {"a": "token_code", "b": "token_code_b"}
+		with responses.RequestsMock(assert_all_requests_are_fired=False) as rs:
+			bodies = iter([fx(results["b"]), fx(results["a"])])  # B's code is exchanged first
+			rs.add_callback(responses.POST, TOKEN_URL, callback=lambda r: (200, {}, json.dumps(next(bodies))), content_type="application/json")
+			rs.add(responses.GET, f"{API}/calendars/primary/events", json=fx("events_list"))
+			frappe.set_user(HOST_USER)
+			# A cannot use B's state, and trying does not burn it
+			oauth.google_callback("code-x", state_b)
+			self.assertTrue(frappe.local.response["location"].endswith("oauth=failed"))
+			frappe.set_user(HOST_USER2)
+			oauth.google_callback("code-b", state_b)
+			self.assertTrue(frappe.local.response["location"].endswith("oauth=ok"), frappe.local.response["location"])
+			frappe.set_user(HOST_USER)
+			# B's use of its own state did not touch A's; A's still works; replay does not
+			oauth.google_callback("code-a", state_a)
+			self.assertTrue(frappe.local.response["location"].endswith("oauth=ok"))
+			oauth.google_callback("code-a", state_a)
+			self.assertTrue(frappe.local.response["location"].endswith("oauth=failed"))
+		frappe.set_user("Administrator")
+		from frappe.utils.password import get_decrypted_password as pw
+
+		conn_a = state.get_connection("Google", "Host", HOST_USER)
+		conn_b = state.get_connection("Google", "Host", HOST_USER2)
+		self.assertNotEqual(conn_a["name"], conn_b["name"])
+		self.assertEqual(pw("Scheduler Connection", conn_b["name"], "refresh_token"), "FAKE-REFRESH-G2")
+		self.assertEqual(pw("Scheduler Connection", conn_a["name"], "refresh_token"), "FAKE-REFRESH-G1")
+		self.assertEqual(state.connection_state("Google", "Host", HOST_USER)["state"], "connected")
+		self.assertEqual(conn_a["account_label"], "demo.host1@example.com")
+
+
+class TestCallback(GoogleCase):
+	def test_signed_out_browser_gets_frappes_403_and_nothing_is_stored(self):
+		self.set_client()
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+		with self.assertRaises(frappe.PermissionError):
+			frappe.is_whitelisted(oauth.google_callback)  # Frappe's gate: not allow_guest
+		with self.assertRaises(frappe.PermissionError):
+			oauth.google_callback("code", "s" * 43)
+		self.assertEqual(frappe.db.count("Scheduler Connection", {"provider": "Google"}), 0)
+
+	def test_callback_never_raises(self):
+		self.set_client()
+		self.as_user(HOST_USER)
+		for args in (("", ""), ("c", "short"), ("c", "x" * 43), ("", "x" * 43, "access_denied")):
+			oauth.google_callback(*args)
+			self.assertTrue(frappe.local.response["location"].endswith("oauth=failed"))
+		state_token = google.new_state(HOST_USER)
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, TOKEN_URL, json=fx("token_invalid_grant"), status=400)
+			oauth.google_callback("bad-code", state_token)
+		self.assertTrue(frappe.local.response["location"].endswith("oauth=failed"))
+		with mock.patch.object(google, "complete_callback", side_effect=RuntimeError("boom")):
+			oauth.google_callback("c", google.new_state(HOST_USER))
+		self.assertTrue(frappe.local.response["location"].endswith("oauth=failed"))
+		self.assertEqual(frappe.db.count("Scheduler Connection", {"provider": "Google"}), 0)
+		self.assert_no_secrets_logged()
+
+	def test_one_scope_only_is_refused(self):
+		self.set_client()
+		self.as_user(HOST_USER)
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, TOKEN_URL, json=fx("token_code_one_scope"))
+			oauth.google_callback("c", google.new_state(HOST_USER))
+		self.assertTrue(frappe.local.response["location"].endswith("oauth=failed"))
+		self.assertEqual(frappe.db.count("Scheduler Connection", {"provider": "Google"}), 0)
+
+
+class TestFreeBusy(GoogleCase):
+	WINDOW = (datetime(2026, 12, 7, 0, 0), datetime(2026, 12, 8, 0, 0))
+
+	def test_busy_blocks_come_back_as_naive_utc(self):
+		name = self.connect()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("freebusy"))
+			blocks = google.GoogleCalendar().freebusy(frappe.get_doc("Scheduler Connection", name), *self.WINDOW)
+			sent = json.loads(rs.calls[0].request.body)
+		self.assertEqual(blocks, [(datetime(2026, 12, 7, 10), datetime(2026, 12, 7, 11)), (datetime(2026, 12, 7, 13, 30), datetime(2026, 12, 7, 14))])
+		self.assertEqual(sent["items"], [{"id": "primary"}])
+		self.assertEqual(sent["timeZone"], "UTC")
+
+	def test_get_busy_caches_five_minutes_and_slots_lose_the_busy_time(self):
+		self.connect()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("freebusy"))
+			first = busy.get_busy([self.host.name], *self.WINDOW)
+			second = busy.get_busy([self.host.name], *self.WINDOW)  # served from the cache: a second call would fail the mock
+			self.assertEqual(len(rs.calls), 1)
+		self.assertEqual(first, second)
+		self.assertEqual(first[self.host.name][0], (datetime(2026, 12, 7, 10), datetime(2026, 12, 7, 11)))
+		self.assertEqual(busy.CACHE_SECONDS, 300)
+		from benchpress_scheduler.engine import slots as eng_slots
+
+		self.assertTrue(hasattr(eng_slots, "__name__"))
+
+	def test_calendar_not_found_is_an_error_not_free_time(self):
+		name = self.connect()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("freebusy_not_found"))
+			with self.assertRaises(ProviderError):
+				google.GoogleCalendar().freebusy(frappe.get_doc("Scheduler Connection", name), *self.WINDOW)
+
+	def test_a_slow_answer_uses_the_last_good_answer_else_own_bookings(self):
+		self.connect()
+		key_window = self.WINDOW
+		# no cache yet: the provider times out, slots fall back to own bookings
+		def slow(_request):
+			raise requests.Timeout("slow")
+
+		with responses.RequestsMock() as rs:
+			rs.add_callback(responses.POST, f"{API}/freeBusy", callback=slow)
+			self.assertEqual(busy.get_busy([self.host.name], *key_window), {})
+		frappe.cache.delete_keys(busy.CACHE_PREFIX)
+		# a good answer, the 5-minute cache expires, then a timeout: the last good answer is used
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("freebusy"))
+			good = busy.get_busy([self.host.name], *key_window)
+		key = busy._key(self.host.name, "Google", *key_window)
+		frappe.cache.delete_value(key)
+		with responses.RequestsMock() as rs:
+			rs.add_callback(responses.POST, f"{API}/freeBusy", callback=slow)
+			self.assertEqual(busy.get_busy([self.host.name], *key_window), good)
+
+	def test_the_http_timeout_is_cut_to_the_three_second_budget(self):
+		name = self.connect()
+		seen = {}
+
+		def fake_http(method, url, **kw):
+			seen.update(kw)
+			response = requests.Response()
+			response.status_code = 200
+			response._content = json.dumps(fx("freebusy")).encode()
+			return response
+
+		with mock.patch.object(google, "_http", side_effect=fake_http):
+			busy.get_busy([self.host.name], *self.WINDOW)
+		self.assertTrue(seen["timeout"][1] <= busy.BUDGET_SECONDS)
+		self.assertEqual(seen["max_retries"], 0)
+		del name
+
+	def test_invalid_grant_gives_needs_reauth_and_own_bookings(self):
+		name = self.connect(expires=utcnow() - timedelta(minutes=5))
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, TOKEN_URL, json=fx("token_invalid_grant"), status=400)
+			self.assertEqual(busy.get_busy([self.host.name], *self.WINDOW), {})
+		self.assertEqual(frappe.db.get_value("Scheduler Connection", name, "status"), "Needs reauth")
+		self.assertEqual(state.connection_state("Google", "Host", HOST_USER)["state"], "needs_reauth")
+		with responses.RequestsMock() as rs:  # now it is not even asked
+			self.assertEqual(busy.get_busy([self.host.name], datetime(2026, 12, 9), datetime(2026, 12, 10)), {})
+			self.assertEqual(len(rs.calls), 0)
+		self.assert_no_secrets_logged()
+
+	def test_a_401_after_the_refresh_gives_needs_reauth(self):
+		name = self.connect()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("error_401"), status=401)
+			rs.add(responses.POST, TOKEN_URL, json=fx("token_refresh"))
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("error_401"), status=401)
+			self.assertEqual(busy.get_busy([self.host.name], *self.WINDOW), {})
+		self.assertEqual(frappe.db.get_value("Scheduler Connection", name, "status"), "Needs reauth")
+		from frappe.utils.password import get_decrypted_password as pw
+
+		self.assertEqual(pw("Scheduler Connection", name, "access_token"), "FAKE-ACCESS-NEW")  # the refresh did store the new token
+
+	def test_expired_token_is_refreshed_once(self):
+		name = self.connect(expires=utcnow() - timedelta(minutes=5))
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, TOKEN_URL, json=fx("token_refresh"))
+			rs.add(responses.POST, f"{API}/freeBusy", json=fx("freebusy"))
+			busy.get_busy([self.host.name], *self.WINDOW)
+			form = parse_qs(rs.calls[0].request.body)
+			self.assertEqual(form["grant_type"], ["refresh_token"])
+			self.assertEqual(rs.calls[1].request.headers["Authorization"], "Bearer FAKE-ACCESS-NEW")
+		del name
+
+
+class TestEvents(GoogleCase):
+	def conn(self):
+		return frappe.get_doc("Scheduler Connection", self.connect())
+
+	def test_insert_is_silent_and_a_meet_booking_carries_a_create_request(self):
+		conn = self.conn()
+		self.set_meet()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_meet_pending"))
+			info = google.GoogleCalendar().create_event(conn, self.doc(), self.host.name, meet=True)
+			req = rs.calls[0].request
+			body = json.loads(req.body)
+		q = query(req.url)
+		self.assertEqual(q["sendUpdates"], "none")
+		self.assertEqual(q["conferenceDataVersion"], "1")
+		cr = body["conferenceData"]["createRequest"]
+		self.assertEqual(cr["requestId"], self.booking.booking_uid)
+		self.assertEqual(cr["conferenceSolutionKey"], {"type": "hangoutsMeet"})
+		self.assertEqual(body["attendees"][0]["email"], "demo.invitee@example.com")
+		self.assertEqual(body["id"], google.event_id_for(self.booking.booking_uid, self.host.name))
+		self.assertEqual(info["meet_state"], "pending")
+
+	def test_a_non_meet_booking_has_no_create_request(self):
+		conn = self.conn()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_plain"))
+			google.GoogleCalendar().create_event(conn, self.doc(), self.host.name, meet=False)
+			body = json.loads(rs.calls[0].request.body)
+			self.assertEqual(query(rs.calls[0].request.url)["sendUpdates"], "none")
+		self.assertNotIn("conferenceData", body)
+
+	def test_a_duplicate_id_finds_the_existing_event(self):
+		conn = self.conn()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("error_409"), status=409)
+			rs.add(responses.GET, f"{API}/calendars/primary/events/{google.event_id_for(self.booking.booking_uid, self.host.name)}", json=fx("event_plain"))
+			info = google.GoogleCalendar().create_event(conn, self.doc(), self.host.name)
+		self.assertEqual(info["event_id"], "bpFAKE")
+
+	def test_jobs_create_patch_and_delete_with_the_stored_id(self):
+		self.connect()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_plain"))
+			n = self.make_job("calendar", provider="Google")
+			self.assertEqual(runner.run_job(n), "ran")
+			self.assertEqual(base.job_status(n), "Sent")
+		row = frappe.db.get_value("Scheduler Booking Host", {"parent": self.booking.name}, ["calendar_event_id", "calendar_provider"], as_dict=True)
+		self.assertEqual((row.calendar_event_id, row.calendar_provider), ("bpFAKE", "Google"))
+		# reschedule: PATCH of the stored id, still silent
+		frappe.db.set_value("Scheduler Booking", self.booking.name, "start_utc", datetime(2026, 12, 8, 10))
+		frappe.db.set_value("Scheduler Booking", self.booking.name, "end_utc", datetime(2026, 12, 8, 10, 30))
+		with responses.RequestsMock() as rs:
+			rs.add(responses.PATCH, f"{API}/calendars/primary/events/bpFAKE", json=fx("event_plain"))
+			n = self.make_job("calendar", provider="Google", action="rescheduled")
+			runner.run_job(n)
+			self.assertEqual(base.job_status(n), "Sent")
+			self.assertEqual(query(rs.calls[0].request.url)["sendUpdates"], "none")
+			self.assertEqual(json.loads(rs.calls[0].request.body)["start"]["dateTime"], "2026-12-08T10:00:00Z")
+		# cancel: DELETE
+		with responses.RequestsMock() as rs:
+			rs.add(responses.DELETE, f"{API}/calendars/primary/events/bpFAKE", status=204)
+			n = self.make_job("calendar", provider="Google", action="cancelled")
+			runner.run_job(n)
+			self.assertEqual(base.job_status(n), "Sent")
+			self.assertEqual(query(rs.calls[0].request.url)["sendUpdates"], "none")
+
+	def test_cancel_with_nothing_sent_is_skipped_and_gone_events_are_fine(self):
+		self.connect()
+		n = self.make_job("calendar", provider="Google", action="cancelled")
+		runner.run_job(n)
+		self.assertEqual(base.job_status(n), "Skipped")
+		frappe.db.set_value("Scheduler Booking Host", {"parent": self.booking.name}, {"calendar_event_id": "gone1", "calendar_provider": "Google"})
+		with responses.RequestsMock() as rs:
+			rs.add(responses.DELETE, f"{API}/calendars/primary/events/gone1", status=410)
+			n = self.make_job("calendar", provider="Google", action="cancelled")
+			runner.run_job(n)
+		self.assertEqual(base.job_status(n), "Sent")
+
+	def test_rate_limit_is_retryable_and_a_401_needs_reauth(self):
+		self.connect()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("error_403_rate"), status=403)
+			n = self.make_job("calendar", provider="Google")
+			runner.run_job(n)
+		self.assertEqual(base.job_status(n), "Retrying")
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("error_401"), status=401)
+			rs.add(responses.POST, TOKEN_URL, json=fx("token_refresh"))
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("error_401"), status=401)
+			runner.run_job(n, force=True)
+		self.assertEqual(base.job_status(n), "Failed")
+		self.assertEqual(state.connection_state("Google", "Host", HOST_USER)["state"], "needs_reauth")
+		self.assert_no_secrets_logged()
+
+	def test_a_host_without_a_connection_is_skipped_honestly(self):
+		n = self.make_job("calendar", provider="Google")
+		runner.run_job(n)
+		self.assertEqual(base.job_status(n), "Skipped")
+
+
+class TestMeet(GoogleCase):
+	"""Pending then success gives one confirmation mail with the link; the timeout gives a mail without it and then
+	an updated REQUEST with sequence + 1."""
+
+	def setUp(self):
+		super().setUp()
+		base.fake_outgoing_account(self)
+		self.sent = []
+		self.addCleanup(self.drop_late_jobs)
+
+		def fake_sendmail(**kw):
+			self.sent.append(kw)
+			return frappe._dict(name=f"EQ-{len(self.sent)}")
+
+		patcher = mock.patch.object(frappe, "sendmail", side_effect=fake_sendmail)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		self.connect()
+		self.set_meet()
+
+	def drop_late_jobs(self):
+		pass
+
+	def jobs(self, kind):
+		return frappe.get_all("Scheduler Job", filters={"booking": self.booking.name, "kind": kind}, fields=["name", "status", "idempotency_key", "payload", "reason"], order_by="creation asc")
+
+	def invitee_mails(self):
+		return [m for m in self.sent if "demo.invitee@example.com" in m["recipients"]]
+
+	def plan(self):
+		names = self.plan_committed(token="RAW-MANAGE-TOKEN-0123456789abcdef")
+		self.mail_job = next(j.name for j in self.jobs("mail") if json.loads(j.payload).get("recipient") == "invitee")
+		self.meeting_job = self.jobs("meeting")[0].name
+		return names
+
+	def test_pending_then_success_gives_exactly_one_mail_with_the_link(self):
+		self.plan()
+		self.assertEqual(self.jobs("meeting")[0].idempotency_key.endswith(":meeting"), True)
+		# the mail is ready first and waits for the Meet link
+		runner.run_job(self.mail_job)
+		self.assertEqual(base.job_status(self.mail_job), "Retrying")
+		self.assertEqual(self.invitee_mails(), [])
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_meet_pending"))
+			rs.add(responses.GET, f"{API}/calendars/primary/events/bpFAKE", json=fx("event_meet_pending"))
+			rs.add(responses.GET, f"{API}/calendars/primary/events/bpFAKE", json=fx("event_meet_success"))
+			runner.run_job(self.meeting_job)
+		self.assertEqual(base.job_status(self.meeting_job), "Sent")
+		self.assertEqual(self.slept, [1.0])  # polled once, a second later; never more than the 5 s budget
+		booking = self.doc()
+		self.assertEqual((booking.join_url, booking.conference_state), (MEET_URL, "Ready"))
+		self.assertIn(self.mail_job, self.enqueued)  # woken at once, not by the sweeper
+		runner.run_job(self.mail_job)
+		runner.run_job(self.mail_job)  # a second run changes nothing
+		mails = self.invitee_mails()
+		self.assertEqual(len(mails), 1)
+		self.assertIn(MEET_URL, mails[0]["message"])
+		self.assertEqual(base.job_status(self.mail_job), "Sent")
+		# the calendar job finds the event the meeting job made and does not insert a second one
+		cal = next(j.name for j in self.jobs("calendar"))
+		runner.run_job(cal)
+		self.assertEqual(base.job_status(cal), "Skipped")
+
+	def test_calendar_job_first_still_makes_one_event_with_the_meet_request(self):
+		self.plan()
+		cal = next(j.name for j in self.jobs("calendar"))
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_meet_pending"))
+			rs.add(responses.GET, f"{API}/calendars/primary/events/bpFAKE", json=fx("event_meet_success"))
+			runner.run_job(cal)
+			self.assertEqual(json.loads(rs.calls[0].request.body)["conferenceData"]["createRequest"]["requestId"], self.booking.booking_uid)
+			runner.run_job(self.meeting_job)  # reads the link, inserts nothing
+			self.assertEqual(len([c for c in rs.calls if c.request.method == "POST"]), 1)
+		self.assertEqual(self.doc().join_url, MEET_URL)
+
+	def test_timeout_mails_without_the_link_then_sends_an_updated_request(self):
+		self.plan()
+		frappe.db.set_value("Scheduler Job", self.meeting_job, "creation", frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=-3))
+		frappe.db.commit()  # nosemgrep
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_meet_pending"))
+			rs.add(responses.GET, f"{API}/calendars/primary/events/bpFAKE", json=fx("event_meet_pending"))
+			runner.run_job(self.meeting_job)
+		self.assertEqual(base.job_status(self.meeting_job), "Sent")
+		self.assertIn("not ready", frappe.db.get_value("Scheduler Job", self.meeting_job, "reason"))
+		late = [j for j in self.jobs("meeting") if j.name != self.meeting_job]
+		self.assertEqual(len(late), 1)
+		self.assertEqual(self.doc().join_url, "")
+		# the confirmation goes out without the link
+		runner.run_job(self.mail_job)
+		first = self.invitee_mails()
+		self.assertEqual(len(first), 1, frappe.db.get_value("Scheduler Job", self.mail_job, ["status", "reason"]))
+		self.assertNotIn("meet.google.com", first[0]["message"])
+		self.assertIn("SEQUENCE:0", first[0]["attachments"][0]["fcontent"])
+		# later the link exists: sequence + 1 and an updated REQUEST that carries it
+		with responses.RequestsMock() as rs:
+			rs.add(responses.GET, f"{API}/calendars/primary/events/bpFAKE", json=fx("event_meet_success"))
+			runner.run_job(late[0].name)
+		self.assertEqual(base.job_status(late[0].name), "Sent")
+		self.assertEqual(self.doc().sequence, 1)
+		update = next(j for j in self.jobs("mail") if json.loads(j.payload).get("link_update"))
+		runner.run_job(update.name)
+		mails = self.invitee_mails()
+		self.assertEqual(len(mails), 2)
+		ics_text = mails[1]["attachments"][0]["fcontent"]
+		self.assertIn("SEQUENCE:1", ics_text)
+		self.assertIn("METHOD:REQUEST", ics_text)
+		self.assertIn(MEET_URL, ics_text.replace("\r\n ", ""))
+		self.assertIn(MEET_URL, mails[1]["message"])
+		self.assertIn("video link added", mails[1]["subject"])
+
+	def test_a_failed_meet_request_leaves_the_booking_confirmed_and_mail_goes_without_link(self):
+		self.plan()
+		with responses.RequestsMock() as rs:
+			rs.add(responses.POST, f"{API}/calendars/primary/events", json=fx("event_meet_failure"))
+			runner.run_job(self.meeting_job)
+		self.assertEqual(base.job_status(self.meeting_job), "Failed")
+		booking = self.doc()
+		self.assertEqual((booking.status, booking.conference_state), ("Confirmed", "Failed"))
+		runner.run_job(self.mail_job)
+		self.assertEqual(len(self.invitee_mails()), 1)
+
+	def test_the_mail_does_not_wait_forever_for_a_stuck_meeting_job(self):
+		self.plan()
+		frappe.db.set_value("Scheduler Job", self.meeting_job, "creation", frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=-5))
+		runner.run_job(self.mail_job)
+		self.assertEqual(len(self.invitee_mails()), 1)

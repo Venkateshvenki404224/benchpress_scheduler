@@ -1,0 +1,14 @@
+{%- set kind = 'confirmation' -%}
+{%- extends "benchpress_scheduler/notify/templates/base.html" -%}
+{%- block title %}{% if audience == 'host' %}New booking{% else %}You are booked{% endif %}{% endblock -%}
+{%- block preheader %}{% if audience == 'host' %}{{ invitee.name|e }} booked {{ booking.event_title|e }}.{% else %}{{ when_text|e }}{% endif %}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}New booking{% else %}You are booked{% endif %}{% endblock -%}
+{%- block intro %}{% if audience == 'host' %}{{ invitee.name|e }} booked {{ booking.event_title|e }}.{% else %}Your meeting with {{ host_names|e }} is confirmed.{% if ics_attached %} The invite is attached.{% endif %}{% endif %}{% endblock -%}
+{%- block extra %}
+{%- if audience != 'host' and note %}
+  <tr><td class="bp-pad" style="padding:16px 24px 0 24px;font-size:16px;line-height:24px;color:#0E1726;">A note from {{ host_names|e }}: {{ note|e }}</td></tr>
+{%- endif %}
+{%- endblock -%}
+{%- block button_url %}{% if audience == 'host' %}{{ booking_url }}{% elif booking.join_url %}{{ booking.join_url }}{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Open booking{% else %}Join meeting{% endif %}{% endblock -%}
+{%- block links %}{% if audience != 'host' and manage_token_url %}<a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Reschedule</a> &nbsp;&middot;&nbsp; <a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Cancel booking</a>{% endif %}{% endblock -%}

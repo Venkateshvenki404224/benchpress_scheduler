@@ -1,0 +1,115 @@
+"""Scheduler tasks owned by fdev (plan §9.3): the 5-minute task.
+
+Each step runs on its own and never raises, so a failure in one cannot stop the others. Every booking is
+handled in its own transaction (commit or rollback), so one bad row cannot undo the rest."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+import frappe
+
+from benchpress_scheduler.engine import booking as engine
+from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.integrations.base import log_error_redacted
+from benchpress_scheduler.jobs import outbox
+
+BOOKING = "Scheduler Booking"
+BATCH = 200
+
+
+def every_five_minutes(now: datetime | None = None) -> dict:
+	"""Expire Pending requests, send due reminders, mark finished meetings Completed. Returns the counts."""
+	now = now or utcnow()
+	out = {"expired": 0, "reminders": 0, "completed": 0}
+	for key, step in (("expired", expire_pending), ("reminders", send_reminders), ("completed", complete_finished)):
+		try:
+			out[key] = step(now)
+		except Exception as exc:
+			frappe.db.rollback()
+			log_error_redacted(f"Scheduler: 5-minute task step {key} failed", exc)
+	return out
+
+
+def expire_pending(now: datetime) -> int:
+	return engine.expire_pending(now=now, limit=BATCH)
+
+
+def _due_reminders(now: datetime, limit: int) -> list[dict]:
+	"""Unsent reminder rows that are due, of Confirmed bookings that have not started."""
+	B, R = frappe.qb.DocType(BOOKING), frappe.qb.DocType("Scheduler Booking Reminder")
+	return (
+		frappe.qb.from_(R)
+		.join(B)
+		.on((R.parent == B.name) & (R.parenttype == BOOKING))
+		.select(R.name, R.parent, R.recipient, R.due_at_utc)
+		.where(R.sent_at_utc.isnull())
+		.where(R.due_at_utc <= now)
+		.where(B.status == "Confirmed")
+		.where(B.start_utc > now)
+		.orderby(R.due_at_utc)
+		.limit(limit)
+		.run(as_dict=True)
+	)
+
+
+def _claim(row_name: str, now: datetime) -> bool:
+	"""Mark one reminder row as sent with a conditional UPDATE. True only for the caller whose UPDATE changed
+	the row: two workers (or two overlapping runs) can never both send it."""
+	frappe.db.sql(
+		"update `tabScheduler Booking Reminder` set sent_at_utc = %s where name = %s and sent_at_utc is null",
+		(now, row_name),
+	)
+	return bool(frappe.db._cursor.rowcount)
+
+
+def send_reminders(now: datetime) -> int:
+	"""Plan one reminder mail job per due row. The claim and the job rows share one transaction, so a crash
+	between them leaves the reminder unclaimed (it is retried) and never half sent."""
+	sent = 0
+	for row in _due_reminders(now, BATCH):
+		try:
+			if not _claim(row.name, now):
+				frappe.db.rollback()
+				continue
+			doc = frappe.get_doc(BOOKING, row.parent)
+			if doc.status != "Confirmed" or doc.start_utc <= now:
+				frappe.db.commit()  # nosemgrep: keep the claim, the booking changed meanwhile
+				continue
+			outbox.plan(doc, "reminder", recipient=row.recipient, suffix=f":{row.name}")
+			frappe.db.commit()  # nosemgrep: the job rows and the claim land together
+			sent += 1
+		except Exception as exc:
+			frappe.db.rollback()
+			log_error_redacted("Scheduler: reminder failed", exc)
+	return sent
+
+
+def complete_finished(now: datetime) -> int:
+	"""Confirmed bookings whose meeting has ended become Completed (history row by "system")."""
+	names = frappe.get_all(
+		BOOKING,
+		filters={"status": "Confirmed", "end_utc": ("<=", now)},
+		pluck="name",
+		order_by="end_utc asc",
+		limit=BATCH,
+	)
+	done = 0
+	for name in names:
+		try:
+			doc = frappe.get_doc(BOOKING, name, for_update=True)
+			if doc.status != "Confirmed" or doc.end_utc > now:
+				frappe.db.rollback()
+				continue
+			doc.status = "Completed"
+			doc.append(
+				"history",
+				{"at_utc": now, "actor": "system", "action": "completed", "from_start_utc": doc.start_utc, "note": ""},
+			)
+			doc.save(ignore_permissions=True)  # plan §8.2: the engine's own write path
+			frappe.db.commit()  # nosemgrep
+			done += 1
+		except Exception as exc:
+			frappe.db.rollback()
+			log_error_redacted("Scheduler: completing a booking failed", exc)
+	return done

@@ -1,0 +1,528 @@
+"""Guest booking API (plan §3.2): the ONLY allow_guest methods in the app.
+
+Rules every method here follows (plan §8, ARCH §4.2, §4.4, §4.5):
+- Limits. Every decorator passes seconds=3600. Methods with an event_ref get a per-IP limit and a second,
+  IP-independent limit keyed on `event_ref` (separate `endpoint=` so the counters differ). The three token
+  methods count on the hashed token through `engine.ratelimit.hit_token` instead of the decorator, because the
+  decorator would write the raw token into a cache key name. Only the site config key `scheduler_rl_multiplier`
+  scales the limits.
+- Not found. An unknown slug, an inactive event type, an inactive host or team, a wrong token and a malformed
+  token all give the same NOT_FOUND body. A token that is not 43 URL-safe characters never reaches the database.
+- Input. Everything is validated here before the engine runs; INVALID names every bad field. The request body is
+  capped at 32 KB (`check_body_size`, also a before_request hook).
+- Output. Only what an invitee may see: free slots (never other people's events), the public host card, the
+  invitee's own booking. No host email, no key named busy/email/user/host id. The `ics` is METHOD:PUBLISH
+  without addresses.
+- Failure. An unexpected exception is logged without locals or the token and answered with a generic 500.
+"""
+
+import functools
+import json
+import re
+import secrets
+import traceback
+from datetime import datetime, timedelta, timezone
+from zoneinfo import available_timezones
+
+import frappe
+from frappe.rate_limiter import rate_limit
+from frappe.utils import validate_email_address
+
+from benchpress_scheduler.api._common import SlotTakenError, invalid, public_ics, sched_error
+from benchpress_scheduler.engine import booking as engine
+from benchpress_scheduler.engine import ratelimit
+from benchpress_scheduler.engine import slots as _slots
+from benchpress_scheduler.engine import tz as _tz
+from benchpress_scheduler.engine.validation import utcnow
+
+_MOD = "benchpress_scheduler.api.public"
+_EVENT_REF = re.compile(r"^(?:h/[a-z0-9-]{1,80}(?:/[a-z0-9-]{1,80})?|t/[a-z0-9-]{1,80}/[a-z0-9-]{1,80})$")
+_MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+_START = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+_IDEMPOTENCY = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+_EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,189}\.[^@\s]{2,}$")
+_ANSWER_KEY = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+MAX_BODY_BYTES = 32 * 1024
+MAX_ANSWERS_BYTES = 8 * 1024
+MAX_ANSWER_KEYS = 50
+EMAIL_ATTEMPTS_PER_HOUR = 5
+
+EVENT = "Scheduler Event Type"
+HOST = "Scheduler Host"
+TEAM = "Scheduler Team"
+
+_L = ratelimit.scaled
+
+
+class GuestFailure(frappe.ValidationError):
+	"""Generic answer to an unexpected exception: 500, no detail."""
+
+	http_status_code = 500
+
+
+# ------------------------------------------------------------------------------------------ plumbing
+def check_body_size() -> None:
+	"""Refuse a request body over 32 KB (INVALID, field `body`). Runs as a before_request hook for the guest
+	methods, so it is cheap and happens before the rate limiter and any database work; the methods call it too."""
+	request = getattr(frappe.local, "request", None)
+	if request is None:
+		return
+	size = request.content_length
+	if size is None:
+		size = len(request.get_data(cache=True) or b"")
+	if size > MAX_BODY_BYTES:
+		invalid(frappe._("The request is too large."), ["body"])
+
+
+def before_request() -> None:
+	"""hooks.before_request: size check for the six guest methods."""
+	request = getattr(frappe.local, "request", None)
+	if request is not None and request.method == "POST" and f"{_MOD}." in (request.path or ""):
+		check_body_size()
+
+
+def _not_found():
+	sched_error("NOT_FOUND", frappe._("Not found."))
+
+
+def _guard(fn):
+	"""Size check, then run; an unexpected exception is logged as type + call sites only (no locals, no message:
+	either could hold the token) and answered with a generic 500."""
+
+	@functools.wraps(fn)
+	def wrapper(*args, **kwargs):
+		check_body_size()
+		try:
+			return fn(*args, **kwargs)
+		except (frappe.ValidationError, frappe.DoesNotExistError, frappe.PermissionError, frappe.RateLimitExceededError):
+			raise
+		except Exception as exc:
+			sites = "; ".join(
+				f"{f.filename.rsplit('/', 1)[-1]}:{f.lineno} {f.name}" for f in traceback.extract_tb(exc.__traceback__)[-6:]
+			)
+			frappe.log_error(title="Guest API failure", message=f"{fn.__name__}: {type(exc).__name__} at {sites}")
+			frappe.local.response["sched_error"] = {"code": "INVALID", "data": {"fields": []}}
+			raise GuestFailure(frappe._("Something went wrong. Please try again.")) from None
+
+	return wrapper
+
+
+def _check_event_ref(event_ref: str):
+	if not isinstance(event_ref, str) or len(event_ref) > 200 or not _EVENT_REF.match(event_ref):
+		_not_found()
+
+
+def _check_start(start: str) -> list[str]:
+	if not isinstance(start, str) or not _START.match(start):
+		return ["start"]
+	try:
+		datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ")
+	except ValueError:
+		return ["start"]
+	return []
+
+
+def _check_idempotency(idempotency_key: str) -> list[str]:
+	if not isinstance(idempotency_key, str) or not _IDEMPOTENCY.match(idempotency_key):
+		return ["idempotency_key"]
+	return []
+
+
+def _token_gate(scope: str, token: str, limit: int) -> None:
+	"""Count on the hashed token; a malformed token is a generic not-found with no database call."""
+	ratelimit.hit_token(scope, token, limit)
+	if not ratelimit.looks_like_token(token):
+		_not_found()
+
+
+def _unknown_token(scope: str, token: str, limit: int) -> None:
+	"""A well-shaped token that opened nothing counts one more (unknown tokens count double)."""
+	ratelimit.hit_unknown_token(scope, token, limit)
+	# the engine's own not-found already queued a message; drop it so a guessed token answers with the same body
+	# as a malformed one (one message, not two). Found by the T-39 token probe.
+	frappe.clear_last_message()
+	_not_found()
+
+
+def _clean_photo(value) -> str:
+	"""Only a public file path leaves the server; a private file would 403 for a guest anyway."""
+	value = str(value or "")
+	return value if value.startswith(("/files/", "/assets/benchpress_scheduler/demo/")) else ""
+
+
+def _host_card(row) -> dict:
+	return {"display_name": row.display_name or "", "photo": _clean_photo(row.photo)}
+
+
+# --------------------------------------------------------------------------------------- resolution
+def _owner_of(ev):
+	"""(kind, row) of the event type's owner when it is active, else None. Hosts: {display_name, photo, bio};
+	teams: {title, logo}."""
+	if ev.owner_kind == "Team":
+		row = frappe.db.get_value(TEAM, ev.team, ["title", "logo", "is_active"], as_dict=True) if ev.team else None
+		return ("team", row) if row and row.is_active else None
+	row = (
+		frappe.db.get_value(HOST, ev.host, ["display_name", "photo", "bio", "is_active", "user"], as_dict=True)
+		if ev.host
+		else None
+	)
+	return ("host", row) if row and row.is_active else None
+
+
+def _can_preview(ev, owner) -> bool:
+	"""preview=1 shows an inactive event to its signed-in owner or an admin."""
+	from benchpress_scheduler.api._common import is_admin
+
+	user = frappe.session.user
+	if not user or user == "Guest":
+		return False
+	if is_admin(user):
+		return True
+	if ev.owner_kind == "Host" and ev.host:
+		return frappe.db.get_value(HOST, ev.host, "user") == user
+	if ev.owner_kind == "Team" and ev.team:
+		# the owner of a team type is its manager (plan §2.4)
+		return bool(
+			frappe.db.sql(
+				"select 1 from `tabScheduler Team Member` m join `tabScheduler Host` h on h.name = m.host "
+				"where m.parent = %s and m.parenttype = 'Scheduler Team' and m.is_manager = 1 and h.user = %s limit 1",
+				(ev.team, user),
+			)
+		)
+	return False
+
+
+def _resolve_event(event_ref: str, preview: bool = False):
+	"""(event doc, (kind, owner row)) for an event ref, or NOT_FOUND. One body for every reason."""
+	ev = engine.resolve_event_ref(event_ref)
+	if not ev and preview:
+		name = frappe.db.get_value(EVENT, {"route_key": event_ref}, "name") if _EVENT_REF.match(event_ref) else None
+		ev = frappe.get_doc(EVENT, name) if name else None
+		if ev:
+			if _can_preview(ev, None):
+				if ev.owner_kind == "Team":
+					row = frappe.db.get_value(TEAM, ev.team, ["title", "logo", "is_active"], as_dict=True)
+					return ev, ("team", row) if row else _not_found()
+				row = frappe.db.get_value(HOST, ev.host, ["display_name", "photo", "bio", "is_active", "user"], as_dict=True)
+				return ev, ("host", row) if row else _not_found()
+			ev = None
+	if not ev:
+		_not_found()
+	owner = _owner_of(ev)
+	if not owner:
+		_not_found()
+	return ev, owner
+
+
+def _window(ev, now: datetime | None = None) -> tuple[str, str]:
+	"""(first_month, last_month) as YYYY-MM, in UTC."""
+	now = now or utcnow()
+	days = int(ev.window_days or 0)
+	if days <= 0:
+		days = int(frappe.db.get_single_value("Scheduler Settings", "default_window_days") or 30)
+	return now.strftime("%Y-%m"), (now + timedelta(days=days)).strftime("%Y-%m")
+
+
+def _next_month(month: str) -> str:
+	y, m = int(month[:4]), int(month[5:7])
+	return f"{y + (m == 12)}-{1 if m == 12 else m + 1:02d}"
+
+
+def _questions(ev) -> list[dict]:
+	return [
+		{
+			"key": q.key,
+			"label": q.label or "",
+			"type": q.type or "short text",
+			"required": 1 if q.required else 0,
+			"options": [o.strip() for o in (q.options or "").split("\n") if o.strip()],
+		}
+		for q in ev.get("questions") or []
+	]
+
+
+# --------------------------------------------------------------------------------------------- page
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=_L(300), seconds=3600, ip_based=True, endpoint=f"{_MOD}.get_public_page")
+@rate_limit(
+	key="event_ref", limit=_L(12000), seconds=3600, ip_based=False, endpoint=f"{_MOD}.get_public_page.event_ref"
+)
+@_guard
+def get_public_page(event_ref: str, preview: int = 0):
+	_check_event_ref(event_ref)
+	parts = event_ref.split("/")
+	if parts[0] == "h" and len(parts) == 2:
+		row = frappe.db.get_value(HOST, {"slug": parts[1], "is_active": 1}, ["name", "display_name", "photo", "bio"], as_dict=True)
+		if not row:
+			_not_found()
+		events = frappe.get_all(  # guest page by design (plan §8): only active, non-secret types of this host
+			EVENT,
+			filters={"host": row.name, "owner_kind": "Host", "is_active": 1, "is_secret": 0},
+			fields=["slug", "title", "duration_minutes", "color", "kind", "location_type"],
+			order_by="title asc, name asc",
+			limit_page_length=100,
+		)
+		return {
+			"host": {**_host_card(row), "bio": (row.bio or "")[:1000]},
+			"events": [
+				{
+					"slug": e.slug,
+					"title": e.title,
+					"duration_minutes": int(e.duration_minutes),
+					"color": e.color or "",
+					"kind": e.kind,
+					"location_type": e.location_type or "",
+				}
+				for e in events
+			],
+		}
+	ev, (kind, owner) = _resolve_event(event_ref, preview=bool(preview))
+	first, last = _window(ev)
+	if kind == "host":
+		who = {"host": {**_host_card(owner), "bio": (owner.bio or "")[:1000]}}
+	else:
+		who = {"team": {"display_name": owner.title or "", "title": owner.title or "", "logo": _clean_photo(owner.logo)}}
+	return {
+		**who,
+		"event": {
+			"title": ev.title,
+			"description": ev.description or "",
+			"duration_minutes": int(ev.duration_minutes),
+			"color": ev.color or "",
+			"kind": ev.kind,
+			"location_type": ev.location_type or "",
+			"questions": _questions(ev),
+			"show_seats_left": bool(ev.kind == "Group" and ev.show_seats_left),
+			"requires_confirmation": bool(ev.requires_confirmation),
+			"first_month": first,
+			"last_month": last,
+			"noindex": bool(ev.is_secret),
+		},
+	}
+
+
+# --------------------------------------------------------------------------------------------- slots
+def _month_slots(ev, month: str, exclude_booking: str | None = None) -> list[dict]:
+	return _slots.get_month_slots(ev, month, exclude_booking=exclude_booking)
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@rate_limit(limit=_L(100), seconds=3600, ip_based=True, endpoint=f"{_MOD}.get_slots")
+@rate_limit(key="event_ref", limit=_L(6000), seconds=3600, ip_based=False, endpoint=f"{_MOD}.get_slots.event_ref")
+@_guard
+def get_slots(event_ref: str, month: str, reschedule_token: str = "", preview: int = 0):
+	# A token never sits in a query string (V-02): refuse before any lookup.
+	if reschedule_token and getattr(frappe.request, "method", "POST") == "GET":
+		invalid(frappe._("Send the reschedule token with POST."), ["reschedule_token"])
+	_check_event_ref(event_ref)
+	if not isinstance(month, str) or not _MONTH.match(month):
+		invalid(frappe._("Month must look like 2026-12."), ["month"])
+	if reschedule_token:
+		_token_gate("public.get_slots", reschedule_token, 60)
+	ev, _owner = _resolve_event(event_ref, preview=bool(preview) and not reschedule_token)
+	if not ev.is_active:
+		# Only reachable through _resolve_event's preview path (signed-in owner or admin). The flag is flipped on this
+		# in-memory copy so the owner sees the times; the document is never saved and create_booking stays closed.
+		ev.is_active = 1
+	exclude = None
+	if reschedule_token:
+		own = engine.get_by_token(reschedule_token)
+		if not own or own.event_type != ev.name:
+			_unknown_token("public.get_slots", reschedule_token, 60)
+		exclude = own.name
+	first, last = _window(ev)
+	if not first <= month <= _next_month(last):
+		invalid(frappe._("That month is outside the booking window."), ["month"])
+	return {
+		"month": month,
+		"duration_minutes": int(ev.duration_minutes),
+		"slots": _month_slots(ev, month, exclude),
+	}
+
+
+def _slot_taken_with_slots(exc: SlotTakenError, ev, start: str, exclude: str | None):
+	"""SLOT_TAKEN carries the refreshed slots of the month that was asked for."""
+	month = start[:7] if isinstance(start, str) and _MONTH.match(start[:7]) else utcnow().strftime("%Y-%m")
+	try:
+		slots = _month_slots(ev, month, exclude)
+	except Exception:
+		slots = []
+	err = frappe.local.response.get("sched_error") or {"code": "SLOT_TAKEN", "data": {}}
+	err["data"] = {**(err.get("data") or {}), "month": month, "slots": slots}
+	frappe.local.response["sched_error"] = err
+
+
+# ----------------------------------------------------------------------------------------- bookings
+def _booking_answer(result, doc=None) -> dict:
+	booking = doc or result.booking
+	view = engine.public_view(booking)
+	return {
+		"booking": view,
+		"manage_token": result.manage_token or "",
+		"ics": public_ics(booking, view),
+		"replayed": bool(result.replayed),
+	}
+
+
+def _fake_success(ev, owner, start: str, tz: str, name: str) -> dict:
+	"""The honeypot answer: the shape of a real success, nothing stored (and no real token)."""
+	try:
+		begin = datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ")
+	except (ValueError, TypeError):
+		begin = utcnow() + timedelta(days=1)
+	end = begin + timedelta(minutes=int(ev.duration_minutes))
+	status = "Pending" if ev.requires_confirmation else "Confirmed"
+	kind, row = owner
+	return {
+		"booking": {
+			"uid": "bk_" + secrets.token_hex(12),
+			"status": status,
+			"event_title": ev.title,
+			"kind": ev.kind,
+			"color": ev.color or "",
+			"start": _tz.iso_z(begin),
+			"end": _tz.iso_z(end),
+			"duration_minutes": int(ev.duration_minutes),
+			"invitee_tz": tz if isinstance(tz, str) and tz in available_timezones() else "UTC",
+			"hosts": [_host_card(row)] if kind == "host" else [],
+			"location_type": ev.location_type or "",
+			"location_text": "",
+			"join_url": "",
+			"conference_state": "None",
+			"can_reschedule": status == "Confirmed",
+			"can_cancel": status == "Confirmed",
+		},
+		"manage_token": secrets.token_urlsafe(32),
+		"ics": "",
+		"replayed": False,
+	}
+
+
+def _validate_create(start, name, email, tz, answers, consent, idempotency_key, ev) -> None:
+	bad = _check_start(start)
+	if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or _CONTROL.search(name):
+		bad.append("name")
+	if not isinstance(email, str) or len(email) > 254 or not _EMAIL.match(email.strip()) or not validate_email_address(email.strip()):
+		bad.append("email")
+	if not isinstance(tz, str) or tz not in available_timezones():
+		bad.append("tz")
+	if not isinstance(answers, dict):
+		bad.append("answers")
+	else:
+		qtypes = {q.key: q.type for q in ev.get("questions") or []}
+		keys = set(qtypes)
+		if len(answers) > MAX_ANSWER_KEYS:
+			bad.append("answers")
+		else:
+			for k, v in answers.items():
+				if k not in keys:
+					bad.append(f"answers.{k}" if isinstance(k, str) and _ANSWER_KEY.match(k) else "answers")
+				elif isinstance(v, str) and len(v) > (2000 if qtypes[k] == "long text" else 1000):
+					bad.append(f"answers.{k}")
+		try:
+			if len(json.dumps(answers, default=str).encode("utf-8")) > MAX_ANSWERS_BYTES:
+				bad.append("answers")
+		except (TypeError, ValueError):
+			bad.append("answers")
+	if consent not in (True, False, 0, 1, None):
+		bad.append("consent")
+	bad += _check_idempotency(idempotency_key)
+	if bad:
+		invalid(frappe._("Please check the highlighted fields."), list(dict.fromkeys(bad)))
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=_L(20), seconds=3600, ip_based=True, endpoint=f"{_MOD}.create_booking")
+@rate_limit(key="event_ref", limit=_L(300), seconds=3600, ip_based=False, endpoint=f"{_MOD}.create_booking.event_ref")
+@_guard
+def create_booking(
+	event_ref: str,
+	start: str,
+	name: str,
+	email: str,
+	tz: str,
+	answers: dict,
+	consent: bool,
+	idempotency_key: str,
+	website: str = "",
+):
+	_check_event_ref(event_ref)
+	ev, owner = _resolve_event(event_ref)
+	if website:  # honeypot: looks like success, creates nothing
+		return _fake_success(ev, owner, start, tz, name)
+	_validate_create(start, name, email, tz, answers, consent, idempotency_key, ev)
+	ratelimit.hit("create_booking.email", email.strip().lower(), EMAIL_ATTEMPTS_PER_HOUR)
+	try:
+		result = engine.create(
+			ev,
+			start,
+			name=name,
+			email=email,
+			tz=tz,
+			answers=answers,
+			consent=bool(consent),
+			idempotency_key=idempotency_key,
+			created_by="Invitee",
+		)
+	except SlotTakenError as exc:
+		_slot_taken_with_slots(exc, ev, start, None)
+		raise
+	return _booking_answer(result)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=_L(60), seconds=3600, ip_based=True, endpoint=f"{_MOD}.get_booking")
+@_guard
+def get_booking(token: str):
+	_token_gate("public.get_booking", token, 60)
+	doc = engine.get_by_token(token)
+	if not doc:
+		_unknown_token("public.get_booking", token, 60)
+	view = engine.public_view(doc)
+	try:
+		answers = json.loads(doc.answers) if isinstance(doc.answers, str) and doc.answers else (doc.answers or {})
+	except ValueError:
+		answers = {}
+	return {
+		"booking": {**view, "invitee_name": doc.invitee_name or ""},
+		"invitee_email": doc.invitee_email or "",
+		"answers": answers if isinstance(answers, dict) else {},
+		"event_ref": frappe.db.get_value(EVENT, doc.event_type, "route_key") or "",
+		"ics": public_ics(doc, view),
+	}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=_L(20), seconds=3600, ip_based=True, endpoint=f"{_MOD}.reschedule_booking")
+@_guard
+def reschedule_booking(token: str, start: str, idempotency_key: str):
+	_token_gate("public.reschedule_booking", token, 20)
+	bad = _check_start(start) + _check_idempotency(idempotency_key)
+	if bad:
+		invalid(frappe._("Please check the highlighted fields."), bad)
+	try:
+		result = engine.reschedule_by_token(token, start, idempotency_key)
+	except SlotTakenError as exc:
+		own = engine.get_by_token(token)
+		if own:
+			_slot_taken_with_slots(exc, frappe.get_doc(EVENT, own.event_type), start, own.name)
+		raise
+	except frappe.DoesNotExistError:
+		_unknown_token("public.reschedule_booking", token, 20)
+	return _booking_answer(result)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=_L(20), seconds=3600, ip_based=True, endpoint=f"{_MOD}.cancel_booking")
+@_guard
+def cancel_booking(token: str, reason: str = ""):
+	_token_gate("public.cancel_booking", token, 20)
+	if not isinstance(reason, str) or len(reason) > 500:
+		invalid(frappe._("Reason is too long."), ["reason"])
+	try:
+		doc = engine.cancel_by_token(token, reason)
+	except frappe.DoesNotExistError:
+		_unknown_token("public.cancel_booking", token, 20)
+	return {"booking": {"uid": doc.booking_uid, "status": doc.status}}

@@ -1,0 +1,18 @@
+{
+  "kind": "calendar#event",
+  "id": "bpFAKE",
+  "status": "confirmed",
+  "organizer": {
+    "email": "demo.host1@example.com",
+    "self": true
+  },
+  "summary": "Intro call with Demo Invitee",
+  "conferenceData": {
+    "createRequest": {
+      "requestId": "bk_1",
+      "status": {
+        "statusCode": "failure"
+      }
+    }
+  }
+}

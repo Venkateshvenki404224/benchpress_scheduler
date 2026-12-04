@@ -1,0 +1,135 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Host",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 09:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "istable": 0,
+ "issingle": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "slug",
+   "fieldtype": "Data",
+   "label": "Slug",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "length": 50
+  },
+  {
+   "fieldname": "display_name",
+   "fieldtype": "Data",
+   "label": "Display name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo"
+  },
+  {
+   "fieldname": "bio",
+   "fieldtype": "Small Text",
+   "label": "Bio"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "timezone",
+   "fieldtype": "Data",
+   "label": "Time zone",
+   "reqd": 1,
+   "default": "UTC"
+  },
+  {
+   "fieldname": "time_format",
+   "fieldtype": "Select",
+   "label": "Time format",
+   "options": "\n12 h\n24 h"
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "default_schedule",
+   "fieldtype": "Link",
+   "label": "Default schedule",
+   "options": "Scheduler Schedule"
+  },
+  {
+   "fieldname": "is_demo",
+   "fieldtype": "Check",
+   "label": "Demo data",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0"
+  }
+ ],
+ "field_order": [
+  "user",
+  "slug",
+  "display_name",
+  "photo",
+  "bio",
+  "cb1",
+  "timezone",
+  "time_format",
+  "is_active",
+  "default_schedule",
+  "is_demo"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Scheduler Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Scheduler Host",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "display_name",
+ "show_title_field_in_link": 1
+}

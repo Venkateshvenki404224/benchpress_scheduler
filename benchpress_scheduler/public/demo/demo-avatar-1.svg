@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Demo avatar 1">
+<rect width="256" height="256" fill="#CFE8E4"/>
+
+<path d="M40 256 C40 206 80 186 128 186 C176 186 216 206 216 256Z" fill="#0F8C80"/>
+<rect x="112" y="156" width="32" height="38" rx="14" fill="#F1C9A5"/>
+<ellipse cx="128" cy="120" rx="44" ry="50" fill="#F1C9A5"/>
+<circle cx="84" cy="124" r="8" fill="#F1C9A5"/><circle cx="172" cy="124" r="8" fill="#F1C9A5"/>
+<path d="M84 104 C84 70 108 62 128 62 C150 62 172 72 172 104 C160 90 146 86 128 86 C110 86 96 92 84 104Z" fill="#2B2B33"/>
+<circle cx="111" cy="122" r="4.5" fill="#2B2B33"/><circle cx="145" cy="122" r="4.5" fill="#2B2B33"/>
+
+<path d="M114 146 C122 156 134 156 142 146" fill="none" stroke="#2B2B33" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

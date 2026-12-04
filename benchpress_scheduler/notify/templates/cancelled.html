@@ -1,0 +1,14 @@
+{%- set kind = 'cancelled' -%}
+{%- extends "benchpress_scheduler/notify/templates/base.html" -%}
+{%- block title %}{% if audience == 'host' %}Booking cancelled{% else %}Meeting cancelled{% endif %}{% endblock -%}
+{%- block preheader %}{% if audience == 'host' %}This booking was cancelled.{% else %}This meeting will not take place.{% endif %}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}Booking cancelled{% else %}Meeting cancelled{% endif %}{% endblock -%}
+{%- block intro %}{% if audience == 'host' %}{{ (who_cancelled or 'Someone')|e }} cancelled {{ booking.event_title|e }} on {{ short_date|e }}.{% else %}Your meeting with {{ host_names|e }} on {{ short_date|e }} was cancelled.{% endif %}{% endblock -%}
+{%- block extra %}
+{%- if reason %}
+  <tr><td class="bp-pad" style="padding:16px 24px 0 24px;font-size:16px;line-height:24px;color:#0E1726;"><strong>Reason:</strong> {{ reason|e }}</td></tr>
+{%- endif %}
+{%- endblock -%}
+{%- block button_url %}{% if audience == 'host' %}{{ booking_url }}{% elif book_again_url %}{{ book_again_url }}{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Open booking{% else %}Book another time{% endif %}{% endblock -%}
+{%- block links %}{% endblock -%}

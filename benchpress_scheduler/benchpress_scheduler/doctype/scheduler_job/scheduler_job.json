@@ -1,0 +1,172 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Job",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "istable": 0,
+ "issingle": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "mail\nwebhook\ncalendar\nmeeting\ncrm",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Data",
+   "label": "Provider",
+   "in_list_view": 1,
+   "length": 40
+  },
+  {
+   "fieldname": "action",
+   "fieldtype": "Select",
+   "label": "Action",
+   "options": "created\nrescheduled\ncancelled\npending\nreminder\ntest",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Queued\nRunning\nSent\nSkipped\nFailed\nRetrying\nDead",
+   "default": "Queued",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "booking",
+   "fieldtype": "Link",
+   "label": "Booking",
+   "options": "Scheduler Booking",
+   "search_index": 1
+  },
+  {
+   "fieldname": "booking_uid",
+   "fieldtype": "Data",
+   "label": "Booking id",
+   "length": 40,
+   "search_index": 1
+  },
+  {
+   "fieldname": "host",
+   "fieldtype": "Link",
+   "label": "Host",
+   "options": "Scheduler Host"
+  },
+  {
+   "fieldname": "webhook",
+   "fieldtype": "Link",
+   "label": "Webhook",
+   "options": "Scheduler Webhook"
+  },
+  {
+   "fieldname": "idempotency_key",
+   "fieldtype": "Data",
+   "label": "Idempotency key",
+   "unique": 1,
+   "reqd": 1,
+   "read_only": 1,
+   "length": 140,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "run_sb",
+   "fieldtype": "Section Break",
+   "label": "Run"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason"
+  },
+  {
+   "fieldname": "attempts",
+   "fieldtype": "Int",
+   "label": "Attempts",
+   "default": "0"
+  },
+  {
+   "fieldname": "next_try_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Next try (UTC)"
+  },
+  {
+   "fieldname": "response_code",
+   "fieldtype": "Int",
+   "label": "Response code"
+  },
+  {
+   "fieldname": "response_excerpt",
+   "fieldtype": "Small Text",
+   "label": "Response excerpt",
+   "description": "At most 500 characters, redacted."
+  },
+  {
+   "fieldname": "data_sb",
+   "fieldtype": "Section Break",
+   "label": "Data"
+  },
+  {
+   "fieldname": "payload",
+   "fieldtype": "JSON",
+   "label": "Payload",
+   "description": "Never holds a token or a secret."
+  },
+  {
+   "fieldname": "handoff",
+   "fieldtype": "Password",
+   "label": "Hand-off",
+   "description": "The raw manage token of a mail job. Deleted when the job ends (Sent, Skipped, Dead); kept while Failed so Retry still sends the link.",
+   "no_copy": 1,
+   "hidden": 1
+  }
+ ],
+ "field_order": [
+  "kind",
+  "provider",
+  "action",
+  "status",
+  "booking",
+  "booking_uid",
+  "host",
+  "webhook",
+  "idempotency_key",
+  "run_sb",
+  "reason",
+  "attempts",
+  "next_try_at_utc",
+  "response_code",
+  "response_excerpt",
+  "data_sb",
+  "payload",
+  "handoff"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1
+  }
+ ],
+ "states": [],
+ "autoname": "hash",
+ "sort_field": "creation",
+ "sort_order": "DESC"
+}

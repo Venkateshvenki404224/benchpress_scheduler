@@ -1,0 +1,140 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Settings",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 09:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "istable": 0,
+ "issingle": 1,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "default_timezone",
+   "fieldtype": "Data",
+   "label": "Default time zone",
+   "description": "IANA name, for example Europe/Berlin"
+  },
+  {
+   "fieldname": "week_start",
+   "fieldtype": "Select",
+   "label": "Week starts on",
+   "options": "Monday\nSunday\nSaturday",
+   "default": "Monday"
+  },
+  {
+   "fieldname": "time_format",
+   "fieldtype": "Select",
+   "label": "Time format",
+   "options": "12 h\n24 h",
+   "default": "12 h"
+  },
+  {
+   "fieldname": "limits_sb",
+   "fieldtype": "Section Break",
+   "label": "Booking defaults"
+  },
+  {
+   "fieldname": "default_min_notice_minutes",
+   "fieldtype": "Int",
+   "label": "Default minimum notice (minutes)",
+   "default": "60"
+  },
+  {
+   "fieldname": "default_window_days",
+   "fieldtype": "Int",
+   "label": "Default booking window (days)",
+   "default": "30"
+  },
+  {
+   "fieldname": "pending_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Pending request expires after (hours)",
+   "default": "48"
+  },
+  {
+   "fieldname": "pages_sb",
+   "fieldtype": "Section Break",
+   "label": "Booking pages"
+  },
+  {
+   "fieldname": "jitsi_base_url",
+   "fieldtype": "Data",
+   "label": "Jitsi base URL",
+   "default": "https://meet.jit.si"
+  },
+  {
+   "fieldname": "show_powered_by",
+   "fieldtype": "Check",
+   "label": "Show Powered by on booking pages",
+   "default": "1"
+  },
+  {
+   "fieldname": "privacy_policy_url",
+   "fieldtype": "Data",
+   "label": "Privacy policy URL"
+  },
+  {
+   "fieldname": "consent_text",
+   "fieldtype": "Small Text",
+   "label": "Consent text"
+  },
+  {
+   "fieldname": "embed_allowed_origins",
+   "fieldtype": "Small Text",
+   "label": "Allowed embed origins",
+   "description": "One origin per line. Empty means any site may embed."
+  },
+  {
+   "fieldname": "log_sb",
+   "fieldtype": "Section Break",
+   "label": "Logs"
+  },
+  {
+   "fieldname": "log_retention_days",
+   "fieldtype": "Int",
+   "label": "Log retention (days)",
+   "default": "90"
+  }
+ ],
+ "field_order": [
+  "default_timezone",
+  "week_start",
+  "time_format",
+  "limits_sb",
+  "default_min_notice_minutes",
+  "default_window_days",
+  "pending_expiry_hours",
+  "pages_sb",
+  "jitsi_base_url",
+  "show_powered_by",
+  "privacy_policy_url",
+  "consent_text",
+  "embed_allowed_origins",
+  "log_sb",
+  "log_retention_days"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Scheduler Admin",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 0
+  }
+ ],
+ "states": []
+}

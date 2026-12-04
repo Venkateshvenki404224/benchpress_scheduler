@@ -1,0 +1,56 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Event Host",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 09:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "issingle": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "host",
+   "fieldtype": "Link",
+   "label": "Host",
+   "options": "Scheduler Host",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Select",
+   "label": "Role",
+   "options": "Fixed\nRotating",
+   "default": "Rotating",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "label": "Priority",
+   "options": "High\nMedium\nLow",
+   "default": "Medium",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "weight",
+   "fieldtype": "Int",
+   "label": "Weight",
+   "default": "100",
+   "in_list_view": 1
+  }
+ ],
+ "field_order": [
+  "host",
+  "role",
+  "priority",
+  "weight"
+ ],
+ "permissions": [],
+ "states": []
+}

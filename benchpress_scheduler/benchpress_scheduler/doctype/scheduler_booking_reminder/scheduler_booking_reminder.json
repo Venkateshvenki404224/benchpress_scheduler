@@ -1,0 +1,43 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Booking Reminder",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 09:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "issingle": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "recipient",
+   "fieldtype": "Select",
+   "label": "Recipient",
+   "options": "Invitee\nHost",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "due_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Due (UTC)",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sent_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Sent (UTC)",
+   "in_list_view": 1
+  }
+ ],
+ "field_order": [
+  "recipient",
+  "due_at_utc",
+  "sent_at_utc"
+ ],
+ "permissions": [],
+ "states": []
+}

@@ -1,0 +1,374 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Booking",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 18:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "istable": 0,
+ "issingle": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "booking_uid",
+   "fieldtype": "Data",
+   "label": "Booking id",
+   "unique": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1,
+   "length": 40
+  },
+  {
+   "fieldname": "event_type",
+   "fieldtype": "Link",
+   "label": "Event type",
+   "options": "Scheduler Event Type",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "One-on-one\nGroup\nCollective\nRound robin"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Pending\nConfirmed\nCancelled\nDeclined\nExpired\nCompleted\nNo-show",
+   "default": "Pending",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "start_utc",
+   "fieldtype": "Datetime",
+   "label": "Start (UTC)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "end_utc",
+   "fieldtype": "Datetime",
+   "label": "End (UTC)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "session_key",
+   "fieldtype": "Data",
+   "label": "Session key",
+   "search_index": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "created_by",
+   "fieldtype": "Select",
+   "label": "Created by",
+   "options": "Invitee\nHost",
+   "default": "Invitee"
+  },
+  {
+   "fieldname": "created_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Created (UTC)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_demo",
+   "fieldtype": "Check",
+   "label": "Demo data",
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "inv_sb",
+   "fieldtype": "Section Break",
+   "label": "Invitee"
+  },
+  {
+   "fieldname": "invitee_name",
+   "fieldtype": "Data",
+   "label": "Invitee name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "invitee_email",
+   "fieldtype": "Data",
+   "label": "Invitee email",
+   "reqd": 1,
+   "options": "Email",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "invitee_timezone",
+   "fieldtype": "Data",
+   "label": "Invitee time zone"
+  },
+  {
+   "fieldname": "answers",
+   "fieldtype": "JSON",
+   "label": "Answers"
+  },
+  {
+   "fieldname": "consent_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Consent given (UTC)"
+  },
+  {
+   "fieldname": "consent_text",
+   "fieldtype": "Small Text",
+   "label": "Consent text"
+  },
+  {
+   "fieldname": "cancel_reason",
+   "fieldtype": "Small Text",
+   "label": "Cancel reason"
+  },
+  {
+   "fieldname": "no_show",
+   "fieldtype": "Check",
+   "label": "No-show",
+   "default": "0",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "no_show_marked_by",
+   "fieldtype": "Data",
+   "label": "No-show marked by",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "no_show_at_utc",
+   "fieldtype": "Datetime",
+   "label": "No-show marked (UTC)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "tok_sb",
+   "fieldtype": "Section Break",
+   "label": "Links and keys"
+  },
+  {
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "label": "Sequence",
+   "default": "0"
+  },
+  {
+   "fieldname": "ics_uid",
+   "fieldtype": "Data",
+   "label": "Invite UID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "manage_token_hash",
+   "fieldtype": "Data",
+   "label": "Manage token hash",
+   "unique": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "token_expires_utc",
+   "fieldtype": "Datetime",
+   "label": "Token expires (UTC)"
+  },
+  {
+   "fieldname": "idempotency_key",
+   "fieldtype": "Data",
+   "label": "Idempotency key",
+   "unique": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "reschedule_key",
+   "fieldtype": "Data",
+   "label": "Reschedule key",
+   "read_only": 1,
+   "no_copy": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "prev_token_hash",
+   "fieldtype": "Data",
+   "label": "Previous token hash",
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1,
+   "length": 140
+  },
+  {
+   "fieldname": "prev_token_until_utc",
+   "fieldtype": "Datetime",
+   "label": "Previous token valid until (UTC)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expires_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Request expires (UTC)"
+  },
+  {
+   "fieldname": "loc_sb",
+   "fieldtype": "Section Break",
+   "label": "Meeting"
+  },
+  {
+   "fieldname": "buffer_before_min",
+   "fieldtype": "Int",
+   "label": "Buffer before (minutes)",
+   "default": "0"
+  },
+  {
+   "fieldname": "buffer_after_min",
+   "fieldtype": "Int",
+   "label": "Buffer after (minutes)",
+   "default": "0"
+  },
+  {
+   "fieldname": "location_type",
+   "fieldtype": "Select",
+   "label": "Location",
+   "options": "\nJitsi\nCustom link\nPhone\nIn person\nGoogle Meet\nZoho Meeting"
+  },
+  {
+   "fieldname": "location_text",
+   "fieldtype": "Small Text",
+   "label": "Location text"
+  },
+  {
+   "fieldname": "join_url",
+   "fieldtype": "Data",
+   "label": "Join link",
+   "length": 500
+  },
+  {
+   "fieldname": "conference_state",
+   "fieldtype": "Select",
+   "label": "Conference state",
+   "options": "None\nReady\nPending\nFailed",
+   "default": "None"
+  },
+  {
+   "fieldname": "external",
+   "fieldtype": "JSON",
+   "label": "External records"
+  },
+  {
+   "fieldname": "child_sb",
+   "fieldtype": "Section Break",
+   "label": "Hosts, history, reminders"
+  },
+  {
+   "fieldname": "hosts",
+   "fieldtype": "Table",
+   "label": "Hosts",
+   "options": "Scheduler Booking Host"
+  },
+  {
+   "fieldname": "history",
+   "fieldtype": "Table",
+   "label": "History",
+   "options": "Scheduler Booking History"
+  },
+  {
+   "fieldname": "reminders",
+   "fieldtype": "Table",
+   "label": "Reminders",
+   "options": "Scheduler Booking Reminder"
+  }
+ ],
+ "field_order": [
+  "booking_uid",
+  "event_type",
+  "kind",
+  "status",
+  "start_utc",
+  "end_utc",
+  "session_key",
+  "created_by",
+  "created_at_utc",
+  "is_demo",
+  "inv_sb",
+  "invitee_name",
+  "invitee_email",
+  "invitee_timezone",
+  "answers",
+  "consent_at_utc",
+  "consent_text",
+  "cancel_reason",
+  "no_show",
+  "no_show_marked_by",
+  "no_show_at_utc",
+  "tok_sb",
+  "sequence",
+  "ics_uid",
+  "manage_token_hash",
+  "token_expires_utc",
+  "idempotency_key",
+  "reschedule_key",
+  "prev_token_hash",
+  "prev_token_until_utc",
+  "expires_at_utc",
+  "loc_sb",
+  "buffer_before_min",
+  "buffer_after_min",
+  "location_type",
+  "location_text",
+  "join_url",
+  "conference_state",
+  "external",
+  "child_sb",
+  "hosts",
+  "history",
+  "reminders"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "report": 1
+  },
+  {
+   "role": "Scheduler Admin",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  },
+  {
+   "role": "Scheduler Host",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:booking_uid",
+ "naming_rule": "By fieldname",
+ "title_field": "invitee_name",
+ "show_title_field_in_link": 1
+}

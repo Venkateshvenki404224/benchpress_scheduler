@@ -1,0 +1,6 @@
+{
+  "kind": "calendar#events",
+  "summary": "demo.host1@example.com",
+  "timeZone": "UTC",
+  "items": []
+}

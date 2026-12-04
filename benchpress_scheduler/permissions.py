@@ -1,0 +1,280 @@
+"""permission_query_conditions and has_permission hooks, one pair per doctype of plan §2.4.
+
+How Frappe reads these (frappe/permissions.py has_controller_permissions): a has_permission hook can
+only DENY. It must return True to leave the decision to the DocType permissions; None or False
+denies. A hook is called with the document being judged, so on create and write it sees the NEW
+values; for an existing document the saved values are read again from the database here, so a
+host cannot edit their way into someone else's rows.
+
+Hosts (role Scheduler Host without Scheduler Admin or System Manager) are narrowed to "own" and
+"team" rows. Administrator, System Manager and Scheduler Admin are not narrowed.
+"""
+
+import frappe
+
+ADMINS = {"System Manager", "Scheduler Admin"}
+APP_ROLES = ("Scheduler Admin", "Scheduler Host", "System Manager")
+READ_LIKE = {"read", "select", "print", "email", "export", "report", "share"}
+DOCTYPES = (
+	"Scheduler Settings",
+	"Scheduler Branding",
+	"Scheduler Integration Settings",
+	"Scheduler Host",
+	"Scheduler Schedule",
+	"Scheduler Team",
+	"Scheduler Event Type",
+	"Scheduler Booking",
+	"Scheduler Connection",
+	"Scheduler Job",
+	"Scheduler Webhook",
+)
+
+
+# -- helpers --------------------------------------------------------------------------------------
+
+
+def _user(user):
+	return user or frappe.session.user
+
+
+def _unrestricted(user) -> bool:
+	return user == "Administrator" or bool(set(frappe.get_roles(user)) & ADMINS)
+
+
+def _my_host(user):
+	return frappe.db.get_value("Scheduler Host", {"user": user}, "name")
+
+
+def _is_new(doc) -> bool:
+	return bool(doc.is_new() if hasattr(doc, "is_new") else doc.get("__islocal"))
+
+
+def _my_teams(host, managers_only=False) -> list[str]:
+	if not host:
+		return []
+	filters = {"host": host, "parenttype": "Scheduler Team"}
+	if managers_only:
+		filters["is_manager"] = 1
+	return frappe.get_all("Scheduler Team Member", filters=filters, pluck="parent")
+
+
+def _in_list(values) -> str:
+	return ", ".join(frappe.db.escape(v) for v in values) or "''"
+
+
+def _saved(doc, fields):
+	"""Saved values of an existing document, or None for a new one."""
+	if _is_new(doc) or not doc.get("name"):
+		return None
+	return frappe.db.get_value(doc.doctype, doc.name, fields, as_dict=True)
+
+
+def _event_scope_ok(row, host, managed) -> bool:
+	if row.get("owner_kind") == "Host":
+		return bool(host) and row.get("host") == host
+	if row.get("owner_kind") == "Team":
+		return row.get("team") in managed
+	return False
+
+
+# -- singles: admins only (hosts read through our API) -------------------------------------------
+
+
+def settings_query(user=None):
+	return "" if _unrestricted(_user(user)) else "1=0"
+
+
+def settings_permission(doc=None, ptype=None, user=None, **kwargs):
+	return _unrestricted(_user(user))
+
+
+def branding_query(user=None):
+	return "" if _unrestricted(_user(user)) else "1=0"
+
+
+def branding_permission(doc=None, ptype=None, user=None, **kwargs):
+	return _unrestricted(_user(user))
+
+
+# -- Scheduler Host: read all active, write own -------------------------------------------------
+
+
+def host_query(user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return ""
+	return f"(`tabScheduler Host`.`is_active` = 1 or `tabScheduler Host`.`user` = {frappe.db.escape(user)})"
+
+
+def host_permission(doc=None, ptype=None, user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return True
+	if ptype in READ_LIKE:
+		return bool(doc.get("is_active")) or doc.get("user") == user
+	if ptype != "write" or _is_new(doc):
+		return False
+	# the saved owner decides; a changed `user` or `is_active` is refused by the controller (417)
+	saved = _saved(doc, ["user"])
+	return bool(saved) and saved.user == user
+
+
+# -- Scheduler Schedule: own host only ------------------------------------------------------------
+
+
+def schedule_query(user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return ""
+	host = _my_host(user)
+	return f"`tabScheduler Schedule`.`host` = {frappe.db.escape(host)}" if host else "1=0"
+
+
+def schedule_permission(doc=None, ptype=None, user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return True
+	host = _my_host(user)
+	if not host or doc.get("host") != host:
+		return False
+	saved = _saved(doc, ["host"])
+	return saved is None or saved.host == host
+
+
+# -- Scheduler Team: members read, managers write -------------------------------------------------
+
+
+def team_query(user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return ""
+	teams = _my_teams(_my_host(user))
+	return f"`tabScheduler Team`.`name` in ({_in_list(teams)})" if teams else "1=0"
+
+
+def team_permission(doc=None, ptype=None, user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return True
+	host = _my_host(user)
+	if ptype in READ_LIKE:
+		return doc.get("name") in _my_teams(host)
+	if ptype != "write" or _is_new(doc):
+		return False
+	return doc.get("name") in _my_teams(host, managers_only=True)
+
+
+# -- Scheduler Event Type: own, managed team (write), member team (read) ------------------------
+
+
+def event_type_query(user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return ""
+	host = _my_host(user)
+	if not host:
+		return "1=0"
+	teams = _my_teams(host)
+	parts = [f"`tabScheduler Event Type`.`host` = {frappe.db.escape(host)}"]
+	if teams:
+		parts.append(f"`tabScheduler Event Type`.`team` in ({_in_list(teams)})")
+	return "(" + " or ".join(parts) + ")"
+
+
+def event_type_permission(doc=None, ptype=None, user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return True
+	host = _my_host(user)
+	if not host:
+		return False
+	if ptype in READ_LIKE:
+		if doc.get("owner_kind") == "Host":
+			return doc.get("host") == host
+		return doc.get("team") in _my_teams(host)
+	managed = _my_teams(host, managers_only=True)
+	# the new values must be in scope, and so must the saved ones
+	if not _event_scope_ok(doc, host, managed):
+		return False
+	saved = _saved(doc, ["owner_kind", "host", "team"])
+	return saved is None or _event_scope_ok(saved, host, managed)
+
+
+# -- Scheduler Booking: read only; own, attended, team if manager --------------------------------
+
+
+def booking_query(user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return ""
+	host = _my_host(user)
+	if not host:
+		return "1=0"
+	parts = [
+		"`tabScheduler Booking`.`name` in (select `parent` from `tabScheduler Booking Host` "
+		f"where `parenttype` = 'Scheduler Booking' and `host` = {frappe.db.escape(host)})"
+	]
+	managed = _my_teams(host, managers_only=True)
+	if managed:
+		parts.append(
+			"`tabScheduler Booking`.`event_type` in (select `name` from `tabScheduler Event Type` "
+			f"where `team` in ({_in_list(managed)}))"
+		)
+	return "(" + " or ".join(parts) + ")"
+
+
+def booking_permission(doc=None, ptype=None, user=None, **kwargs):
+	user = _user(user)
+	if _unrestricted(user):
+		return True
+	if ptype not in READ_LIKE:
+		return False
+	host = _my_host(user)
+	if not host or _is_new(doc):
+		return False
+	if frappe.db.exists(
+		"Scheduler Booking Host", {"parent": doc.get("name"), "parenttype": "Scheduler Booking", "host": host}
+	):
+		return True
+	team = frappe.db.get_value("Scheduler Event Type", doc.get("event_type"), "team")
+	return bool(team) and team in _my_teams(host, managers_only=True)
+
+
+# -- sdev's doctypes (T-11): DocType permissions decide; Hosts have no rights on them
+
+
+def integration_settings_query(user=None):
+	return ""
+
+
+def integration_settings_permission(doc=None, ptype=None, user=None, **kwargs):
+	return True
+
+
+def connection_query(user=None):
+	return ""
+
+
+def connection_permission(doc=None, ptype=None, user=None, **kwargs):
+	return True
+
+
+def job_query(user=None):
+	return ""
+
+
+def job_permission(doc=None, ptype=None, user=None, **kwargs):
+	return True
+
+
+def webhook_query(user=None):
+	return ""
+
+
+def webhook_permission(doc=None, ptype=None, user=None, **kwargs):
+	return True
+
+
+def has_app_permission() -> bool:
+	"""Show Scheduler on the apps screen for Scheduler Admin, Scheduler Host and System Manager."""
+	return bool(set(APP_ROLES) & set(frappe.get_roles()))

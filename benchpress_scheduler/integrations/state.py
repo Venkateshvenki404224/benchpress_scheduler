@@ -1,0 +1,170 @@
+"""What is connected, and what a host may pick (plan §3.5, §3.8). Read-only, no network, no secrets.
+
+The five card states are computed here so every screen and every job agrees:
+not_configured, not_connected, connected, needs_reauth, error. "connected" needs a stored refresh token
+AND a successful call in the last 24 hours (``verified_at_utc``); nothing else may print "Connected".
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import frappe
+from frappe.utils import get_datetime
+
+from benchpress_scheduler.engine.validation import utcnow
+
+VERIFIED_WINDOW = timedelta(hours=24)
+CREDENTIAL_FREE = ("Jitsi", "Custom link", "Phone", "In person")
+
+
+def has_password(doctype: str, name: str, fieldname: str) -> bool:
+	"""Whether a Password field has a stored value. Never decrypts it."""
+	auth = frappe.qb.DocType("__Auth")
+	row = (
+		frappe.qb.from_(auth)
+		.select(auth.name)
+		.where((auth.doctype == doctype) & (auth.name == name) & (auth.fieldname == fieldname))
+		.limit(1)
+		.run()
+	)
+	return bool(row)
+
+
+def google_client_configured() -> bool:
+	try:
+		if not frappe.db.get_single_value("Google Settings", "enable"):
+			return False
+		if not frappe.db.get_single_value("Google Settings", "client_id"):
+			return False
+		return has_password("Google Settings", "Google Settings", "client_secret")
+	except Exception:
+		return False
+
+
+def zoho_client_configured() -> bool:
+	try:
+		if not frappe.db.get_single_value("Scheduler Integration Settings", "zoho_client_id"):
+			return False
+		return has_password("Scheduler Integration Settings", "Scheduler Integration Settings", "zoho_client_secret")
+	except Exception:
+		return False
+
+
+def client_configured(provider: str) -> bool:
+	return google_client_configured() if provider == "Google" else zoho_client_configured()
+
+
+def get_connection(provider: str, scope: str, user: str | None = None) -> dict | None:
+	"""The connection row as a plain dict, plus ``has_refresh_token``. None when there is no row."""
+	filters = {"provider": provider, "scope": scope}
+	if scope == "Host":
+		if not user:
+			return None
+		filters["user"] = user
+	row = frappe.db.get_value(
+		"Scheduler Connection",
+		filters,
+		["name", "provider", "scope", "user", "account_label", "dc", "api_domain", "status", "status_reason",
+		 "verified_at_utc", "expires_at_utc", "last_error"],
+		as_dict=True,
+	)
+	if not row:
+		return None
+	row["has_refresh_token"] = has_password("Scheduler Connection", row["name"], "refresh_token")
+	return row
+
+
+def connection_state(provider: str, scope: str, user: str | None = None, now=None) -> dict:
+	"""``{state, account_label, verified_at, reason, dc}`` for a card (plan §3.5)."""
+	now = now or utcnow()
+	out = {"state": "not_configured", "account_label": "", "verified_at": None, "reason": "", "dc": None}
+	if not client_configured(provider):
+		return out
+	conn = get_connection(provider, scope, user)
+	if not conn or not conn["has_refresh_token"]:
+		out["state"] = "not_connected"
+		return out
+	out.update(
+		account_label=conn.get("account_label") or "",
+		verified_at=conn.get("verified_at_utc"),
+		reason=conn.get("status_reason") or "",
+		dc=conn.get("dc"),
+	)
+	if conn["status"] == "Needs reauth":
+		out["state"] = "needs_reauth"
+	elif conn["status"] == "Error":
+		out["state"] = "error"
+	elif conn.get("verified_at_utc") and now - get_datetime(conn["verified_at_utc"]) <= VERIFIED_WINDOW:
+		out["state"] = "connected"
+	else:
+		# A token is stored but no call has confirmed it lately: do not call it connected.
+		out["state"] = "not_connected"
+		out["reason"] = out["reason"] or "Not checked in the last 24 hours. Test the connection."
+	return out
+
+
+def host_user(host: str) -> str | None:
+	return frappe.db.get_value("Scheduler Host", host, "user") if host else None
+
+
+def host_calendar_connection(host: str) -> dict | None:
+	"""A calendar connection the host owns (Google first, then Zoho), with a refresh token. Else None."""
+	user = host_user(host)
+	if not user:
+		return None
+	for provider in ("Google", "Zoho"):
+		conn = get_connection(provider, "Host", user)
+		if conn and conn["has_refresh_token"]:
+			return conn
+	return None
+
+
+def workspace_zoho_connection() -> dict | None:
+	conn = get_connection("Zoho", "Workspace")
+	return conn if conn and conn["has_refresh_token"] else None
+
+
+def _verified_dcs(fieldname: str) -> set[str]:
+	value = frappe.db.get_single_value("Scheduler Integration Settings", fieldname) or ""
+	return {p.strip().lower() for p in value.replace(",", "\n").splitlines() if p.strip()}
+
+
+def location_options(host: str | None = None) -> list[dict]:
+	"""Which location types this host may pick: ``[{type, selectable, reason}]``.
+
+	The four credential-free types are always on. Google Meet and Zoho Meeting need that host's
+	own connection; the reason says what is missing, so the editor can explain a greyed option.
+	"""
+	options = [{"type": t, "selectable": True, "reason": "", "message": ""} for t in CREDENTIAL_FREE]
+	user = host_user(host) if host else None
+
+	def entry(type_, ok, reason, message=""):
+		# `reason` is a stable code for the screen (connect_first, not_configured, reconnect, dc_unverified);
+		# `message` is the sentence a tooltip may show.
+		return {"type": type_, "selectable": bool(ok), "reason": "" if ok else reason, "message": "" if ok else message}
+
+	g_ok, g_reason, g_msg = False, "connect_first", "Connect your Google Calendar first."
+	if not google_client_configured():
+		g_reason, g_msg = "not_configured", "Google is not set up for this workspace yet. Ask an admin."
+	else:
+		conn = get_connection("Google", "Host", user) if user else None
+		if conn and conn["has_refresh_token"]:
+			g_ok = conn["status"] == "Active"
+			g_reason, g_msg = "reconnect", "Reconnect your Google Calendar."
+	options.append(entry("Google Meet", g_ok, g_reason, g_msg))
+
+	z_ok, z_reason, z_msg = False, "connect_first", "Connect your Zoho account first."
+	if not zoho_client_configured():
+		z_reason, z_msg = "not_configured", "Zoho is not set up for this workspace yet. Ask an admin."
+	else:
+		conn = get_connection("Zoho", "Host", user) if user else None
+		if conn and conn["has_refresh_token"]:
+			if conn["status"] != "Active":
+				z_reason, z_msg = "reconnect", "Reconnect your Zoho account."
+			elif (conn.get("dc") or "").lower() not in _verified_dcs("zoho_meeting_verified_dcs"):
+				z_reason, z_msg = "dc_unverified", "Zoho Meeting is not verified for your data centre yet."
+			else:
+				z_ok = True
+	options.append(entry("Zoho Meeting", z_ok, z_reason, z_msg))
+	return options

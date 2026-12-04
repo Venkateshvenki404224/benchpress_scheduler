@@ -1,0 +1,106 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Webhook",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 0,
+ "istable": 0,
+ "issingle": 0,
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "url",
+   "fieldtype": "Small Text",
+   "label": "URL",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "scope",
+   "fieldtype": "Select",
+   "label": "Scope",
+   "options": "Workspace\nTeam\nEvent Type",
+   "default": "Workspace",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "label": "Team",
+   "options": "Scheduler Team",
+   "depends_on": "eval:doc.scope=='Team'"
+  },
+  {
+   "fieldname": "event_type",
+   "fieldtype": "Link",
+   "label": "Event type",
+   "options": "Scheduler Event Type",
+   "depends_on": "eval:doc.scope=='Event Type'"
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "secret",
+   "fieldtype": "Password",
+   "label": "Signing secret",
+   "no_copy": 1,
+   "description": "Shown once, when created or rotated."
+  },
+  {
+   "fieldname": "paused_reason",
+   "fieldtype": "Small Text",
+   "label": "Paused reason"
+  },
+  {
+   "fieldname": "failure_count",
+   "fieldtype": "Int",
+   "label": "Failed events in a row",
+   "default": "0"
+  },
+  {
+   "fieldname": "events_sb",
+   "fieldtype": "Section Break",
+   "label": "Events"
+  },
+  {
+   "fieldname": "events",
+   "fieldtype": "Table",
+   "label": "Events",
+   "options": "Scheduler Webhook Event"
+  }
+ ],
+ "field_order": [
+  "url",
+  "scope",
+  "team",
+  "event_type",
+  "is_active",
+  "secret",
+  "paused_reason",
+  "failure_count",
+  "events_sb",
+  "events"
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "report": 1
+  }
+ ],
+ "states": [],
+ "autoname": "hash"
+}

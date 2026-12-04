@@ -1,0 +1,9 @@
+{%- set kind = 'rescheduled' -%}
+{%- extends "benchpress_scheduler/notify/templates/base.html" -%}
+{%- block title %}{% if audience == 'host' %}A booking was moved{% else %}Your meeting has moved{% endif %}{% endblock -%}
+{%- block preheader %}New time: {{ when_text|e }}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}A booking was moved{% else %}Your meeting has moved{% endif %}{% endblock -%}
+{%- block intro %}{% if audience == 'host' %}{{ invitee.name|e }} (or you) moved this booking.{% else %}Your meeting with {{ host_names|e }} has a new time.{% if ics_attached %} The updated invite is attached.{% endif %}{% endif %}{% endblock -%}
+{%- block button_url %}{% if audience == 'host' %}{{ booking_url }}{% elif booking.join_url %}{{ booking.join_url }}{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Open booking{% else %}Join meeting{% endif %}{% endblock -%}
+{%- block links %}{% if audience != 'host' and manage_token_url %}<a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Reschedule</a> &nbsp;&middot;&nbsp; <a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Cancel booking</a>{% endif %}{% endblock -%}

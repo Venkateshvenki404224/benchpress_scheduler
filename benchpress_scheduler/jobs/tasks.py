@@ -1,0 +1,91 @@
+"""Scheduler tasks owned by sdev (plan §9.3)."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import frappe
+
+from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.integrations.base import log_error_redacted
+from benchpress_scheduler.jobs import outbox, runner
+
+SWEEP_LIMIT = 200
+PURGE_LIMIT = 1000
+
+
+def sweep() -> list[str]:
+	"""Every minute: re-enqueue Queued and Retrying jobs whose time has come, and rescue Running jobs a
+	dead worker left behind. Never raises."""
+	try:
+		now = utcnow()
+		_rescue_stale(now)
+		names = frappe.get_all(
+			"Scheduler Job",
+			filters={"status": ["in", list(runner.RUNNABLE)], "next_try_at_utc": ["<=", now]},
+			pluck="name",
+			order_by="next_try_at_utc asc",
+			limit=SWEEP_LIMIT,
+		)
+		names += frappe.get_all(
+			"Scheduler Job",
+			filters={"status": ["in", list(runner.RUNNABLE)], "next_try_at_utc": ["is", "not set"]},
+			pluck="name",
+			limit=SWEEP_LIMIT,
+		)
+		names = list(dict.fromkeys(names))
+		outbox.enqueue_jobs(names)
+		return names
+	except Exception:
+		log_error_redacted("Scheduler: sweep failed")
+		return []
+
+
+def _rescue_stale(now) -> None:
+	cutoff = now - runner.STALE_RUNNING
+	for name, attempts in frappe.get_all(
+		"Scheduler Job", filters={"status": "Running", "modified": ["<", cutoff]}, fields=["name", "attempts"], as_list=True
+	):
+		if (attempts or 0) >= runner.MAX_ATTEMPTS:
+			frappe.db.set_value("Scheduler Job", name, {"status": "Dead", "reason": "The worker stopped before the job finished."})
+			runner._drop_handoff(name)
+		else:
+			frappe.db.set_value(
+				"Scheduler Job", name,
+				{"status": "Retrying", "reason": "The worker stopped before the job finished.", "next_try_at_utc": now},
+			)
+	frappe.db.commit()
+
+
+def purge() -> int:
+	"""Daily: remove finished jobs older than the log retention, and drop the hand-off token of a Failed
+	mail job once the booking's manage link has expired. Never raises."""
+	try:
+		return _purge()
+	except Exception:
+		log_error_redacted("Scheduler: purge failed")
+		return 0
+
+
+def _purge() -> int:
+	now = utcnow()
+	days = frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 90
+	cutoff = now - timedelta(days=int(days))
+	for name, expires in frappe.db.sql(
+		"""select j.name, b.token_expires_utc from `tabScheduler Job` j
+		join `tabScheduler Booking` b on b.name = j.booking
+		where j.status = 'Failed' and j.handoff is not null and j.handoff != ''""",
+	):
+		if expires and expires < now:
+			runner._drop_handoff(name)
+	names = frappe.get_all(
+		"Scheduler Job",
+		filters={"status": ["in", ["Sent", "Skipped", "Dead", "Failed"]], "modified": ["<", cutoff]},
+		pluck="name",
+		limit=PURGE_LIMIT,
+	)
+	if names:
+		frappe.db.delete("__Auth", {"doctype": "Scheduler Job", "name": ["in", names]})
+		frappe.db.delete("Scheduler Job", {"name": ["in", names]})
+	frappe.db.commit()
+	return len(names)

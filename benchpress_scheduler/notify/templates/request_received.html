@@ -1,0 +1,9 @@
+{%- set kind = 'request_received' -%}
+{%- extends "benchpress_scheduler/notify/templates/base.html" -%}
+{%- block title %}Request received{% endblock -%}
+{%- block preheader %}{% if audience == 'host' %}Accept or decline in your bookings.{% else %}{{ host_names|e }} will confirm soon.{% endif %}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}A booking needs your answer{% else %}Request received{% endif %}{% endblock -%}
+{%- block intro %}{% if audience == 'host' %}{{ invitee.name|e }} asked to book {{ booking.event_title|e }} on {{ short_date|e }}.{% else %}Thanks, {{ (invitee_first_name or '')|e }}. {{ host_names|e }} will confirm this time. You will get an email when they do.{% endif %}{% endblock -%}
+{%- block button_url %}{% if audience == 'host' %}{{ booking_url }}{% endif %}{% endblock -%}
+{%- block button_label %}Answer request{% endblock -%}
+{%- block links %}{% if audience != 'host' and manage_token_url %}<a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Reschedule</a> &nbsp;&middot;&nbsp; <a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Cancel request</a>{% endif %}{% endblock -%}

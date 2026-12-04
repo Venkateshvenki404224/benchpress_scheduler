@@ -1,0 +1,9 @@
+include LICENSE
+include README.md
+include pyproject.toml
+recursive-include benchpress_scheduler *.json *.html *.txt *.md *.py *.js *.css *.svg *.png *.ico *.woff2 *.ics
+recursive-include benchpress_scheduler/public *
+recursive-include docs *.md
+global-exclude *.pyc
+global-exclude __pycache__
+prune frontend/node_modules

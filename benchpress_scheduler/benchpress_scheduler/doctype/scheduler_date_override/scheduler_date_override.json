@@ -1,0 +1,57 @@
+{
+ "doctype": "DocType",
+ "name": "Scheduler Date Override",
+ "module": "Benchpress Scheduler",
+ "creation": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-04 09:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "custom": 0,
+ "engine": "InnoDB",
+ "editable_grid": 1,
+ "istable": 1,
+ "issingle": 0,
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "date_from",
+   "fieldtype": "Date",
+   "label": "From",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "date_to",
+   "fieldtype": "Date",
+   "label": "To",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_unavailable",
+   "fieldtype": "Check",
+   "label": "Unavailable all day",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "start_time",
+   "fieldtype": "Time",
+   "label": "Start",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "end_time",
+   "fieldtype": "Time",
+   "label": "End",
+   "in_list_view": 1
+  }
+ ],
+ "field_order": [
+  "date_from",
+  "date_to",
+  "is_unavailable",
+  "start_time",
+  "end_time"
+ ],
+ "permissions": [],
+ "states": []
+}

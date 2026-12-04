@@ -1,0 +1,172 @@
+"""Shared role helpers for the API modules (plan §8.1 rule 1: role check first)."""
+
+import frappe
+
+HOST_ROLE = "Scheduler Host"
+ADMIN_ROLE = "Scheduler Admin"
+SCHEDULER_ROLES = (HOST_ROLE, ADMIN_ROLE)
+# Roles the Desk gate lets through (plan §9.3).
+DESK_ROLES = ("System Manager",)
+# Roles that pass every admin check.
+ADMIN_ROLES = (ADMIN_ROLE, "System Manager")
+
+
+# Error codes of plan §3 and their HTTP status.
+SCHED_ERROR_STATUS = {
+	"INVALID": 417,
+	"FORBIDDEN": 403,
+	"NOT_FOUND": 404,
+	"SLOT_TAKEN": 409,
+	"EMAIL_CAP": 409,
+	"OUTSIDE_WINDOW": 417,
+	"NOT_CONFIGURED": 409,
+	"RATE_LIMITED": 429,
+}
+
+
+class SlotTakenError(frappe.ValidationError):
+	http_status_code = 409
+
+
+class EmailCapError(frappe.ValidationError):
+	http_status_code = 409
+
+
+class OutsideWindowError(frappe.ValidationError):
+	http_status_code = 417
+
+
+class NotConfiguredError(frappe.ValidationError):
+	http_status_code = 409
+
+
+_SCHED_EXC = {
+	"INVALID": frappe.ValidationError,
+	"FORBIDDEN": frappe.PermissionError,
+	"NOT_FOUND": frappe.DoesNotExistError,
+	"SLOT_TAKEN": SlotTakenError,
+	"EMAIL_CAP": EmailCapError,
+	"OUTSIDE_WINDOW": OutsideWindowError,
+	"NOT_CONFIGURED": NotConfiguredError,
+	"RATE_LIMITED": frappe.RateLimitExceededError,
+}
+
+
+def email_ready() -> bool:
+	"""True when the site has a default outgoing Email Account (plan §3.3 warnings, §3.4 get_health).
+
+	With mail muted and no account Frappe invents a dummy account, so the answer reads the account
+	itself and never trusts the dummy: a muted site with no real account is "not set up"."""
+	from frappe.email.doctype.email_account.email_account import EmailAccount
+
+	try:
+		account = EmailAccount.find_default_outgoing()
+	except Exception:
+		frappe.clear_last_message()
+		return False
+	if not account:
+		return False
+	# Frappe's invented account for a muted site is not a real one
+	if getattr(account, "email_id", "") == "notifications@example.com" and not frappe.db.exists("Email Account", account.name):
+		return False
+	return True
+
+
+def sched_error(code: str, message: str, data: dict | None = None):
+	"""Raise with the plan §3 body `sched_error: {code, data}` and the matching HTTP status.
+
+	`data` must never hold a token or a secret (it is sent to the browser)."""
+	frappe.local.response["sched_error"] = {"code": code, "data": data or {}}
+	frappe.throw(message, _SCHED_EXC[code])
+
+
+def invalid(message: str, fields: list[str] | None = None):
+	"""INVALID (417) with `data.fields`."""
+	sched_error("INVALID", message, {"fields": fields or []})
+
+
+def _roles(user: str | None = None) -> set[str]:
+	user = user or frappe.session.user
+	if user == "Administrator":
+		return {"Administrator", "System Manager", ADMIN_ROLE, HOST_ROLE}
+	return set(frappe.get_roles(user))
+
+
+def is_admin(user: str | None = None) -> bool:
+	"""Scheduler Admin, System Manager or Administrator."""
+	return bool(_roles(user).intersection(ADMIN_ROLES) or (user or frappe.session.user) == "Administrator")
+
+
+def is_host(user: str | None = None) -> bool:
+	return bool(_roles(user).intersection({HOST_ROLE}))
+
+
+def require_role(*roles: str) -> str:
+	"""Raise PermissionError unless the session user holds one of `roles`.
+
+	"System Manager" and Administrator always pass an admin-level check. Guests never pass.
+	Returns the user name."""
+	user = frappe.session.user
+	if not user or user == "Guest":
+		sched_error("FORBIDDEN", frappe._("Sign in to continue."))
+	held = _roles(user)
+	allowed = set(roles) or set(SCHEDULER_ROLES)
+	if ADMIN_ROLE in allowed:
+		allowed.add("System Manager")
+	if user != "Administrator" and not held.intersection(allowed):
+		sched_error("FORBIDDEN", frappe._("You do not have access to this."))
+	return user
+
+
+# ----------------------------------------------------------------------------------- guest-safe .ics
+def _ics_text(value: object) -> str:
+	"""RFC 5545 TEXT escaping. '@' is dropped: a guest answer never carries an address (V-03)."""
+	text = str(value or "").replace("@", "").replace("\r", " ").replace("\n", " ")
+	return text.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,")
+
+
+def _ics_fold(line: str) -> str:
+	out, cur = [], ""
+	for ch in line:
+		if len((cur + ch).encode("utf-8")) > (75 if not out else 74):
+			out.append(cur)
+			cur = ch
+		else:
+			cur += ch
+	out.append(cur)
+	return "\r\n ".join(out)
+
+
+def public_ics(doc, view: dict) -> str:
+	"""The `ics` string of the guest answers (plan §3.2, PM-22, V-03): METHOD:PUBLISH, no ORGANIZER, no
+	ATTENDEE, no '@' anywhere (so no email and no manage link). Only a Confirmed booking has one; any other
+	status gives "". The UID is the booking's `ics_uid` with '@' turned into '-' (a UID only has to be
+	globally unique), so the file still updates itself when it is added again after a reschedule."""
+	if doc.status != "Confirmed":
+		return ""
+	start = doc.start_utc.strftime("%Y%m%dT%H%M%SZ")
+	end = doc.end_utc.strftime("%Y%m%dT%H%M%SZ")
+	uid = (doc.ics_uid or doc.booking_uid).replace("@", "-")
+	where = (view.get("location_text") or "").strip()
+	join = (view.get("join_url") or "").strip()
+	if join and "@" not in join:
+		where = join if not where else f"{where} {join}"
+	lines = [
+		"BEGIN:VCALENDAR",
+		"VERSION:2.0",
+		"PRODID:-//Benchpress//Scheduler//EN",
+		"CALSCALE:GREGORIAN",
+		"METHOD:PUBLISH",
+		"BEGIN:VEVENT",
+		f"UID:{uid}",
+		f"DTSTAMP:{(doc.created_at_utc or doc.start_utc).strftime('%Y%m%dT%H%M%SZ')}",
+		f"DTSTART:{start}",
+		f"DTEND:{end}",
+		f"SEQUENCE:{int(doc.sequence or 0)}",
+		f"SUMMARY:{_ics_text(view.get('event_title'))}",
+		"STATUS:CONFIRMED",
+	]
+	if where:
+		lines.append(f"LOCATION:{_ics_text(where)}")
+	lines += ["END:VEVENT", "END:VCALENDAR"]
+	return "\r\n".join(_ics_fold(x) for x in lines) + "\r\n"

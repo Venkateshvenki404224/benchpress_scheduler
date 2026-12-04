@@ -1,0 +1,297 @@
+/*
+ * Benchpress Care re-skin (R-01): the SPA's stylesheet. Becomes app/frontend/src/style.css (copied) and
+ * replaces `@import 'frappe-ui/style.css'`.
+ *
+ * Built on the Benchpress platform port of Vristo 3.0.0 (frappe-forge-rebrand/platform/dashboard/workspace/
+ * tailwind/input.css): same component names (panel, btn, badge, form-input, table, tabs, segmented, dropdown,
+ * nav-link, header-btn ...), same light/dark values. Differences, all deliberate (design/reskin/tokens.md):
+ *   - variables are --bc-* (not --bp-*), and the tenant colour comes from brand.js at run time;
+ *   - status tones (neutral, info, success, warning, danger, attention, teal, critical, blocked) carry the
+ *     T-01 meaning, with Vristo hues, and were re-checked for 4.5:1 text in BOTH modes;
+ *   - "BC Figures" (Inter) draws every tabular number and the rupee sign, which Nunito lacks.
+ *
+ * Fonts: copy design/reskin/theme/fonts/ to app/benchpress_care/public/fonts/ (served at
+ * /assets/benchpress_care/fonts/). The mocks build this file with a relative font path; see tools/build-mock-css.sh.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/assets/benchpress_care/fonts/Nunito-var.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'BC Figures';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/benchpress_care/fonts/Inter-var-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'BC Figures';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/benchpress_care/fonts/Inter-var-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------------------------------------------------------------- tokens: light (Vristo values) */
+:root {
+  color-scheme: light;
+  --bc-canvas: 250 250 250;        /* #FAFAFA Vristo body */
+  --bc-surface: 255 255 255;       /* panel */
+  --bc-subtle: 246 248 250;        /* #F6F8FA table head, hover, read-only */
+  --bc-line: 224 230 237;          /* #E0E6ED */
+  --bc-line-strong: 191 201 212;   /* #BFC9D4 inputs, outer table border */
+  --bc-ink: 14 23 38;              /* #0E1726 */
+  --bc-ink-muted: 80 102 144;      /* #506690 Vristo nav text */
+  --bc-ink-faint: 98 106 135;      /* #626A87 hints; >= 4.5:1 on canvas and subtle */
+  --bc-ink-disabled: 160 167 188;  /* #A0A7BC disabled controls only, never information */
+  --bc-backdrop: 14 23 38;
+
+  /* tones: bg / ink / line / dot. ink >= 4.5:1 on bg and on surface; dot >= 3:1 on bg and surface */
+  --bc-neutral-bg: 238 241 245;   --bc-neutral-ink: 59 63 92;     --bc-neutral-line: 211 217 226; --bc-neutral-dot: 107 114 142;
+  --bc-info-bg: 231 247 255;      --bc-info-ink: 14 101 168;      --bc-info-line: 176 220 248;    --bc-info-dot: 22 128 214;
+  --bc-success-bg: 221 245 240;   --bc-success-ink: 0 112 56;     --bc-success-line: 163 224 203; --bc-success-dot: 0 145 72;
+  --bc-warning-bg: 255 246 229;   --bc-warning-ink: 133 79 0;     --bc-warning-line: 243 213 155; --bc-warning-dot: 184 120 18;
+  --bc-danger-bg: 255 240 240;    --bc-danger-ink: 180 35 45;     --bc-danger-line: 247 196 199;  --bc-danger-dot: 214 58 67;
+  --bc-attention-bg: 239 233 250; --bc-attention-ink: 91 63 166;  --bc-attention-line: 214 202 240; --bc-attention-dot: 128 93 202;
+  --bc-teal-bg: 223 245 243;      --bc-teal-ink: 11 101 96;       --bc-teal-line: 166 221 215;    --bc-teal-dot: 15 140 128;
+  --bc-critical-bg: 196 43 53;    --bc-critical-ink: 255 255 255; --bc-critical-line: 158 31 40;  --bc-critical-dot: 255 255 255;
+  --bc-blocked-bg: 59 63 92;      --bc-blocked-ink: 255 255 255;  --bc-blocked-line: 42 45 68;    --bc-blocked-dot: 255 255 255;
+
+  /* trend chart (T-03 hues, validated for colour-vision deficiency) */
+  --bc-chart-series-1: 42 120 214; --bc-chart-series-2: 235 104 52;
+  --bc-chart-grid: 235 238 242;    --bc-chart-axis: 191 201 212;    --bc-chart-crosshair: 136 142 168;
+  --bc-chart-band-low: var(--bc-warning-bg);       --bc-chart-band-low-line: var(--bc-warning-line);
+  --bc-chart-band-critical: var(--bc-danger-bg);   --bc-chart-band-critical-line: var(--bc-danger-line);
+
+  /* tenant colour: DEFAULTS ONLY (Vristo primary/secondary). brand.js overwrites these from boot.branding */
+  --bc-brand: 67 97 238; --bc-brand-fg: 255 255 255; --bc-brand-text: 67 97 238; --bc-brand-light: 236 239 253;
+  --bc-brand-strong: 66 95 233; --bc-ring: 67 97 238;
+  --bc-accent: 128 93 202; --bc-accent-fg: 255 255 255; --bc-accent-text: 128 93 202;
+  --bc-tv-accent: var(--bc-brand-text);
+}
+
+/* ---------------------------------------------------------------- tokens: dark (Vristo dark) */
+.dark {
+  color-scheme: dark;
+  --bc-canvas: 6 8 24;             /* #060818 */
+  --bc-surface: 14 23 38;          /* #0E1726 */
+  --bc-subtle: 26 41 65;           /* #1A2941 */
+  --bc-line: 25 30 58;             /* #191E3A */
+  --bc-line-strong: 37 59 92;      /* #253B5C */
+  --bc-ink: 224 230 237;           /* #E0E6ED */
+  --bc-ink-muted: 191 201 212;     /* #BFC9D4 */
+  --bc-ink-faint: 146 152 178;     /* #9298B2; >= 4.5:1 on surface and subtle */
+  --bc-ink-disabled: 90 97 120;
+  --bc-backdrop: 0 0 0;
+
+  --bc-neutral-bg: 27 46 75;      --bc-neutral-ink: 208 215 226;  --bc-neutral-line: 43 65 102;   --bc-neutral-dot: 163 170 194;
+  --bc-info-bg: 16 48 79;         --bc-info-ink: 140 203 250;     --bc-info-line: 28 84 130;      --bc-info-dot: 58 165 245;
+  --bc-success-bg: 11 51 48;      --bc-success-ink: 110 220 165;  --bc-success-line: 22 91 72;    --bc-success-dot: 31 191 110;
+  --bc-warning-bg: 58 46 22;      --bc-warning-ink: 245 199 126;  --bc-warning-line: 106 82 38;   --bc-warning-dot: 226 160 63;
+  --bc-danger-bg: 61 30 42;       --bc-danger-ink: 255 158 164;   --bc-danger-line: 107 44 58;    --bc-danger-dot: 240 98 107;
+  --bc-attention-bg: 42 35 80;    --bc-attention-ink: 195 176 245; --bc-attention-line: 74 60 134; --bc-attention-dot: 168 139 234;
+  --bc-teal-bg: 13 50 54;         --bc-teal-ink: 111 217 205;     --bc-teal-line: 24 96 102;      --bc-teal-dot: 34 184 168;
+  --bc-critical-bg: 196 43 53;    --bc-critical-ink: 255 255 255; --bc-critical-line: 229 100 108; --bc-critical-dot: 255 255 255;
+  --bc-blocked-bg: 71 85 105;     --bc-blocked-ink: 226 232 240;  --bc-blocked-line: 100 116 139; --bc-blocked-dot: 226 232 240; /* RR1-07: quiet slate, 3:1 from the outline */
+
+  --bc-chart-series-1: 90 155 240; --bc-chart-series-2: 240 132 82;
+  --bc-chart-grid: 31 43 69;       --bc-chart-axis: 59 74 104;      --bc-chart-crosshair: 136 142 168;
+  --bc-chart-band-low: var(--bc-warning-bg);       --bc-chart-band-low-line: var(--bc-warning-line);
+  --bc-chart-band-critical: var(--bc-danger-bg);   --bc-chart-band-critical-line: var(--bc-danger-line);
+
+  --bc-brand: 67 97 238; --bc-brand-fg: 255 255 255; --bc-brand-text: 116 138 242; --bc-brand-light: 25 38 78;
+  --bc-brand-strong: 112 135 242; --bc-ring: 116 138 242;
+  --bc-accent: 128 93 202; --bc-accent-fg: 255 255 255; --bc-accent-text: 156 129 214;
+  --bc-tv-accent: var(--bc-brand-text);
+}
+
+/* ---------------------------------------------------------------- base */
+@layer base {
+  html { @apply font-sans antialiased; }
+  body { @apply bg-canvas text-sm font-normal text-ink; overflow-x: hidden; }
+  a { color: inherit; }
+  ::selection { @apply bg-primary text-primary-fg; }
+  /* Every number that must line up (amounts, tokens, times, results, IDs) already carries `tabular-nums`. */
+  .tabular-nums { font-family: theme('fontFamily.num'); }
+  :focus-visible { outline: 2px solid rgb(var(--bc-ring)); outline-offset: 2px; }
+  hr { @apply border-line; }
+  kbd { @apply font-mono; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  /* ---- Panel (Vristo: rounded-md, white, shadow; dark #0E1726). Padding from panel-body / panel-header. ---- */
+  .panel { @apply relative rounded-md border border-line bg-surface shadow-bc-card dark:shadow-none; }
+  .panel-header { @apply flex min-h-[52px] items-center justify-between gap-3 border-b border-line px-5 py-3; }
+  .panel-title { @apply text-base font-bold text-ink; }
+  .panel-body { @apply p-5; }
+  .panel-footer { @apply flex items-center justify-end gap-2 rounded-b-md border-t border-line bg-subtle/60 px-5 py-3; }
+  /* numbered step badge used by reception ("1 Patient", "2 Doctor", "3 Token and payment") */
+  .step { @apply flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-fg; }
+
+  /* ---- Buttons (Vristo: semibold, coloured drop shadow that goes on hover) ---- */
+  .btn {
+    @apply relative inline-flex h-9 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-4 text-sm font-semibold
+      outline-none transition duration-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none;
+  }
+  .btn-lg { @apply h-11 px-6 text-base; }
+  .btn-sm { @apply h-8 px-2.5 text-xs; }
+  .btn-icon { @apply w-9 shrink-0 px-0; }
+  .btn-icon.btn-sm { @apply w-8; }
+  .btn-primary { @apply border-primary bg-primary text-primary-fg shadow-bc-btn shadow-primary/60 hover:shadow-none; }
+  .btn-secondary { @apply border-secondary bg-secondary text-secondary-fg shadow-bc-btn shadow-secondary/60 hover:shadow-none; }
+  .btn-success { @apply border-success-solid bg-success-solid text-white shadow-bc-btn shadow-success-solid/60 hover:shadow-none; }
+  .btn-danger { @apply border-danger-solid bg-danger-solid text-white shadow-bc-btn shadow-danger-solid/60 hover:shadow-none; }
+  .btn-dark { @apply border-dark bg-dark text-white shadow-bc-btn shadow-dark/60 hover:shadow-none dark:border-white-dark dark:bg-white-dark dark:text-black; }
+  .btn-outline-primary { @apply border-primary text-primary hover:bg-primary hover:text-primary-fg; }
+  .btn-outline-danger { @apply border-danger-solid text-danger hover:bg-danger-solid hover:text-white; }
+  .btn-outline { @apply border-line-strong bg-surface text-ink hover:border-primary hover:text-primary; }
+  .btn-subtle { @apply bg-subtle text-ink hover:bg-line; }
+  /* RR1-03: ONE disabled look for every solid button, light and dark: grey fill, hairline, disabled ink, no shadow
+     (not the base 60 % tenant fill, which still reads as pressable in dark). A button that is busy (aria-busy, e.g.
+     UiButton :loading) keeps its fill and shows its spinner: it is working, not unavailable. */
+  .btn-primary:disabled:not([aria-busy='true']), .btn-secondary:disabled:not([aria-busy='true']),
+  .btn-success:disabled:not([aria-busy='true']), .btn-danger:disabled:not([aria-busy='true']) {
+    @apply border-line bg-subtle text-ink-disabled opacity-100 shadow-none hover:shadow-none;
+  }
+  .btn[aria-busy='true']:disabled { @apply cursor-wait opacity-100; }
+  .btn-ghost { @apply text-ink-muted hover:bg-subtle hover:text-ink; }
+  .btn-link { @apply h-auto border-transparent px-0 text-primary hover:underline; }
+  /* keyboard hint inside a button: <button class="btn ...">Save and sign <kbd class="btn-kbd">Ctrl+S</kbd></button> */
+  .btn-kbd { @apply ml-1 rounded border border-current px-1 font-mono text-[11px] font-medium leading-4 opacity-70; }
+
+  /* ---- Badges (Vristo: rounded, text-xs semibold) ---- */
+  .badge { @apply relative inline-flex items-center gap-1 whitespace-nowrap rounded border border-transparent bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted; }
+  .badge-primary { @apply bg-primary text-primary-fg; }
+  .badge-soft-primary { @apply bg-primary-light text-primary-strong; }
+  .badge-outline-primary { @apply border-primary text-primary; }
+  /* Status pill (StatusBadge): tone classes from statusOf(); pill shape, solid tones square (shape is a second signal) */
+  .status { @apply inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs font-semibold; }
+  .status-solid { @apply rounded; }
+
+  /* ---- Forms (Vristo: border line, semibold text, primary focus border) ---- */
+  .form-input, .form-select, .form-textarea {
+    @apply block w-full rounded-md border border-line-strong/70 bg-surface px-3.5 py-2 text-sm font-semibold text-ink shadow-none !outline-none
+      placeholder:font-normal placeholder:text-ink-faint focus:border-primary focus:ring-0
+      disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-disabled read-only:bg-subtle/60;
+  }
+  .dark .form-input, .dark .form-select, .dark .form-textarea { @apply border-[#17263c] bg-[#121e32] focus:border-primary; }
+  .form-input-lg { @apply py-2.5 text-base; }
+  .form-input-sm { @apply py-1.5 text-xs; }
+  .form-select { @apply pr-9; }
+  .form-checkbox, .form-radio {
+    @apply size-5 shrink-0 cursor-pointer rounded border-2 border-line-strong bg-transparent text-primary !shadow-none !outline-none !ring-0 !ring-offset-0
+      disabled:cursor-not-allowed dark:border-[#253b5c] dark:checked:border-transparent;
+  }
+  .form-radio { @apply rounded-full; }
+  .form-checkbox:focus-visible, .form-radio:focus-visible { outline: 2px solid rgb(var(--bc-ring)); outline-offset: 2px; }
+  .form-label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+  .form-help { @apply mt-1 text-xs text-ink-faint; }
+  .form-error { @apply mt-1 text-xs font-semibold text-danger; }
+  .has-error .form-input, .form-input.is-invalid { @apply border-danger-solid bg-danger-bg/60 text-danger focus:border-danger-solid; }
+  .has-error .form-label { @apply text-danger; }
+  .form-icon-wrap { @apply relative; }
+  .form-icon-wrap > .form-icon { @apply pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint; }
+  .form-icon-wrap > .form-input { @apply pl-10; }
+
+  /* ---- Tables (Vristo: grey head, faint row borders). Use class="table". ---- */
+  .table { @apply w-full border-collapse text-left text-sm; }
+  .table thead tr { @apply bg-subtle; }
+  .table th { @apply whitespace-nowrap px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-ink-muted; }
+  .table td { @apply border-b border-line/70 px-4 py-3 align-middle; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+  .table-hover tbody tr:hover td { @apply bg-subtle/60; }
+
+  /* ---- Tabs (underline) ---- */
+  .tabs { @apply flex gap-1 overflow-x-auto border-b border-line; }
+  .tab { @apply -mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-semibold text-ink-muted hover:text-primary; }
+  .tab-active, .tab[aria-selected='true'] { @apply border-primary text-primary; }
+  .tab-count { @apply inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-subtle px-1.5 text-[11px] font-bold leading-5 text-ink-muted; }
+  .tab-active .tab-count, .tab[aria-selected='true'] .tab-count { @apply bg-primary text-primary-fg; }
+
+  /* ---- Segmented control (payment mode, Today|Yesterday) ---- */
+  .segmented { @apply inline-flex items-center gap-0.5 rounded-md bg-subtle p-1; }
+  .segmented-item { @apply inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 text-sm font-semibold text-ink-muted transition hover:text-ink; }
+  .segmented-item-active, .segmented-item[aria-checked='true'] { @apply bg-primary text-primary-fg shadow hover:text-primary-fg; }
+
+  /* ---- Progress (Vristo) ---- */
+  .progress { @apply h-1.5 w-full overflow-hidden rounded-full bg-[#ebedf2] dark:bg-dark/40; }
+  .progress-bar { @apply h-full rounded-full bg-primary; }
+
+  /* ---- Avatar ---- */
+  .avatar { @apply inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-light font-bold text-primary-strong; }
+
+  /* ---- Dropdowns (Vristo: white / #1B2E4B popover, primary tint hover) ---- */
+  .dropdown-menu { @apply absolute z-bc-dialog mt-1 min-w-[12rem] rounded-md border border-line bg-surface py-2 text-ink shadow-bc-raised dark:bg-[#1b2e4b]; }
+  .dropdown-item { @apply flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm font-semibold hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:outline-none; }
+  .dropdown-item[aria-checked='true'] { @apply text-primary; }
+  .dropdown-sep { @apply my-1 border-t border-line; }
+  .dropdown-label { @apply px-4 pb-1 pt-1 text-xs font-extrabold uppercase tracking-wide text-ink-faint; }
+
+  /* ---- Sidebar and header (Vristo .sidebar .nav-item, header icon buttons) ---- */
+  .nav-link {
+    @apply mb-1 flex h-11 w-full items-center gap-3 overflow-hidden whitespace-nowrap rounded-md px-2.5 text-sm font-semibold text-ink-muted
+      hover:bg-black/[0.06] hover:text-ink dark:hover:bg-[#181f32];
+  }
+  .nav-link > .nav-icon { @apply size-5 shrink-0 text-ink/50; }
+  .nav-link:hover > .nav-icon { @apply text-primary; }
+  .nav-link-active, .nav-link[aria-current='page'] { @apply bg-black/[0.06] text-ink dark:bg-[#181f32]; }
+  .nav-link-active > .nav-icon, .nav-link[aria-current='page'] > .nav-icon { @apply text-primary; }
+  .nav-heading { @apply -mx-4 mb-1 flex h-10 items-center bg-white-light/30 px-7 text-xs font-extrabold uppercase tracking-wide text-ink-faint dark:bg-dark/[0.08]; }
+  .header-btn { @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-white-light/40 text-ink-muted transition hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60; }
+
+  /* ---- Modal (Vristo: panel with a pale header) ---- */
+  .modal-panel { @apply panel w-full overflow-hidden shadow-bc-raised; }
+  .modal-header { @apply flex items-center justify-between bg-[#fbfbfb] px-5 py-3 dark:bg-[#121c2c]; }
+  .modal-title { @apply text-base font-bold; }
+
+  /* ---- Misc ---- */
+  .kbd { @apply inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded border border-line-strong bg-surface px-1 font-mono text-[11px] font-medium text-ink-muted; }
+  /* RR1-04: bg-line, not bg-subtle: a skeleton straight on the canvas (owner phone, bed board) must be visible
+     (#E0E6ED on #FAFAFA light; dark uses line-strong #253B5C, since dark --bc-line is almost the dark surface). */
+  .skeleton { @apply rounded bg-line animate-bc-pulse dark:bg-line-strong; }
+  .link { @apply font-semibold text-primary hover:underline; }
+  .toast { @apply pointer-events-auto flex items-start gap-2 rounded-md border border-line bg-surface px-4 py-3 text-sm font-semibold shadow-bc-raised animate-bc-in dark:bg-[#1b2e4b]; }
+  .stat-label { @apply text-xs font-bold uppercase tracking-wide text-ink-faint; }
+  .stat-value { @apply font-num text-2xl font-bold tabular-nums text-ink; }
+}
+
+/* ---------------------------------------------------------------- app shell (layout.md)
+ * <div class="bc-shell" data-sidebar="rail|open|drawer|drawer-open"> <aside class="bc-aside">..</aside> <div class="bc-main">..</div></div>
+ *  - lg+ (>= 1024): "open" = 260 px sidebar; "rail" = 70 px icon rail that widens over the page on hover/focus.
+ *  - below lg: the sidebar is an off-canvas drawer; "drawer-open" shows it over a backdrop.
+ */
+.bc-aside { width: 260px; transition: width .2s, transform .2s; }
+.bc-main { transition: padding .2s; }
+@media (max-width: 1023.98px) {
+  .bc-aside { transform: translateX(-100%); }
+  .bc-shell[data-sidebar='drawer-open'] .bc-aside { transform: none; }
+}
+@media (min-width: 1024px) {
+  .bc-main { padding-left: 260px; }
+  .bc-shell[data-sidebar='rail'] .bc-main { padding-left: 70px; }
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(.bc-held, :not(:hover):not(:focus-within)) { width: 70px; }
+  /* Labels are hidden visually, not removed: the links keep their accessible names ("Beds"), which the e2e suite uses. */
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(.bc-held, :not(:hover):not(:focus-within)) .bc-label {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(.bc-held, :not(:hover):not(:focus-within)) .nav-link { justify-content: center; padding: 0; }
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(.bc-held, :not(:hover):not(:focus-within)) .nav-heading { justify-content: center; padding: 0; }
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(.bc-held, :not(:hover):not(:focus-within)) .bc-aside-head { justify-content: center; padding: 0; }
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(:hover, :focus-within):not(.bc-held) { box-shadow: 10px 0 30px 0 rgba(14, 23, 38, 0.18); }
+}
+.nav-heading .bc-dash { display: none; }
+@media (min-width: 1024px) {
+  .bc-shell[data-sidebar='rail'] .bc-aside:is(.bc-held, :not(:hover):not(:focus-within)) .nav-heading .bc-dash { display: block; }
+}

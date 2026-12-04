@@ -1,0 +1,7 @@
+{
+  "access_token": "FAKE-ACCESS-G1",
+  "expires_in": 3599,
+  "refresh_token": "FAKE-REFRESH-G1",
+  "scope": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy",
+  "token_type": "Bearer"
+}

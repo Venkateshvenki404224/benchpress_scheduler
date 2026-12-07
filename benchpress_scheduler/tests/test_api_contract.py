@@ -355,7 +355,7 @@ class TestApiContract(IntegrationTestCase):
 		self.assertNotIn("connected", {c["state"] for c in cards["cards"]})
 		self.assertEqual(
 			set(_fn("admin", "get_health")()),
-			{"email_ready", "scheduler_enabled", "mail_failed_7d", "mail_waiting", "calendars_to_reconnect", "queued_jobs", "failed_jobs_24h", "demo_mode"},
+			{"email_ready", "scheduler_enabled", "mail_failed_7d", "mail_waiting", "calendars_to_reconnect", "queued_jobs", "failed_jobs_24h", "demo_mode", "host_name_set", "link_base_url"},
 		)
 
 	def test_error_body_and_status(self):

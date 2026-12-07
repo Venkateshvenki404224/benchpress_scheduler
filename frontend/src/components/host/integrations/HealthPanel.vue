@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Site health for admins (R-05, R-06, R-14), from admin.get_health: outgoing email, background jobs (the Frappe
-// scheduler), booking emails that failed or still wait for the mail server, and hosts whose calendar must be
-// connected again. Read only; a failing check says what to do.
+// scheduler), booking emails that failed or still wait for the mail server, hosts whose calendar must be
+// connected again, and the address used in emailed links (the site's host_name). Read only; a failing check says
+// what to do.
 import { computed, onMounted, ref } from 'vue'
 import { __, plural } from '@/i18n'
 import { api } from '@/api'
@@ -15,6 +16,8 @@ export interface Health {
   queued_jobs: number
   failed_jobs_24h: number
   demo_mode: boolean
+  host_name_set?: boolean
+  link_base_url?: string
 }
 interface Check {
   key: string
@@ -74,6 +77,20 @@ const checks = computed<Check[]>(() => {
         ? plural(calendars.length, '{0} host must connect their calendar again', '{0} hosts must connect their calendar again')
         : __('Calendar connections work'),
       detail: calendars.length ? calendars.map((c) => `${c.display_name} (${c.provider})`).join(', ') : '',
+    },
+    {
+      key: 'links',
+      ok: h.host_name_set !== false,
+      title:
+        h.host_name_set === false
+          ? __('Links in emails use {0} because the site has no host_name', [h.link_base_url || ''])
+          : h.link_base_url
+            ? __('Links in emails use {0}', [h.link_base_url])
+            : __('Links in emails use the site address'),
+      detail:
+        h.host_name_set === false
+          ? __('Booking, reschedule and cancel links in emails start with this address. Ask whoever runs the server to set host_name to the address people open, for example: bench --site your-site set-config host_name https://book.example.com')
+          : '',
     },
   ]
 })

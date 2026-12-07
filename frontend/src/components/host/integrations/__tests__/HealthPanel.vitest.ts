@@ -16,6 +16,8 @@ const good = {
   queued_jobs: 0,
   failed_jobs_24h: 0,
   demo_mode: false,
+  host_name_set: true,
+  link_base_url: 'https://book.example.com',
 }
 const show = async (health: Record<string, unknown>) => {
   get.mockResolvedValue({ ...good, ...health })
@@ -32,7 +34,22 @@ describe('Health panel', () => {
     const w = await show({})
     expect(get).toHaveBeenCalledWith('admin.get_health')
     expect(w.get('[data-testid=health-summary]').text()).toBe('All good')
-    expect(['email', 'scheduler', 'mail', 'calendars'].map((k) => ok(w, k))).toEqual(['1', '1', '1', '1'])
+    expect(['email', 'scheduler', 'mail', 'calendars', 'links'].map((k) => ok(w, k))).toEqual(['1', '1', '1', '1', '1'])
+    expect(w.get('[data-testid=health-links]').text()).toBe('Links in emails use https://book.example.com')
+  })
+
+  it('warns when the site has no host_name, with the address mail would use and what to do', async () => {
+    const w = await show({ host_name_set: false, link_base_url: 'http://scheduler.example.com:8000' })
+    expect(w.get('[data-testid=health-summary]').text()).toBe('1 problem')
+    expect(ok(w, 'links')).toBe('0')
+    const text = w.get('[data-testid=health-links]').text()
+    expect(text).toContain('Links in emails use http://scheduler.example.com:8000 because the site has no host_name')
+    expect(text).toContain('set-config host_name https://book.example.com')
+  })
+
+  it('a server that does not send the link keys yet shows no warning', async () => {
+    const w = await show({ host_name_set: undefined, link_base_url: undefined })
+    expect(ok(w, 'links')).toBe('1')
   })
 
   it('names each problem and what to do', async () => {

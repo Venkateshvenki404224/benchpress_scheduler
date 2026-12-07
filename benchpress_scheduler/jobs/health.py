@@ -5,7 +5,10 @@
 * mail waiting: mail handed to the Email Queue more than an hour ago and still not sent (a stopped scheduler, a slow
   or refusing mail server);
 * calendars to reconnect: hosts whose Google or Zoho calendar connection is no longer accepted;
-* the Frappe scheduler: off means no reminders, no expiry of requests, no Completed, no recovery of lost jobs.
+* the Frappe scheduler: off means no reminders, no expiry of requests, no Completed, no recovery of lost jobs;
+* the address in links: mail is written by a background job, which has no browser request to take the address
+  from. Without `host_name` in the site config Frappe falls back to `http://<site name>:<port>`, so every link in
+  a confirmation (the booking, reschedule, cancel) would point there.
 """
 
 from __future__ import annotations
@@ -51,6 +54,17 @@ def failed_mail(host: str | None = None, now=None) -> int:
 def waiting_mail(now=None) -> int:
 	now = now or utcnow()
 	return frappe.db.count(JOB, {"kind": "mail", "status": "Sending", "modified": ("<", now - WAITING_AFTER)})
+
+
+def link_address() -> dict:
+	"""``{host_name_set, link_base_url}``: whether the site config names its public address, and the address a
+	background job puts in front of every link (what guests get in their mail)."""
+	from frappe.utils import get_url
+
+	return {
+		"host_name_set": bool(frappe.conf.get("host_name") or frappe.conf.get("hostname")),
+		"link_base_url": get_url(allow_header_override=False).rstrip("/"),
+	}
 
 
 BROKEN = ("Needs reauth", "Error")

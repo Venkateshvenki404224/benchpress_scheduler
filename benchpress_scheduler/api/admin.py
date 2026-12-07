@@ -381,7 +381,8 @@ def set_host_active(name: str, active: bool):
 
 @frappe.whitelist(methods=["GET"])
 def get_health():
-	"""What is broken on this site (jobs/health.py): mail, the Frappe scheduler, calendar connections, job counts."""
+	"""What is broken on this site (jobs/health.py): mail, the Frappe scheduler, calendar connections, job counts,
+	and the address used in mailed links (`host_name`)."""
 	require_role(ADMIN_ROLE)
 	from benchpress_scheduler.jobs import health
 
@@ -397,4 +398,5 @@ def get_health():
 			job, {"status": ("in", ["Failed", "Dead"]), "modified": (">=", frappe.utils.add_to_date(None, hours=-24))}
 		),
 		"demo_mode": bool(frappe.conf.get("scheduler_demo_mode")),
+		**health.link_address(),
 	}

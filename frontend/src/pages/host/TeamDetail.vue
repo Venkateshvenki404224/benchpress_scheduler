@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Team detail (plan 4.1, T-31): members with the manager flag, TeamCounts with the published rule.
-// Edit (title, description, members, manager flag) shows only for a manager or an admin (server: can_manage).
+// Edit shows only for a manager or an admin (server: can_manage). A manager edits the name and description; only an
+// admin adds or removes members and sets the manager flag (SEC-03: the server refuses member changes from a manager).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -22,6 +23,7 @@ const loading = ref(true)
 const error = ref<any>(null)
 const forbidden = computed(() => error.value?.status === 403 || error.value?.status === 404)
 const canEdit = computed(() => !!team.value && (isAdmin() || !!team.value.can_manage))
+const canEditMembers = computed(() => isAdmin())
 const counts = ref<InstanceType<typeof TeamCounts> | null>(null)
 
 const editing = ref(false)
@@ -54,6 +56,7 @@ async function openEdit() {
   saveError.value = ''
   addHost.value = null
   editing.value = true
+  if (!canEditMembers.value) return
   try {
     const hosts = await api.get<{ name: string; display_name: string }[]>('host.list_hosts_for_picker', {})
     picker.value = (hosts || []).map((h) => ({ label: h.display_name || h.name, value: h.name }))
@@ -83,7 +86,7 @@ async function save() {
         name: name.value,
         title: form.value.title.trim(),
         description: form.value.description,
-        members: form.value.members.map((m) => ({ host: m.host, is_manager: m.is_manager ? 1 : 0 })),
+        ...(canEditMembers.value ? { members: form.value.members.map((m) => ({ host: m.host, is_manager: m.is_manager ? 1 : 0 })) } : {}),
       },
     })
     editing.value = false
@@ -131,7 +134,18 @@ watch(name, load)
         <label for="team-desc" class="form-label">{{ __('Description') }}</label>
         <textarea id="team-desc" v-model="form.description" rows="2" maxlength="500" class="form-input"></textarea>
       </div>
-      <div>
+      <div v-if="!canEditMembers" data-testid="team-members-readonly">
+        <p class="form-label">{{ __('Members') }}</p>
+        <ul class="divide-y divide-line">
+          <li v-for="m in form.members" :key="m.host" class="flex items-center justify-between gap-3 py-2">
+            <span class="text-sm font-semibold text-ink">{{ m.display_name || m.host }}</span>
+            <UiBadge v-if="m.is_manager" tone="soft-primary">{{ __('Manager') }}</UiBadge>
+            <UiBadge v-else>{{ __('Member') }}</UiBadge>
+          </li>
+        </ul>
+        <p class="mt-2 text-sm text-ink-muted" data-testid="team-members-note">{{ __('Only an admin can add or remove members or change who is a manager.') }}</p>
+      </div>
+      <div v-else>
         <p class="form-label">{{ __('Members') }}</p>
         <ul class="divide-y divide-line">
           <li v-for="(m, i) in form.members" :key="m.host" class="flex items-center justify-between gap-3 py-2">

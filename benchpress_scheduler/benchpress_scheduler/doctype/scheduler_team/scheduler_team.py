@@ -23,6 +23,7 @@ class SchedulerTeam(Document):
 		if frappe.db.exists("Scheduler Team", {"slug": self.slug, "name": ("!=", self.name)}):
 			bad(_("This slug is already taken."))
 		self._check_members()
+		self._protect_members()
 		self._removed = self._removed_hosts()
 		self._check_removal_keeps_types_valid()
 
@@ -76,6 +77,19 @@ class SchedulerTeam(Document):
 			self.is_demo = 0
 		elif int(frappe.db.get_value(self.doctype, self.name, "is_demo") or 0) != int(self.is_demo or 0):
 			bad(_("This value cannot be changed."))
+
+	def _protect_members(self):
+		"""Only an admin changes who is in a team and who manages it (SEC-03). A team manager edits the name,
+		description and the team's event types; adding a host would publish that host's calendar without consent."""
+		if self.is_new() or is_privileged():
+			return
+		saved = frappe.get_all(
+			"Scheduler Team Member", filters={"parent": self.name, "parenttype": self.doctype}, fields=["host", "is_manager"]
+		)
+		before = {(r.host, int(r.is_manager or 0)) for r in saved}
+		after = {(r.host, int(r.is_manager or 0)) for r in self.members or []}
+		if before != after or len(self.members or []) != len(saved):
+			frappe.throw(_("Only an admin can change the members of a team."), frappe.PermissionError)
 
 	def _check_members(self):
 		rows = self.members or []

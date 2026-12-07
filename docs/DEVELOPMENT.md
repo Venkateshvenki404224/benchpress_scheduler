@@ -37,9 +37,9 @@
 | Role | Can do |
 |---|---|
 | **System Manager** | Benchpress staff: Desk, the Google and Zoho client keys and redirect addresses, the demo data reset |
-| **Scheduler Admin** | Everything a host can, plus Branding, Workspace settings (time zone, consent text, allowed websites), People (invite and switch off hosts), creating teams, connecting Google and Zoho once a System Manager has saved the keys, webhooks and the activity log, and every event type, booking and report on the site |
+| **Scheduler Admin** | Everything a host can, plus Branding, Workspace settings (time zone, consent text, allowed websites), People (invite and switch off hosts), creating teams and choosing their members and managers, connecting Google and Zoho once a System Manager has saved the keys, webhooks and the activity log, and every event type, booking and report on the site |
 | **Scheduler Host** | Their own profile, weekly hours and date overrides, event types, the bookings they host and their reports; connects their own calendar and mailbox. Sees (read only) the event types and per-host counts of teams they belong to |
-| **Team manager** | A host marked as manager of a team: also edits the team and its event types, and sees the team's bookings and reports |
+| **Team manager** | A host marked as manager of a team: also edits the team's name and description and its event types, and sees the team's bookings and reports. Only an admin adds or removes members or changes who is a manager |
 | **Invitee** | Needs no login. Books, reschedules and cancels from the page and from secret links in their email |
 
 A host needs a host profile as well as the role: inviting someone from **People** creates both. System Managers keep Desk. Nobody else is sent there.

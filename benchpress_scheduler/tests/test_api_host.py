@@ -291,12 +291,6 @@ class TestApiHost(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			api.get_team(self.team.name)
 		as_user(A)
-		out = api.save_team({"name": self.team.name, "title": "T16 Team", "members": [
-			{"host": self.ha.name, "is_manager": 1}, {"host": self.hb.name, "is_manager": 0}, {"host": self.hc.name, "is_manager": 0}]})
-		self.assertEqual(len(out["members"]), 3)
-		self.assertEqual(api.list_teams()[0]["member_count"], 3)
-		with self.assertRaises(frappe.ValidationError):  # manager cannot leave the team without a manager
-			api.save_team({"name": self.team.name, "members": [{"host": self.hb.name, "is_manager": 0}]})
 		with self.assertRaises(frappe.PermissionError):  # only an admin creates teams
 			api.save_team({"title": "New team", "slug": "t16-new-team", "members": []})
 		as_user(ADM)
@@ -305,6 +299,38 @@ class TestApiHost(IntegrationTestCase):
 		for slug in ("team", "api"):
 			with self.assertRaises(frappe.ValidationError):
 				api.save_team({"name": made["name"], "slug": slug})
+
+	def test_manager_edits_the_team_but_not_its_members(self):
+		"""SEC-03: a manager may rename the team; only an admin adds or removes members or changes managers."""
+		as_user(A)
+		same = [{"host": self.ha.name, "is_manager": 1}, {"host": self.hb.name, "is_manager": 0}]
+		out = api.save_team({"name": self.team.name, "title": "T16 Team renamed", "members": same})
+		self.assertEqual(out["title"], "T16 Team renamed")
+		for members in (
+			same + [{"host": self.hc.name, "is_manager": 0}],  # add a host from outside the team
+			[{"host": self.ha.name, "is_manager": 1}],  # remove a member
+			[{"host": self.ha.name, "is_manager": 1}, {"host": self.hb.name, "is_manager": 1}],  # promote a member
+		):
+			with self.assertRaises(frappe.PermissionError):
+				api.save_team({"name": self.team.name, "members": members})
+			frappe.db.rollback()
+		# the same rule holds outside the app API
+		doc = frappe.get_doc("Scheduler Team", self.team.name)
+		doc.append("members", {"host": self.hc.name, "is_manager": 0})
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
+		frappe.db.rollback()
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			sorted(frappe.get_all("Scheduler Team Member", filters={"parent": self.team.name}, pluck="host")),
+			sorted([self.ha.name, self.hb.name]),
+		)
+		as_user(ADM)  # an admin changes the members
+		out = api.save_team({"name": self.team.name, "title": "T16 Team", "members": same + [{"host": self.hc.name, "is_manager": 0}]})
+		self.assertEqual(len(out["members"]), 3)
+		out = api.save_team({"name": self.team.name, "members": same})
+		self.assertEqual(len(out["members"]), 2)
+		frappe.set_user("Administrator")
 
 	def test_guest_and_wrong_role(self):
 		frappe.set_user("Guest")

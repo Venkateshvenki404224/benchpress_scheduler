@@ -395,10 +395,13 @@ def _make_events(hosts: dict, team: str) -> dict[str, str]:
 
 
 def _make_webhook() -> None:
-	"""In developer mode: an active subscription to the local example receiver. Elsewhere http and
-	local addresses are refused, so the row points at a placeholder and is loaded switched off: real
-	bookings made on a demo site are never posted anywhere until an admin enters their own receiver."""
-	local = bool(frappe.conf.get("developer_mode"))
+	"""On a test site that allows local webhooks (developer mode and scheduler_allow_local_webhooks): an active
+	subscription to the local example receiver. Elsewhere http and local addresses are refused, so the row points
+	at a placeholder and is loaded switched off: real bookings made on a demo site are never posted anywhere until
+	an admin enters their own receiver."""
+	from benchpress_scheduler.integrations import ssrf
+
+	local = ssrf.local_allowed()
 	secret = secrets.token_urlsafe(32)
 	frappe.get_doc(
 		{

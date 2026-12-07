@@ -10,7 +10,8 @@
   site config key `scheduler_rl_multiplier` (default 1) scales these numbers.
 - **Developer mode off in production.** With `developer_mode` on, Frappe logs every error with its local variables, which
   can include customer data. Keep it off. Demo data always needs `scheduler_allow_demo` in the site's own config (developer mode is not
-  enough), and you should remove demo data and that key before real use.
+  enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`
+  in production: with developer mode it lets webhooks reach loopback and private addresses (it is for test sites).
 - **Outgoing mail.** Set up a default outgoing Email Account (Desk, Email Account, "Default Outgoing"). Without it,
   confirmations and reminders cannot be sent, and the host dashboard shows a warning.
 - **Background workers and scheduler.** Mail, webhooks, calendar writes, reminders and expiry of pending requests run as

@@ -3,13 +3,15 @@ from frappe import _
 from frappe.model.document import Document
 
 from benchpress_scheduler.engine.validation import bad, check_https_url
+from benchpress_scheduler.integrations import ssrf
 
 
 class SchedulerWebhook(Document):
 	def validate(self):
 		url = (self.url or "").strip()
-		if frappe.conf.developer_mode and url.startswith("http://"):
-			# Local test receiver only. The SSRF guard still checks the address on every delivery.
+		if ssrf.local_allowed() and url.startswith("http://"):
+			# Local test receiver only (developer mode and scheduler_allow_local_webhooks). The SSRF guard still
+			# checks the address on every delivery.
 			if len(url) > 2000:
 				bad(_("The URL is too long."))
 			self.url = url

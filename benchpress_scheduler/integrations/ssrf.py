@@ -1,8 +1,10 @@
 """SSRF guard for webhook URLs (ARCH 3.5, R-WHK-08). Provider hosts are constants and skip it.
 
-``check_url`` resolves the host and refuses anything that is not a global address. Developer mode
-(``frappe.conf.developer_mode``) also allows loopback and RFC 1918 so the demo can post to a local
-receiver; link-local (169.254.0.0/16, fe80::/10, the cloud metadata addresses) never passes.
+``check_url`` resolves the host and refuses anything that is not a global address. Loopback and RFC 1918 are
+allowed only on a test site that has developer mode on **and** the site config key
+``scheduler_allow_local_webhooks`` (``local_allowed``), so the demo and the tests can post to a local receiver.
+Developer mode alone is not enough: it is often set for the whole bench (SEC-13). Link-local (169.254.0.0/16,
+fe80::/10, the cloud metadata addresses) never passes.
 
 ``safe_request`` then connects to the *checked* IP and keeps the original host name for the Host
 header, SNI and certificate check (``PinnedAdapter``), so a DNS answer that changes between the
@@ -45,11 +47,15 @@ class CheckedTarget:
 	addresses: tuple[str, ...]
 
 
-def _developer_mode() -> bool:
+LOCAL_FLAG = "scheduler_allow_local_webhooks"
+
+
+def local_allowed() -> bool:
+	"""Loopback and private addresses: developer mode and this site's ``scheduler_allow_local_webhooks``, both."""
 	try:
 		import frappe
 
-		return bool(frappe.conf.get("developer_mode"))
+		return bool(frappe.conf.get("developer_mode")) and bool(frappe.conf.get(LOCAL_FLAG))
 	except Exception:
 		return False
 
@@ -60,23 +66,23 @@ def _unmap(ip):
 	return ip
 
 
-def ip_allowed(ip_text: str, developer_mode: bool) -> bool:
+def ip_allowed(ip_text: str, allow_local: bool) -> bool:
 	try:
 		ip = _unmap(ipaddress.ip_address(ip_text.split("%")[0]))
 	except ValueError:
 		return False
 	if ip.is_link_local or any(ip in net for net in _ALWAYS_BLOCKED):
 		return False
-	if developer_mode and (ip.is_loopback or any(ip in net for net in _RFC1918)):
+	if allow_local and (ip.is_loopback or any(ip in net for net in _RFC1918)):
 		return True
 	if ip.is_multicast or ip.is_reserved or ip.is_unspecified:
 		return False
 	return ip.is_global
 
 
-def check_url(url: str, *, developer_mode: bool | None = None, resolver=socket.getaddrinfo) -> CheckedTarget:
+def check_url(url: str, *, allow_local: bool | None = None, resolver=socket.getaddrinfo) -> CheckedTarget:
 	"""Validate ``url`` and resolve it once. Raise ``BlockedURL`` if any address is not allowed."""
-	dev = _developer_mode() if developer_mode is None else developer_mode
+	dev = local_allowed() if allow_local is None else allow_local
 	try:
 		parts = urlsplit((url or "").strip())
 		port = parts.port
@@ -149,13 +155,13 @@ def safe_request(
 	method: str,
 	url: str,
 	*,
-	developer_mode: bool | None = None,
+	allow_local: bool | None = None,
 	resolver=socket.getaddrinfo,
 	verify=True,
 	**kwargs,
 ) -> requests.Response:
 	"""``http_request`` for user-supplied URLs: checked, pinned, redirects never followed."""
-	target = check_url(url, developer_mode=developer_mode, resolver=resolver)
+	target = check_url(url, allow_local=allow_local, resolver=resolver)
 	session = pinned_session(target)
 	session.verify = verify
 	kwargs.pop("allow_redirects", None)

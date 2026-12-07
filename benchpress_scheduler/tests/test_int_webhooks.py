@@ -161,10 +161,22 @@ class TestSsrf(WebhookCase):
 	def test_http_needs_developer_mode_and_a_local_address(self):
 		with LocalServer() as s:
 			url = f"http://127.0.0.1:{s.port}/t11-hook"
-			webhooks.check_target(url)  # developer mode on: fine
-			with mock.patch.dict(frappe.conf, {"developer_mode": 0}):
-				with self.assertRaises(webhooks.ssrf.BlockedURL):
-					webhooks.check_target(url)
+			with mock.patch.dict(frappe.conf, {"developer_mode": 1, "scheduler_allow_local_webhooks": 1}):
+				webhooks.check_target(url)  # a test site that allows local receivers: fine
+			for conf in (
+				{"developer_mode": 0, "scheduler_allow_local_webhooks": 1},
+				# SEC-13: developer mode alone (often bench-wide) no longer opens loopback and private addresses
+				{"developer_mode": 1, "scheduler_allow_local_webhooks": 0},
+			):
+				with mock.patch.dict(frappe.conf, conf):
+					with self.assertRaises(webhooks.ssrf.BlockedURL):
+						webhooks.check_target(url)
+					with self.assertRaises(webhooks.ssrf.BlockedURL):  # https to a private address too
+						webhooks.ssrf.check_url("https://10.0.0.5/t11", resolver=lambda *a, **k: [(2, 1, 6, "", ("10.0.0.5", 443))])
+					hook = frappe.get_doc({"doctype": "Scheduler Webhook", "url": url, "scope": "Workspace", "events": [{"event": "booking.created"}]})
+					hook.secret = "FAKE-WEBHOOK-SECRET-0123456789"
+					with self.assertRaises(frappe.ValidationError):  # the subscription itself refuses http
+						hook.insert(ignore_permissions=True)
 		with self.assertRaises(webhooks.ssrf.BlockedURL):  # a public address over http, even in developer mode
 			webhooks.check_target("http://93.184.216.34/t11")
 

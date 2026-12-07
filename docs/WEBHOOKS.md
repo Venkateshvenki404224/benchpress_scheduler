@@ -84,5 +84,8 @@ A complete receiver using only the standard library is in [`examples/webhook_rec
   30 minutes, 2 hours, 6 hours and 24 hours, then the delivery is marked Dead. A longer `Retry-After` from the receiver
   is honoured. Timeouts are 5 seconds to connect and 10 seconds to read.
 - After 6 failed events in a row the subscription is paused, with the reason shown. Save it again with Active on to resume.
-- Targets on private or link-local addresses (for example `169.254.169.254`) are refused. Plain `http` is accepted only
-  when `developer_mode` is on and the address is loopback or private.
+- Targets on loopback, private or link-local addresses (for example `127.0.0.1`, `10.0.0.5`, `169.254.169.254`) are
+  refused. A test site can allow loopback and private receivers (and plain `http` to them) by setting **both**
+  `developer_mode` and the site config key `scheduler_allow_local_webhooks`; developer mode alone is not enough, because
+  it is often on for the whole bench. Never set `scheduler_allow_local_webhooks` in production. Link-local and cloud
+  metadata addresses are refused even then.

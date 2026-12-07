@@ -45,9 +45,8 @@ def check_target(url: str) -> ssrf.CheckedTarget:
 	"""The SSRF guard plus the http rule. Raises ``ssrf.BlockedURL`` (a ProviderError) with a plain message."""
 	target = ssrf.check_url(url)
 	if target.scheme == "http":
-		dev = bool(frappe.conf.get("developer_mode"))
-		if not dev or any(ssrf.ip_allowed(a, False) for a in target.addresses):
-			raise ssrf.BlockedURL("Use an https address. http is accepted only for a local receiver in developer mode.")
+		if not ssrf.local_allowed() or any(ssrf.ip_allowed(a, False) for a in target.addresses):
+			raise ssrf.BlockedURL("Use an https address. http is accepted only for a local receiver on a test site.")
 	return target
 
 

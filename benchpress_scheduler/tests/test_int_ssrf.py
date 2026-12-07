@@ -24,7 +24,7 @@ def fake_resolver(mapping):
 
 class TestCheckUrl(unittest.TestCase):
 	def check(self, url, dev=False, mapping=None):
-		return ssrf.check_url(url, developer_mode=dev, resolver=fake_resolver(mapping or {}))
+		return ssrf.check_url(url, allow_local=dev, resolver=fake_resolver(mapping or {}))
 
 	def test_literal_blocked_in_production(self):
 		for url in (
@@ -40,7 +40,7 @@ class TestCheckUrl(unittest.TestCase):
 			"http://[fe80::1]/",
 		):
 			with self.subTest(url=url), self.assertRaises(ssrf.BlockedURL):
-				ssrf.check_url(url, developer_mode=False, resolver=fake_resolver({}))
+				ssrf.check_url(url, allow_local=False, resolver=fake_resolver({}))
 
 	def test_name_resolving_to_private_blocked(self):
 		with self.assertRaises(ssrf.BlockedURL):
@@ -53,6 +53,26 @@ class TestCheckUrl(unittest.TestCase):
 	def test_public_passes(self):
 		t = self.check("https://hooks.example.com:8443/x", mapping={"hooks.example.com": "93.184.216.34"})
 		self.assertEqual((t.host, t.port, t.ip), ("hooks.example.com", 8443, "93.184.216.34"))
+
+	def test_local_addresses_need_developer_mode_and_the_site_flag(self):
+		"""SEC-13: the relaxation is keyed on scheduler_allow_local_webhooks, not on developer mode alone."""
+		import frappe
+		from unittest import mock
+
+		for conf, expected in (
+			({"developer_mode": 1, "scheduler_allow_local_webhooks": 1}, True),
+			({"developer_mode": 1, "scheduler_allow_local_webhooks": 0}, False),
+			({"developer_mode": 0, "scheduler_allow_local_webhooks": 1}, False),
+			({"developer_mode": 0, "scheduler_allow_local_webhooks": 0}, False),
+		):
+			with mock.patch.dict(frappe.conf, conf):
+				self.assertEqual(ssrf.local_allowed(), expected, conf)
+				resolver = fake_resolver({"hook.example.test": ["127.0.0.1"]})
+				if expected:
+					self.assertEqual(ssrf.check_url("http://hook.example.test/x", resolver=resolver).ip, "127.0.0.1")
+				else:
+					with self.assertRaises(ssrf.BlockedURL):
+						ssrf.check_url("http://hook.example.test/x", resolver=resolver)
 
 	def test_developer_mode_allows_loopback_and_rfc1918(self):
 		for url in ("http://127.0.0.1:9000/", "http://[::1]/", "http://10.0.0.1/", "http://192.168.0.2/", "http://172.20.0.3/"):
@@ -83,7 +103,7 @@ class TestCheckUrl(unittest.TestCase):
 			raise socket.gaierror("no")
 
 		with self.assertRaises(ssrf.BlockedURL):
-			ssrf.check_url("https://nope.example.com/", developer_mode=False, resolver=boom)
+			ssrf.check_url("https://nope.example.com/", allow_local=False, resolver=boom)
 
 	def test_blocked_is_a_provider_error(self):
 		with self.assertRaises(ProviderError) as ctx:
@@ -109,7 +129,7 @@ class TestPinned(unittest.TestCase):
 			resp = ssrf.safe_request(
 				"POST",
 				f"http://hooks.example.com:{server.port}/hook?x=1",
-				developer_mode=True,
+				allow_local=True,
 				resolver=rebinding,
 				data=b"payload",
 			)
@@ -125,7 +145,7 @@ class TestPinned(unittest.TestCase):
 			ssrf.safe_request(
 				"POST",
 				f"http://hooks.example.com:{server.port}/",
-				developer_mode=True,
+				allow_local=True,
 				resolver=fake_resolver({"hooks.example.com": "169.254.169.254"}),
 			)
 		self.assertEqual(server.seen, [])
@@ -136,7 +156,7 @@ class TestPinned(unittest.TestCase):
 			resp = ssrf.safe_request(
 				"POST",
 				f"https://hooks.example.com:{server.port}/h",
-				developer_mode=True,
+				allow_local=True,
 				resolver=resolver,
 				verify=server.cert_path,
 				data=b"x",
@@ -151,7 +171,7 @@ class TestPinned(unittest.TestCase):
 				ssrf.safe_request(
 					"POST",
 					f"https://hooks.example.com:{server.port}/h",
-					developer_mode=True,
+					allow_local=True,
 					resolver=fake_resolver({"hooks.example.com": "127.0.0.1"}),
 					verify=server.cert_path,
 					data=b"x",
@@ -163,7 +183,7 @@ class TestPinned(unittest.TestCase):
 			resp = ssrf.safe_request(
 				"POST",
 				f"http://hooks.example.com:{server.port}/",
-				developer_mode=True,
+				allow_local=True,
 				resolver=fake_resolver({"hooks.example.com": "127.0.0.1"}),
 				raise_for_status=False,
 			)

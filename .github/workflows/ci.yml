@@ -102,8 +102,9 @@ jobs:
           bench --site test_site install-app benchpress_scheduler
           bench --site test_site set-config allow_tests true
           bench --site test_site set-config scheduler_allow_demo 1
-          # the webhook tests post to a receiver on 127.0.0.1, which only developer mode allows
+          # the webhook tests post to a receiver on 127.0.0.1, which needs developer mode and this site flag
           bench --site test_site set-config developer_mode 1
+          bench --site test_site set-config scheduler_allow_local_webhooks 1
         env:
           CI: "Yes"
 

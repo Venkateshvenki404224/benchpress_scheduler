@@ -87,7 +87,7 @@
    "fieldname": "embed_allowed_origins",
    "fieldtype": "Small Text",
    "label": "Allowed embed origins",
-   "description": "One origin per line. Empty means any site may embed."
+   "description": "One origin per line, like https://www.example.com. Empty means no other site may embed the booking page."
   },
   {
    "fieldname": "log_sb",

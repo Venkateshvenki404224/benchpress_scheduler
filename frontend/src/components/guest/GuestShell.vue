@@ -8,6 +8,7 @@ import { boot } from '@/boot'
 import { __ } from '@/i18n'
 import { logoUrl, markInitials, markUrl, orgName } from '@/stores/branding'
 import { connection } from '@/stores/ui'
+import { postToParent } from '@/lib/parent'
 import { safeUrl, useIsEmbed, useNoindex } from './guestKit'
 
 const props = withDefaults(defineProps<{ noindex?: boolean; wide?: boolean }>(), { noindex: false, wide: false })
@@ -37,7 +38,7 @@ function postHeight() {
   const height = Math.ceil(root.value.getBoundingClientRect().height)
   if (height === last) return
   last = height
-  window.parent.postMessage({ type: 'benchpress:resize', height }, '*')
+  postToParent({ type: 'benchpress:resize', height })
 }
 onMounted(() => {
   sizeClasses()

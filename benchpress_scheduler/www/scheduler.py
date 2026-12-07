@@ -9,6 +9,7 @@ from urllib.parse import quote
 import frappe
 
 from benchpress_scheduler.api._common import ADMIN_ROLES, SCHEDULER_ROLES
+from benchpress_scheduler.security.headers import page_nonce
 
 no_cache = 1
 
@@ -109,5 +110,6 @@ def get_context(context):
 		"site_name": site_name,
 	}
 	context.boot = {"sched_boot": sched_boot, "csrf_token": frappe.sessions.get_csrf_token()}
+	context.csp_nonce = page_nonce()
 	context.no_cache = 1
 	return context

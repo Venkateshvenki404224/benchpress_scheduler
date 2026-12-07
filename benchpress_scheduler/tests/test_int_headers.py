@@ -14,12 +14,14 @@ USER = "t11.headers@example.com"
 
 
 class FakeRequest:
-	def __init__(self, path):
+	def __init__(self, path, scheme="http", forwarded_proto=None):
 		self.path = path
+		self.scheme = scheme
+		self.headers = {"X-Forwarded-Proto": forwarded_proto} if forwarded_proto else {}
 
 
-def run(path):
-	response = headers.apply(response=Response("x"), request=FakeRequest(path))
+def run(path, response=None, **kw):
+	response = headers.apply(response=response or Response("x"), request=FakeRequest(path, **kw))
 	return response.headers
 
 
@@ -46,7 +48,11 @@ class TestHeaders(IntegrationTestCase):
 		frappe.db.commit()  # nosemgrep
 		super().tearDownClass()
 
+	def setUp(self):
+		frappe.local.sched_csp_nonce = None
+
 	def tearDown(self):
+		frappe.local.sched_csp_nonce = None
 		frappe.db.rollback()
 		frappe.clear_document_cache("Scheduler Settings")  # the cache is not transactional
 
@@ -64,18 +70,72 @@ class TestHeaders(IntegrationTestCase):
 			self.assert_denied(run(f"/api/method/benchpress_scheduler.api.{name}"))
 
 	def test_row1_matches_whole_segments_and_ignores_case_and_dots(self):
-		self.assertNotIn("X-Frame-Options", run("/schedulerx"))
-		self.assertNotIn("X-Frame-Options", run("/apps"))
-		self.assertNotIn("X-Frame-Options", run("/desktop"))
-		self.assertNotIn("X-Frame-Options", run("/loginx"))
+		for path in ("/schedulerx", "/apps", "/desktop", "/loginx"):
+			self.assertEqual(run(path).get("X-Frame-Options"), "SAMEORIGIN", path)
 		for path in ("/Desk", "//desk", "/./desk", "/x/../desk", "/SCHEDULER/x"):
 			self.assert_denied(run(path))
 
-	def test_public_api_and_assets_are_untouched(self):
-		for path in ("/api/method/benchpress_scheduler.api.public.get_slots", "/assets/benchpress_scheduler/x.js", "/"):
+	def test_other_routes_are_framed_by_this_site_only(self):
+		"""SEC-07: Frappe's own pages (/update-password, the home page), files and the public API."""
+		for path in ("/update-password", "/", "/me", "/files/logo.svg", "/api/method/benchpress_scheduler.api.public.get_slots", "/assets/benchpress_scheduler/x.js"):
 			h = run(path)
-			self.assertNotIn("X-Frame-Options", h)
-			self.assertNotIn("Content-Security-Policy", h)
+			self.assertEqual(h.get("X-Frame-Options"), "SAMEORIGIN", path)
+			self.assertEqual(h.get("Content-Security-Policy"), "frame-ancestors 'self'", path)
+		# a policy the page already has keeps its rules and gains the frame rule
+		own = Response("x", headers={"Content-Security-Policy": "img-src 'self'"})
+		self.assertEqual(run("/update-password", response=own).get("Content-Security-Policy"), "img-src 'self'; frame-ancestors 'self'")
+		own = Response("x", headers={"Content-Security-Policy": "frame-ancestors 'none'"})
+		self.assertEqual(run("/update-password", response=own).get("Content-Security-Policy"), "frame-ancestors 'none'")
+
+	def test_every_response_gets_nosniff_and_a_referrer_policy(self):
+		for path in ("/", "/update-password", "/scheduler", "/book/x/y", "/book/e/x/y", "/book/r", "/api/method/ping", "/files/a.svg"):
+			h = run(path)
+			self.assertEqual(h.get("X-Content-Type-Options"), "nosniff", path)
+			self.assertIn(h.get("Referrer-Policy"), ("strict-origin-when-cross-origin", "no-referrer"), path)
+		self.assertEqual(run("/book/r").get("Referrer-Policy"), "no-referrer")  # the stricter one wins
+		self.assertEqual(run("/").get("Referrer-Policy"), "strict-origin-when-cross-origin")
+
+	def test_hsts_only_over_https(self):
+		self.assertNotIn("Strict-Transport-Security", run("/"))
+		self.assertEqual(run("/", scheme="https").get("Strict-Transport-Security"), "max-age=31536000")
+		self.assertEqual(run("/book/x/y", forwarded_proto="https").get("Strict-Transport-Security"), "max-age=31536000")
+		self.assertNotIn("Strict-Transport-Security", run("/", forwarded_proto="http"))
+
+	def test_app_pages_get_a_nonce_script_policy(self):
+		nonce = headers.page_nonce()
+		want = f"script-src 'self' 'nonce-{nonce}'; object-src 'none'; base-uri 'self'"
+		self.assertEqual(run("/scheduler").get("Content-Security-Policy"), want + "; frame-ancestors 'none'")
+		self.assertEqual(run("/book/t11-hdr/open-call").get("Content-Security-Policy"), want + "; frame-ancestors 'none'")
+		self.settings_origins("")
+		self.assertEqual(run("/book/e/t11-hdr/open-call").get("Content-Security-Policy"), want + "; frame-ancestors 'self'")
+		frappe.local.sched_csp_nonce = None
+		self.assertEqual(run("/scheduler").get("Content-Security-Policy"), "frame-ancestors 'none'")  # not an app page render
+		self.assertNotEqual(headers.page_nonce(), nonce)
+
+	def test_booking_pages_allow_turnstile_only_when_it_is_on(self):
+		from unittest import mock
+
+		from benchpress_scheduler.engine import antispam
+
+		nonce = headers.page_nonce()
+		with mock.patch.object(antispam, "captcha_site_key", return_value="1x00000000000000000000AA"):
+			self.assertIn(f"'nonce-{nonce}' https://challenges.cloudflare.com;", run("/book/t11-hdr/open-call").get("Content-Security-Policy"))
+			self.assertIn("https://challenges.cloudflare.com;", run("/book/e/t11-hdr/open-call").get("Content-Security-Policy"))
+			self.assertNotIn("challenges.cloudflare.com", run("/scheduler").get("Content-Security-Policy"))
+		self.assertNotIn("challenges.cloudflare.com", run("/book/t11-hdr/open-call").get("Content-Security-Policy"))
+
+	def test_the_page_templates_put_the_nonce_on_every_script(self):
+		import os
+		import re
+
+		www = os.path.join(os.path.dirname(os.path.dirname(__file__)), "www")
+		for name in ("scheduler.html", "book.html"):
+			html = open(os.path.join(www, name)).read()
+			tags = re.findall(r"<script\b[^>]*>", html)
+			self.assertGreaterEqual(len(tags), 3, name)
+			for tag in tags:
+				self.assertIn('nonce="{{ csp_nonce }}"', tag, name)
+			self.assertNotRegex(html, r"\son[a-z]+=", name)  # no inline event handlers (a nonce cannot cover them)
 
 	# ---- row 2: the manage page
 	def test_row2_manage_page_is_denied_uncached_and_unindexed(self):
@@ -97,19 +157,26 @@ class TestHeaders(IntegrationTestCase):
 		doc.save(ignore_permissions=True)
 		frappe.clear_document_cache("Scheduler Settings")
 
-	def test_row3_embed_is_the_only_frameable_route(self):
+	def test_row3_embed_without_allowed_websites_is_same_origin_only(self):
+		"""SEC-08: no allow-list no longer means any site may frame the booking form."""
 		self.settings_origins("")
 		for path in ("/book/e/demo-host", "/book/e/t11-hdr/open-call", "/book/e/team/demo-team/call", "/book/e/r"):
 			h = run(path)
-			self.assertNotIn("X-Frame-Options", h)
-			self.assertEqual(h.get("Content-Security-Policy"), "frame-ancestors *")
+			self.assertEqual(h.get("X-Frame-Options"), "SAMEORIGIN")
+			self.assertEqual(h.get("Content-Security-Policy"), "frame-ancestors 'self'")
+			self.assertNotIn("*", h.get("Content-Security-Policy"))
 			self.assertEqual(h.get("X-Robots-Tag"), "noindex")
+		self.assertEqual(headers.embed_ancestors(), "'self'")
 
 	def test_row3_embed_lists_the_allowed_origins(self):
 		self.settings_origins("https://site-a.example.com\nhttps://site-b.example.com")
 		h = run("/book/e/t11-hdr/open-call")
 		self.assertEqual(h.get("Content-Security-Policy"), "frame-ancestors https://site-a.example.com https://site-b.example.com")
 		self.assertNotIn("X-Frame-Options", h)
+		frappe.db.set_single_value("Scheduler Settings", "embed_allowed_origins", "not an origin")  # saved before validation existed
+		frappe.clear_document_cache("Scheduler Settings")
+		h = run("/book/e/t11-hdr/open-call")
+		self.assertEqual((h.get("X-Frame-Options"), h.get("Content-Security-Policy")), ("DENY", "frame-ancestors 'none'"))
 
 	def test_row3_embed_drops_anything_that_is_not_an_origin(self):
 		self.assertEqual(headers._ORIGIN_RE.match("https://ok.example.com") is not None, True)

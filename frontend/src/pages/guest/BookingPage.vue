@@ -9,6 +9,7 @@ import { boot } from '@/boot'
 import { __ } from '@/i18n'
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
 import { connection } from '@/stores/ui'
+import { postToParent } from '@/lib/parent'
 import { pageTitleFor } from '@/stores/branding'
 import { addMonth, createBookingStore, weekStartIndex } from '@/stores/booking'
 import GuestShell from '@/components/guest/GuestShell.vue'
@@ -125,7 +126,7 @@ function retryMonth() {
 const conf = computed(() => bk.confirmation)
 // Esc inside an embedding frame: ask the parent's popup overlay to close (embed.js ignores it for inline frames).
 function onEscKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && window.parent !== window) window.parent.postMessage({ type: 'benchpress:close' }, '*')
+  if (e.key === 'Escape' && window.parent !== window) postToParent({ type: 'benchpress:close' })
 }
 onMounted(() => window.addEventListener('keydown', onEscKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onEscKey))
@@ -135,7 +136,7 @@ watch(
   (uid) => {
     if (!uid || window.parent === window) return
     const start = conf.value?.booking?.start
-    window.parent.postMessage({ type: 'benchpress:booked', uid: String(uid), start: String(start || '') }, '*')
+    postToParent({ type: 'benchpress:booked', uid: String(uid), start: String(start || '') })
   },
 )
 </script>

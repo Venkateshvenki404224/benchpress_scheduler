@@ -6,6 +6,7 @@ Frappe then demands the header)."""
 
 import frappe
 
+from benchpress_scheduler.security.headers import page_nonce
 from benchpress_scheduler.www.scheduler import _single, get_branding
 
 no_cache = 1
@@ -32,6 +33,7 @@ def get_context(context):
 	if frappe.session.user != "Guest":
 		boot["csrf_token"] = frappe.sessions.get_csrf_token()
 	context.boot = boot
+	context.csp_nonce = page_nonce()
 	context.no_cache = 1
 	return context
 

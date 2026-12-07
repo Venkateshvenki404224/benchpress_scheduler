@@ -15,5 +15,12 @@ out, n = re.subn(r"[ \t]*<!--sched:pwa-->.*?<!--/sched:pwa-->\n?", "", html, fla
 if n != 1:
     sys.exit("PWA block not found exactly once in www/scheduler.html")
 open(dst, "w").write(out)
+# Every script tag carries the per-request CSP nonce that www/scheduler.py and www/book.py set (SEC-07).
+for path in (src, dst):
+    page = open(path).read()
+    page, n = re.subn(r"<script(?![^>]*\bnonce=)", '<script nonce="{{ csp_nonce }}"', page)
+    if n < 3:
+        sys.exit(f"expected at least 3 script tags in {path}, found {n}")
+    open(path, "w").write(page)
 PY
 echo "www/book.html written"

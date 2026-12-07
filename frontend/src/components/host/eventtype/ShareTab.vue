@@ -45,7 +45,7 @@ async function copy(text: string, ok: string) {
       <textarea class="form-input w-full font-mono text-xs" rows="4" readonly :value="snippet" :aria-label="__('Embed code')" data-testid="share-embed" spellcheck="false" @focus="($event.target as HTMLTextAreaElement).select()"></textarea>
       <div><button type="button" class="btn btn-outline max-lg:min-h-11" data-testid="copy-embed" @click="copy(snippet, __('Code copied'))"><span class="lucide-code size-4" aria-hidden="true"></span>{{ __('Copy code') }}</button></div>
       <p class="form-help" data-testid="share-embed-sites">
-        <span class="font-semibold">{{ __('Allowed websites') }}</span> ({{ __('Workspace settings') }}): {{ __('Only these sites may show your booking page inside their own pages. Empty means any site.') }}
+        <span class="font-semibold">{{ __('Allowed websites') }}</span> ({{ __('Workspace settings') }}): {{ __('Only these sites may show your booking page inside their own pages. Empty means no other site can.') }}
         {{ __('An admin can change the list.') }}
       </p>
     </section>

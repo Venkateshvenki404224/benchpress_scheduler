@@ -416,13 +416,15 @@ class TestSurface(GuestSurfaceCase):
 			_, h, _ = raw_request("GET", path, {"Cookie": cookie} if cookie else {})
 			rows.append((label, path, h.get("x-frame-options"), h.get("content-security-policy")))
 			self.assertEqual(h.get("x-frame-options"), "DENY", path)
-			self.assertEqual(h.get("content-security-policy"), "frame-ancestors 'none'", path)
+			self.assertRegex(h.get("content-security-policy", ""), r"(^|; )frame-ancestors 'none'$", path)
+			self.assertEqual(h.get("x-content-type-options"), "nosniff", path)
 			return h
 
 		api = "/api/method/benchpress_scheduler.api."
 		for path in ("/scheduler", "/scheduler/bookings", "/login", "/desk", "/app", api + "host.get_dashboard", api + "admin.get_settings", api + "integrations.list_webhooks"):
 			deny("row 1 guest", path)
-		deny("row 1 signed in", "/scheduler", cookie)
+		h = deny("row 1 signed in", "/scheduler", cookie)
+		self.assertRegex(h.get("content-security-policy", ""), r"^script-src 'self' 'nonce-[A-Za-z0-9_-]{24}'; object-src 'none'; base-uri 'self'; ", "SEC-07 script policy")
 		for path in ("/book/r", "/book/r/anything"):
 			h = deny("row 2", path)
 			self.assertEqual(h.get("cache-control"), "no-store", path)
@@ -431,18 +433,21 @@ class TestSurface(GuestSurfaceCase):
 		for path in (f"/book/e/{slug}/{self.ev1.slug}", f"/book/e/{slug}"):
 			status, h, _ = raw_request("GET", path)
 			rows.append(("row 3", path, h.get("x-frame-options"), h.get("content-security-policy")))
-			self.assertNotIn("x-frame-options", h, path)
-			self.assertRegex(h.get("content-security-policy", ""), r"^frame-ancestors ", path)
-			self.assertNotIn("'none'", h["content-security-policy"] if frappe.db.get_single_value("Scheduler Settings", "embed_allowed_origins") in (None, "") else "", path)
+			self.assertRegex(h.get("content-security-policy", ""), r"(^|; )frame-ancestors ", path)
+			if frappe.db.get_single_value("Scheduler Settings", "embed_allowed_origins") in (None, ""):  # SEC-08
+				self.assertEqual(h.get("x-frame-options"), "SAMEORIGIN", path)
+				self.assertRegex(h["content-security-policy"], r"frame-ancestors 'self'$", path)
+			else:
+				self.assertNotIn("x-frame-options", h, path)
 			self.assertEqual(h.get("x-robots-tag"), "noindex", path)
 		for path in (f"/book/{slug}", f"/book/{slug}/{self.ev1.slug}"):
 			status, h, _ = raw_request("GET", path)
 			rows.append(("row 4 open", path, h.get("x-frame-options"), h.get("content-security-policy")))
-			self.assertEqual(h.get("content-security-policy"), "frame-ancestors 'none'", path)
+			self.assertRegex(h.get("content-security-policy", ""), r"(^|; )frame-ancestors 'none'$", path)
 			self.assertNotIn("x-robots-tag", h, path)
 		status, h, _ = raw_request("GET", f"/book/{slug}/{self.secret_ev.slug}")
 		rows.append(("row 4 secret", f"/book/{slug}/{self.secret_ev.slug}", h.get("x-frame-options"), h.get("content-security-policy")))
-		self.assertEqual(h.get("content-security-policy"), "frame-ancestors 'none'")
+		self.assertRegex(h.get("content-security-policy", ""), r"(^|; )frame-ancestors 'none'$")
 		self.assertEqual(h.get("x-robots-tag"), "noindex")
 		NOTE.append("header rows (plan 3.9) probed over HTTP, " + str(len(rows)) + " paths: all as specified")
 

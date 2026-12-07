@@ -194,7 +194,7 @@ async function resetDemo() {
           <div :class="errors.embed_allowed_origins ? 'has-error' : ''">
             <label for="ws-origins" class="form-label">{{ __('Allowed websites') }}</label>
             <textarea id="ws-origins" :value="form.embed_allowed_origins" rows="3" spellcheck="false" autocapitalize="none" placeholder="https://www.example.com" class="form-input font-mono text-sm" data-testid="f-origins" @input="set('embed_allowed_origins', ($event.target as HTMLTextAreaElement).value)"></textarea>
-            <p class="form-help" data-testid="origins-help">{{ __('One website per line, like https://www.example.com.') }} {{ __('Only these sites may show your booking page inside their own pages. Empty means any site.') }}</p>
+            <p class="form-help" data-testid="origins-help">{{ __('One website per line, like https://www.example.com.') }} {{ __('Only these sites may show your booking page inside their own pages. Empty means no other site can.') }}</p>
             <p v-if="errors.embed_allowed_origins" class="form-error" data-testid="origins-error">{{ errors.embed_allowed_origins }}</p>
           </div>
         </div>

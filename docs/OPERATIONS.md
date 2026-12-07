@@ -20,6 +20,11 @@
   site key and the secret key. The booking form then shows the check and every booking is verified with Cloudflare
   before anything is stored. If Cloudflare cannot be reached, bookings are refused until it can (fail closed). Clear
   both keys to turn it off. With it on, the booking page loads a script from `challenges.cloudflare.com`.
+- **Security headers.** The app sends `X-Content-Type-Options: nosniff` and a `Referrer-Policy` on every response,
+  `Strict-Transport-Security` (one year) when the request came over https, and a frame rule on every page: Frappe's own
+  pages can be framed only by this site, the host app and booking pages by nobody, the embed only by **Allowed
+  websites**. `/scheduler` and `/book` also get a script policy (`script-src 'self'` plus a per-request nonce). Your
+  proxy must pass `X-Forwarded-Proto` for HSTS to be sent; you can also set HSTS at the proxy instead.
 - **Developer mode off in production.** With `developer_mode` on, Frappe logs every error with its local variables, which
   can include customer data. Keep it off. Demo data always needs `scheduler_allow_demo` in the site's own config (developer mode is not
   enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`

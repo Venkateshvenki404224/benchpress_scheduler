@@ -3,7 +3,7 @@ app_title = "Benchpress Scheduler"
 app_publisher = "Benchpress"
 app_description = "Scheduling for meetings and appointments"
 app_email = "dev@benchpress.example.com"
-app_license = "mit"
+app_license = "agpl-3.0"
 app_logo_url = "/assets/benchpress_scheduler/images/benchpress-scheduler.svg"
 
 # The v16 apps screen (/apps) and the apps list in the Scheduler user menu (frappe.apps.get_apps).

@@ -3,7 +3,8 @@
 ``run_job(job)`` is the handler of every ``kind == "mail"`` Scheduler Job. One job is one message to one
 person: the invitee, or one host. It renders ``notify/templates/<kind>.html`` in the recipient's time zone,
 attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled), and queues it with
-``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer).
+``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer). The job then
+waits as ``Sending`` until the Email Queue row is sent or fails (``notify/delivery.py``).
 
 Sender rule: an enabled outgoing Email Account whose address is the host's gives ``From`` = host. Otherwise
 ``From`` is the default account's address with the host's display name, and ``Reply-To`` is the host. With
@@ -478,4 +479,7 @@ def run_job(job):
 	)
 	if not queue:
 		raise ProviderError("not_queued", False, "The mail could not be queued.")
-	return {"status": "Sent", "reason": "queued", "response_excerpt": f"Email Queue {queue.name}"}
+	# R-05: Sent only once the Email Queue row is sent; notify/delivery.py follows it
+	from benchpress_scheduler.notify.delivery import queue_ref
+
+	return {"status": "Sending", "reason": "waiting for the mail server", "response_excerpt": queue_ref(queue.name)}

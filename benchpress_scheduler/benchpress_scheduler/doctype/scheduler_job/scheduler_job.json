@@ -41,7 +41,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Queued\nRunning\nSent\nSkipped\nFailed\nRetrying\nDead",
+   "options": "Queued\nRunning\nSending\nSent\nSkipped\nFailed\nRetrying\nDead",
    "default": "Queued",
    "reqd": 1,
    "in_list_view": 1,

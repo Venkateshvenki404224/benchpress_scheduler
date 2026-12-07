@@ -348,12 +348,15 @@ class TestApiContract(IntegrationTestCase):
 			)
 		self.assertEqual(
 			set(_fn("host", "get_dashboard")()),
-			{"checklist", "today", "upcoming", "pending", "counts", "event_types", "warnings"},
+			{"checklist", "today", "upcoming", "pending", "counts", "event_types", "warnings", "alerts"},
 		)
 		cards = _fn("integrations", "get_cards")()
 		self.assertEqual({c["provider"] for c in cards["cards"]}, {"google", "zoho", "jitsi", "webhooks"})
 		self.assertNotIn("connected", {c["state"] for c in cards["cards"]})
-		self.assertEqual(set(_fn("admin", "get_health")()), {"email_ready", "scheduler_enabled", "queued_jobs", "failed_jobs_24h", "demo_mode"})
+		self.assertEqual(
+			set(_fn("admin", "get_health")()),
+			{"email_ready", "scheduler_enabled", "mail_failed_7d", "mail_waiting", "calendars_to_reconnect", "queued_jobs", "failed_jobs_24h", "demo_mode"},
+		)
 
 	def test_error_body_and_status(self):
 		from benchpress_scheduler.api._common import SCHED_ERROR_STATUS, sched_error

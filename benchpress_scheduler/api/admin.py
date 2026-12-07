@@ -346,13 +346,17 @@ def set_host_active(name: str, active: bool):
 
 @frappe.whitelist(methods=["GET"])
 def get_health():
+	"""What is broken on this site (jobs/health.py): mail, the Frappe scheduler, calendar connections, job counts."""
 	require_role(ADMIN_ROLE)
-	from frappe.utils.scheduler import is_scheduler_disabled
+	from benchpress_scheduler.jobs import health
 
 	job = "Scheduler Job"
 	return {
 		"email_ready": email_ready(),
-		"scheduler_enabled": not is_scheduler_disabled(verbose=False),
+		"scheduler_enabled": health.scheduler_enabled(),
+		"mail_failed_7d": health.failed_mail(),
+		"mail_waiting": health.waiting_mail(),
+		"calendars_to_reconnect": health.calendars_to_reconnect(),
 		"queued_jobs": frappe.db.count(job, {"status": ("in", ["Queued", "Retrying", "Running"])}),
 		"failed_jobs_24h": frappe.db.count(
 			job, {"status": ("in", ["Failed", "Dead"]), "modified": (">=", frappe.utils.add_to_date(None, hours=-24))}

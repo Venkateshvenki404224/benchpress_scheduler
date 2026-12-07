@@ -1,0 +1,76 @@
+"""What is broken, for the dashboard warnings and the admin health (R-05, R-06, R-14). Read only, no network.
+
+* failed booking mail: mail jobs that ended Failed or Dead in the last 7 days, except "Email is not set up" (that has
+  its own warning and is re-sent once mail is set up);
+* mail waiting: mail handed to the Email Queue more than an hour ago and still not sent (a stopped scheduler, a slow
+  or refusing mail server);
+* calendars to reconnect: hosts whose Google or Zoho calendar connection is no longer accepted;
+* the Frappe scheduler: off means no reminders, no expiry of requests, no Completed, no recovery of lost jobs.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import frappe
+
+from benchpress_scheduler.engine.validation import utcnow
+
+JOB = "Scheduler Job"
+FAILED_WINDOW = timedelta(days=7)
+WAITING_AFTER = timedelta(hours=1)
+NOT_SET_UP = "no_outgoing_email:%"
+
+
+def scheduler_enabled() -> bool:
+	from frappe.utils.scheduler import is_scheduler_disabled
+
+	return not is_scheduler_disabled(verbose=False)
+
+
+def failed_mail(host: str | None = None, now=None) -> int:
+	"""Failed booking mail of the last 7 days; with ``host``, only mail of bookings that host is on."""
+	now = now or utcnow()
+	J = frappe.qb.DocType(JOB)
+	from frappe.query_builder.functions import Count
+
+	query = (
+		frappe.qb.from_(J)
+		.select(Count(J.name).distinct())
+		.where(J.kind == "mail")
+		.where(J.status.isin(["Failed", "Dead"]))
+		.where(J.modified >= now - FAILED_WINDOW)
+		.where(J.reason.not_like(NOT_SET_UP))
+	)
+	if host:
+		BH = frappe.qb.DocType("Scheduler Booking Host")
+		query = query.join(BH).on((BH.parent == J.booking) & (BH.parenttype == "Scheduler Booking")).where(BH.host == host)
+	return int(query.run()[0][0] or 0)
+
+
+def waiting_mail(now=None) -> int:
+	now = now or utcnow()
+	return frappe.db.count(JOB, {"kind": "mail", "status": "Sending", "modified": ("<", now - WAITING_AFTER)})
+
+
+BROKEN = ("Needs reauth", "Error")
+
+
+def calendars_to_reconnect(host: str | None = None) -> list[dict]:
+	"""``[{host, display_name, provider}]`` of hosts whose calendar connection (the one their bookings use) is broken.
+	With ``host``, that host only."""
+	from benchpress_scheduler.integrations import state
+
+	filters = {"provider": ("in", ["Google", "Zoho"]), "scope": "Host", "status": ("in", list(BROKEN))}
+	users = {c.user: c.provider for c in frappe.get_all("Scheduler Connection", filters=filters, fields=["user", "provider"])}
+	if not users:
+		return []
+	host_filters = {"user": ("in", list(users)), "is_active": 1}
+	if host:
+		host_filters["name"] = host
+	out = []
+	for h in frappe.get_all("Scheduler Host", filters=host_filters, fields=["name", "display_name"], order_by="display_name asc"):
+		conn = state.host_calendar_connection(h.name)  # Google first, then Zoho: the one the jobs and busy time use
+		if conn and conn.get("status") in BROKEN:
+			out.append({"host": h.name, "display_name": h.display_name or "", "provider": conn["provider"]})
+	return out

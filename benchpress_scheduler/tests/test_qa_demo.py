@@ -504,7 +504,8 @@ class TestQaDemo(IntegrationTestCase):
 			mine = [j for j in jobs if json.loads(j.payload)["recipient"] == "invitee"]
 			self.assertEqual(len(mine), 1)
 			self.assertEqual(runner.run_job(mine[0].name), "ran")
-			self.assertEqual(frappe.db.get_value("Scheduler Job", mine[0].name, "status"), "Sent")
+			# R-05: handed to the Email Queue, which a demo site keeps muted: the job waits as Sending
+			self.assertEqual(frappe.db.get_value("Scheduler Job", mine[0].name, "status"), "Sending")
 			rows = frappe.get_all(
 				"Email Queue Recipient", filters={"recipient": email}, fields=["parent", "status"]
 			)

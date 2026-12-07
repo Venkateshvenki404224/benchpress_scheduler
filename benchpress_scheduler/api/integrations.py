@@ -523,7 +523,7 @@ def disconnect_mail():
 
 
 JOB_PAGE_SIZE = 25
-JOB_STATUSES = ("Queued", "Running", "Sent", "Skipped", "Failed", "Retrying", "Dead")
+JOB_STATUSES = ("Queued", "Running", "Sending", "Sent", "Skipped", "Failed", "Retrying", "Dead")
 JOB_FIELDS = ["name", "kind", "provider", "action", "booking_uid", "status", "reason", "attempts", "response_code", "response_excerpt", "modified"]
 # The log screen sends lowercase provider words; job rows hold mixed case and an empty provider for mail.
 JOB_PROVIDER_KINDS = {"email": "mail", "mail": "mail", "webhook": "webhook", "webhooks": "webhook"}

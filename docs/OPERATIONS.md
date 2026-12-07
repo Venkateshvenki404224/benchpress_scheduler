@@ -34,7 +34,14 @@
   enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`
   in production: with developer mode it lets webhooks reach loopback and private addresses (it is for test sites).
 - **Outgoing mail.** Set up a default outgoing Email Account (Desk, Email Account, "Default Outgoing"). Without it,
-  confirmations and reminders cannot be sent, and the host dashboard shows a warning.
+  confirmations and reminders cannot be sent, and the host dashboard shows a warning. Mail of bookings that are still
+  to come is sent as soon as an outgoing account is saved (or within a minute), so nobody has to press Retry.
+- **Mail status.** A booking mail is handed to Frappe's Email Queue and shows as **Sending** in the integration log
+  until Frappe has sent it; then it is **Sent**. If the mail server refuses it after Frappe's retries, the mail is
+  **Failed** with the server's answer, the dashboard warns the admin (and the host of that booking), and the admin
+  health counts it (`mail_failed_7d`). An admin can press Retry in the integration log; a mail for a booking that was
+  cancelled since is skipped, never sent late. `mail_waiting` counts mail still not sent after an hour: check the
+  scheduler and the mail server.
 - **Background workers and scheduler.** Mail, webhooks, calendar writes, reminders and expiry of pending requests run as
   background jobs. Run at least 2 `bench worker` processes (set `background_workers` in `common_site_config.json`),
   because a job holds its worker while it waits for a slow provider. Keep the scheduler enabled

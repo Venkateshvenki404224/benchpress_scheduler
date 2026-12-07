@@ -603,7 +603,7 @@ class TestMeet(GoogleCase):
 		mails = self.invitee_mails()
 		self.assertEqual(len(mails), 1)
 		self.assertIn(MEET_URL, mails[0]["message"])
-		self.assertEqual(base.job_status(self.mail_job), "Sent")
+		self.assertEqual(base.job_status(self.mail_job), "Sending")  # R-05: in the Email Queue
 		# the calendar job finds the event the meeting job made and does not insert a second one
 		cal = next(j.name for j in self.jobs("calendar"))
 		runner.run_job(cal)

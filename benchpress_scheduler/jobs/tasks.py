@@ -15,8 +15,10 @@ PURGE_LIMIT = 1000
 
 
 def sweep() -> list[str]:
-	"""Every minute: re-enqueue Queued and Retrying jobs whose time has come, and rescue Running jobs a
-	dead worker left behind. Never raises."""
+	"""Every minute: re-enqueue Queued and Retrying jobs whose time has come, rescue Running jobs a dead worker left
+	behind, follow mail waiting in the Email Queue (R-05) and re-send mail held back while email was not set up (R-09).
+	Never raises."""
+	_mail_steps()
 	try:
 		now = utcnow()
 		_rescue_stale(now)
@@ -39,6 +41,17 @@ def sweep() -> list[str]:
 	except Exception:
 		log_error_redacted("Scheduler: sweep failed")
 		return []
+
+
+def _mail_steps() -> None:
+	from benchpress_scheduler.notify import delivery
+
+	for title, step in (("follow sent mail", delivery.sync_mail_jobs), ("re-send held mail", delivery.requeue_for_mail_setup)):
+		try:
+			step()
+		except Exception:
+			frappe.db.rollback()
+			log_error_redacted(f"Scheduler: sweep could not {title}")
 
 
 def _rescue_stale(now) -> None:

@@ -1,8 +1,9 @@
 """Runs one Scheduler Job (plan §3.8, rule §8.1-13).
 
 Contract for handlers (mail, webhook, calendar, meeting, crm): ``handler(job) -> dict | None`` where ``job``
-is the Scheduler Job document. Return ``None`` or ``{"status": "Sent"|"Skipped", "reason": str,
-"response_code": int, "response_excerpt": str}``. Raise ``ProviderError(code, retryable, message)`` for a
+is the Scheduler Job document. Return ``None`` or ``{"status": "Sent"|"Skipped"|"Sending", "reason": str,
+"response_code": int, "response_excerpt": str}`` (``Sending``: the mail waits in the Email Queue, see
+``notify/delivery.py``). Raise ``ProviderError(code, retryable, message)`` for a
 failure: retryable ones go to Retrying (1 min, 5 min, 30 min, 2 h, 6 h, 24 h, then Dead), the others to
 Failed. A handler needing HTTP calls ``runner.http(...)`` (or passes ``sleep=runner.bounded_sleep``) so a
 job never sleeps more than 5 seconds in total. A handler writes back to a booking only through fdev's
@@ -196,7 +197,7 @@ def _run(name: str, force: bool) -> str:
 	job = frappe.get_doc("Scheduler Job", name)
 	try:
 		result = _execute(job)
-		status = result.get("status") if result.get("status") in ("Sent", "Skipped") else "Sent"
+		status = result.get("status") if result.get("status") in ("Sent", "Skipped", "Sending") else "Sent"
 		_finish(job, attempts, status, {**result, "next_try_at_utc": None})
 	except ProviderError as e:
 		frappe.db.rollback()

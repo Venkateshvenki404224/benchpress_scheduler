@@ -73,6 +73,11 @@ has_permission = {
 	"Scheduler Webhook": "benchpress_scheduler.permissions.webhook_permission",
 }
 
+# R-09: mail held back while email was not set up is sent once an outgoing account is saved
+doc_events = {
+	"Email Account": {"on_update": "benchpress_scheduler.notify.delivery.on_email_account_change"},
+}
+
 scheduler_events = {
 	"cron": {
 		"* * * * *": ["benchpress_scheduler.jobs.tasks.sweep"],

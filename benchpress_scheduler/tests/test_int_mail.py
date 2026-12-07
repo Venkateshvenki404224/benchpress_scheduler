@@ -152,7 +152,7 @@ class MailCase(IntegrationTestCase):
 			runner.run_job(n)
 			out.append(n)
 			row = frappe.db.get_value("Scheduler Job", n, ["status", "reason"], as_dict=True)
-			if row.status not in ("Sent", "Skipped") and not getattr(self, "expect_fail", False):
+			if row.status not in ("Sending", "Sent", "Skipped") and not getattr(self, "expect_fail", False):
 				print("JOB", row)
 		return out
 
@@ -480,10 +480,12 @@ class TestBackground(MailCase):
 		deadline = time.time() + 60
 		while time.time() < deadline:
 			frappe.db.rollback()
-			if all(frappe.db.get_value("Scheduler Job", n, "status") in ("Sent", "Failed", "Skipped") for n in names):
+			if all(frappe.db.get_value("Scheduler Job", n, "status") in ("Sending", "Sent", "Failed", "Skipped") for n in names):
 				break
 			time.sleep(1)
-		self.assertEqual({frappe.db.get_value("Scheduler Job", n, "status") for n in names}, {"Sent"})
+		# R-05: the job waits as Sending until the Email Queue row is sent (no SMTP server here)
+		statuses = {frappe.db.get_value("Scheduler Job", n, "status") for n in names}
+		self.assertTrue(statuses and statuses <= {"Sending", "Sent"}, statuses)
 		self.assertEqual(len(self.queued(doc)), 2)
 
 

@@ -6,15 +6,18 @@ The race tests use real threads, each with its own database connection and snaps
 default, and CI's), released together by a barrier, as in test_eng_booking.
 """
 
+import json
 import threading
 import time
 from unittest import mock
 
 import frappe
 
+from benchpress_scheduler.api import admin as admin_api
+from benchpress_scheduler.api import host as host_api
 from benchpress_scheduler.integrations import google, zoho_calendar, zoho_crm
-from benchpress_scheduler.jobs import outbox, runner
-from benchpress_scheduler.notify import ics
+from benchpress_scheduler.jobs import outbox, runner, tasks
+from benchpress_scheduler.notify import delivery, ics
 from benchpress_scheduler.tests import test_int_google as g
 from benchpress_scheduler.tests import test_int_mail as m
 from benchpress_scheduler.tests import test_int_zoho_calendar as zc
@@ -132,7 +135,7 @@ class TestR01R02MailFollowsTheBooking(m.MailCase):
 		for names in jobs.values():
 			for n in names:
 				runner.run_job(n)
-		self.assertEqual({r.status for r in job_rows(jobs[accepted.name]).values()}, {"Sent"})
+		self.assertEqual({r.status for r in job_rows(jobs[accepted.name]).values()}, {"Sending"})  # handed to the mail queue
 		self.assertEqual({r.status for r in job_rows(jobs[declined.name]).values()}, {"Skipped"})
 
 	def test_a_moved_request_plans_mail_only(self):
@@ -279,3 +282,128 @@ class TestR13Google(g.GoogleCase):
 		self.assertLessEqual({r.status for r in rows.values()}, {"Sent", "Skipped"}, rows)
 		self.assertEqual(rows[names[1]].status, "Sent", rows)
 		self.assertEqual(frappe.db.get_value("Scheduler Booking", self.booking.name, "join_url"), g.MEET_URL)
+
+
+# --------------------------------------------------------------------------- R-05: Sent means sent
+
+
+class TestR05MailDelivery(m.MailCase):
+	def setUp(self):
+		super().setUp()
+		self.default_account()
+
+	def mail_job(self, doc, recipient="invitee"):
+		names = [n for n in self.send(doc, "created", TOKEN)]
+		for n in names:
+			if json.loads(frappe.db.get_value("Scheduler Job", n, "payload") or "{}").get("recipient") == recipient:
+				return n
+		raise AssertionError("no mail job")
+
+	def queue_of(self, job):
+		return frappe.db.get_value("Scheduler Job", job, "response_excerpt").removeprefix(delivery.QUEUE_PREFIX)
+
+	def test_a_mail_job_waits_as_sending_until_the_queue_row_is_sent(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		job = self.mail_job(doc)
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Sending")
+		self.assertEqual(frappe.db.count("__Auth", {"doctype": "Scheduler Job", "name": job}), 1)  # token kept
+		delivery.sync_mail_jobs()
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Sending")  # Not Sent yet
+		frappe.db.set_value("Email Queue", self.queue_of(job), "status", "Sent")
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual(delivery.sync_mail_jobs()["sent"], 1)
+		row = frappe.db.get_value("Scheduler Job", job, ["status", "reason"], as_dict=True)
+		self.assertEqual((row.status, row.reason), ("Sent", "sent"))
+		self.assertEqual(frappe.db.count("__Auth", {"doctype": "Scheduler Job", "name": job}), 0)
+
+	def test_a_queue_row_in_error_fails_the_job_and_shows_in_health_and_dashboard(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		job = self.mail_job(doc, "host")
+		frappe.db.set_value("Email Queue", self.queue_of(job), {"status": "Error", "error": "Traceback (most recent call last):\n  File x\nSMTPRecipientsRefused: 550 Mailbox unavailable"})
+		frappe.db.commit()  # nosemgrep
+		before = admin_api.get_health()["mail_failed_7d"]
+		delivery.sync_mail_jobs()
+		row = frappe.db.get_value("Scheduler Job", job, ["status", "reason"], as_dict=True)
+		self.assertEqual(row.status, "Failed")
+		self.assertEqual(row.reason, "mail_failed: The mail server did not take this mail. SMTPRecipientsRefused: 550 Mailbox unavailable")
+		health = admin_api.get_health()
+		self.assertEqual(health["mail_failed_7d"], before + 1)
+		self.assertIn("mail_failed", host_api.get_dashboard()["warnings"])  # Administrator: every booking
+		frappe.set_user(m.H1)
+		self.addCleanup(frappe.set_user, "Administrator")
+		dash = host_api.get_dashboard()
+		self.assertIn("mail_failed", dash["warnings"])
+		self.assertEqual(dash["alerts"]["mail_failed"], 1)
+		frappe.set_user(m.H2)  # not on that booking
+		self.assertNotIn("mail_failed", host_api.get_dashboard()["warnings"])
+
+	def test_a_failed_job_follows_its_queue_row_when_it_is_sent_again_from_desk(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		job = self.mail_job(doc)
+		frappe.db.set_value("Email Queue", self.queue_of(job), "status", "Error")
+		frappe.db.commit()  # nosemgrep
+		delivery.sync_mail_jobs()
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Failed")
+		frappe.db.set_value("Email Queue", self.queue_of(job), "status", "Sent")
+		frappe.db.commit()  # nosemgrep
+		delivery.sync_mail_jobs()
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Sent")
+
+	def test_a_queue_row_removed_before_it_was_sent_fails_the_job(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		job = self.mail_job(doc)
+		frappe.delete_doc("Email Queue", self.queue_of(job), force=True, ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep
+		delivery.sync_mail_jobs()
+		row = frappe.db.get_value("Scheduler Job", job, ["status", "reason"], as_dict=True)
+		self.assertEqual((row.status, row.reason), ("Failed", "mail_failed: The mail was removed from the queue before it was sent."))
+
+	def test_the_sweep_follows_the_queue(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		job = self.mail_job(doc)
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Sending")
+		frappe.db.set_value("Email Queue", self.queue_of(job), "status", "Sent")
+		frappe.db.commit()  # nosemgrep
+		tasks.sweep()
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Sent")
+
+
+# --------------------------------------------------------------------------- R-09: mail held back until mail is set up
+
+
+class TestR09MailAfterSetup(m.MailCase):
+	def failed_without_mail(self, doc):
+		self.expect_fail = True
+		with no_outgoing_mail():
+			names = self.send(doc, "created", TOKEN)
+		self.assertEqual({frappe.db.get_value("Scheduler Job", n, "status") for n in names}, {"Failed"})
+		return names
+
+	def test_mail_that_failed_because_email_was_not_set_up_goes_once_it_is(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		names = self.failed_without_mail(doc)
+		self.default_account()
+		tasks.sweep()  # every minute
+		self.assertEqual({frappe.db.get_value("Scheduler Job", n, "status") for n in names}, {"Queued"})
+		for n in names:
+			runner.run_job(n)
+		self.assertEqual({frappe.db.get_value("Scheduler Job", n, "status") for n in names}, {"Sending"})
+		invitee = self.by_to(self.queued(doc), "relb.invitee@example.com")
+		self.assertIn("/book/r#" + TOKEN, invitee.html)  # the held mail still carries the manage link
+
+	def test_cancelled_and_past_bookings_are_not_mailed_later(self):
+		cancelled = self.booking(invitee_email="relb.cancelled@example.com")
+		past = self.booking(invitee_email="relb.past@example.com")
+		held = self.failed_without_mail(cancelled) + self.failed_without_mail(past)
+		frappe.db.set_value("Scheduler Booking", cancelled.name, "status", "Cancelled")
+		frappe.db.set_value("Scheduler Booking", past.name, {"start_utc": m.future(-3), "end_utc": m.future(-3) + m.timedelta(minutes=30)})
+		frappe.db.commit()  # nosemgrep
+		self.default_account()
+		self.assertEqual(set(delivery.requeue_for_mail_setup()) & set(held), set())
+
+	def test_saving_an_outgoing_account_queues_the_re_send(self):
+		self.failed_without_mail(self.booking(invitee_email="relb.invitee@example.com"))
+		frappe.enqueue.reset_mock()
+		self.default_account()  # inserts and commits: the hook runs after the commit
+		methods = [c.args[0] for c in frappe.enqueue.call_args_list if c.args]
+		self.assertIn("benchpress_scheduler.notify.delivery.requeue_for_mail_setup", methods)

@@ -2,7 +2,7 @@
 
 from frappe.model.document import Document
 
-STATUSES = ("Queued", "Running", "Sent", "Skipped", "Failed", "Retrying", "Dead")
+STATUSES = ("Queued", "Running", "Sending", "Sent", "Skipped", "Failed", "Retrying", "Dead")  # Sending: mail handed to the Email Queue
 FINISHED = ("Sent", "Skipped", "Dead")
 
 

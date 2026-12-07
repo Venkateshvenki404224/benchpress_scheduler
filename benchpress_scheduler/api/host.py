@@ -850,8 +850,37 @@ def get_dashboard():
 		"event_types": [
 			{"name": e.name, "title": e.title, "color": e.color or "", "url": f"/book/{e.route_key}"} for e in events
 		],
-		"warnings": [] if email_ready() else ["email_not_set_up"],
+		**_warnings(host),
 	}
+
+
+def _warnings(host) -> dict:
+	"""Dashboard warnings, most urgent first (R-05, R-06, R-14), and the numbers behind them in ``alerts``.
+
+	Everyone: email not set up, their own calendar to reconnect, booking mail that failed (a host: their bookings
+	only). Admins also: the Frappe scheduler is off, other hosts' calendars to reconnect, all failed mail."""
+	from benchpress_scheduler.jobs import health
+
+	admin = is_admin()
+	warnings, alerts = [], {}
+	if not email_ready():
+		warnings.append("email_not_set_up")
+	if admin and not health.scheduler_enabled():
+		warnings.append("scheduler_off")
+	mine = health.calendars_to_reconnect(host) if host else []
+	if mine:
+		warnings.append("calendar_needs_reconnect")
+		alerts["calendar_provider"] = mine[0]["provider"]
+	if admin:
+		others = [c for c in health.calendars_to_reconnect() if c["host"] != host]
+		if others:
+			warnings.append("calendars_need_reconnect")
+			alerts["calendars_to_reconnect"] = [{"display_name": c["display_name"], "provider": c["provider"]} for c in others]
+	failed = health.failed_mail(None if admin else host) if (admin or host) else 0
+	if failed:
+		warnings.append("mail_failed")
+		alerts["mail_failed"] = failed
+	return {"warnings": warnings, "alerts": alerts}
 
 
 # -- teams --------------------------------------------------------------------------------------------

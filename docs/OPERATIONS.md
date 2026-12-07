@@ -38,8 +38,8 @@
   to come is sent as soon as an outgoing account is saved (or within a minute), so nobody has to press Retry.
 - **Mail status.** A booking mail is handed to Frappe's Email Queue and shows as **Sending** in the integration log
   until Frappe has sent it; then it is **Sent**. If the mail server refuses it after Frappe's retries, the mail is
-  **Failed** with the server's answer, the dashboard warns the admin (and the host of that booking), and the admin
-  health counts it (`mail_failed_7d`). An admin can press Retry in the integration log; a mail for a booking that was
+  **Failed** with the server's answer, the dashboard warns the admin (and the host of that booking), and the Health
+  panel on Integrations counts it (`mail_failed_7d`). An admin can press Retry in the integration log; a mail for a booking that was
   cancelled since is skipped, never sent late. `mail_waiting` counts mail still not sent after an hour: check the
   scheduler and the mail server.
 - **Background workers and scheduler.** Mail, webhooks, calendar writes, reminders and expiry of pending requests run as
@@ -48,15 +48,16 @@
   (`bench --site your-site.example.com enable-scheduler`) and set `scheduler_tick_interval` to `60` in
   `common_site_config.json`. With the scheduler off, no reminder is sent, unanswered requests never expire (their
   times stay held), meetings are never marked Completed and lost jobs are not picked up again; the admins' dashboard
-  then says "Background tasks are off" and the admin health reports `scheduler_enabled: false`.
+  then says "Background jobs are off", and so does the Health panel on Integrations (`scheduler_enabled: false` in
+  `admin.get_health`).
 - **A host's calendar connection breaks.** When Google or Zoho stops accepting a host's connection (the host changed
   their password or removed access, an admin policy, a long idle time, or new client keys), the app cannot read that
   host's busy times or add new bookings to their calendar. **Decision: booking links stay open.** Slots are then
   worked out from the host's weekly hours and their bookings in the app only, so an invitee may pick a time when the
   host's calendar is busy. Closing every link instead would turn one expired token into lost bookings with no
   warning to the invitee. To keep the gap short: the host gets one email ("Connect your Google account again") with a
-  link to Integrations, their dashboard shows "Your calendar needs to be connected again", every admin's dashboard
-  lists the hosts concerned, and the admin health has them in `calendars_to_reconnect`. When the host connects again,
+  link to Integrations, their dashboard shows "Connect your Google account again", every admin's dashboard
+  lists the hosts concerned, and the Health panel on Integrations has them (`calendars_to_reconnect`). When the host connects again,
   the bookings that could not be written to their calendar meanwhile are added (confirmed bookings still to come).
 - **Time.** Stored times are UTC. Slots are computed in the host's zone with the IANA time zone database, so daylight
   saving changes are handled, and the booking page shows the invitee's zone and lets them change it.

@@ -1,7 +1,8 @@
 """The plan §3 API table as data. One source for test_api_contract.py and the generated docs/46 file.
 
 Each row: (module, method, verbs, who, signature, sample_args)
-  who: "guest" (plan §3.2), "HA" (Scheduler Host or Admin), "A" (Scheduler Admin).
+  who: "guest" (plan §3.2), "HA" (Scheduler Host or Admin), "A" (Scheduler Admin), "SM" (System Manager only:
+  Benchpress staff, SEC-01).
   signature: the argument list exactly as it must read in `inspect.signature`, without parentheses.
 Sample values are invented and obviously fake."""
 
@@ -66,8 +67,8 @@ SPEC = [
 	# --- api/integrations.py (plan §3.5)
 	("integrations", "get_cards", ("GET",), "HA", "", {}),
 	("integrations", "get_location_options", ("GET",), "HA", "", {}),
-	("integrations", "save_google_client", ("POST",), "A", "client_id: str, client_secret: str", {"client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
-	("integrations", "save_zoho_client", ("POST",), "A", "dc: str, client_id: str, client_secret: str", {"dc": "in", "client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
+	("integrations", "save_google_client", ("POST",), "SM", "client_id: str, client_secret: str", {"client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
+	("integrations", "save_zoho_client", ("POST",), "SM", "dc: str, client_id: str, client_secret: str", {"dc": "in", "client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
 	("integrations", "save_crm_settings", ("POST",), "A", "settings: dict", {"settings": {"push_leads": True}}),
 	("integrations", "begin_oauth", ("POST",), "HA", "provider: str, scope: str", {"provider": "google", "scope": "host"}),
 	("integrations", "test_connection", ("POST",), "HA", "provider: str, scope: str", {"provider": "google", "scope": "host"}),

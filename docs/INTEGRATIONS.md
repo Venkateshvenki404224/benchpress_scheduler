@@ -7,6 +7,8 @@ and the demo uses credential-free options only (Jitsi or a custom link, and webh
 
 Who does what: a System Manager (Benchpress staff) saves the client id and secret once per workspace (Integrations page, Google and Zoho
 cards). Each host then presses "Connect" on their own card. Secrets are stored in Password fields and never shown again.
+The server enforces this: saving Google or Zoho keys as a Scheduler Admin is refused ("You do not have access to this."),
+and only a System Manager sees the client id and the redirect addresses on the cards.
 
 ## 1. The three redirect addresses
 
@@ -20,7 +22,7 @@ see "Unverified" for `scheduler.localhost`).
 | 2 | Gmail Connected App callback (host mailbox) | `https://YOUR-SITE/api/method/frappe.integrations.doctype.connected_app.connected_app.callback/<connected app name>` |
 | 3 | Zoho callback (CRM, Calendar, Meeting) | `https://YOUR-SITE/api/method/benchpress_scheduler.api.oauth.zoho_callback` |
 
-Address 2 is read from the Connected App record. Its name is normally `benchpress-scheduler-gmail`, created when the admin
+Address 2 is read from the Connected App record. Its name is normally `benchpress-scheduler-gmail`, created when a System Manager
 saves the Google client. The Google card under "Redirect addresses to register in Google Cloud" prints both addresses
 with a Copy button; a System Manager can also check the "Redirect URI" field of the Connected App "Benchpress Scheduler
 Gmail" in Desk. Addresses 1 and 2 both go on the same Google client.
@@ -145,7 +147,7 @@ Until an admin saves the Google keys the Google card says "Not configured", and 
 
 ## Zoho Calendar and Zoho Meeting: what it does
 
-Each host connects their own Zoho account on the Integrations page (admin first saves the Zoho client: data centre, client id, client secret). The host connection asks for `ZohoCalendar.calendar.ALL`, `ZohoCalendar.event.ALL`, `ZohoCalendar.freebusy.ALL` and `ZohoMeeting.meeting.ALL`.
+Each host connects their own Zoho account on the Integrations page (a System Manager first saves the Zoho client: data centre, client id, client secret). The host connection asks for `ZohoCalendar.calendar.ALL`, `ZohoCalendar.event.ALL`, `ZohoCalendar.freebusy.ALL` and `ZohoMeeting.meeting.ALL`.
 
 What it does:
 

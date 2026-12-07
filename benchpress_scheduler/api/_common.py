@@ -97,6 +97,11 @@ def is_admin(user: str | None = None) -> bool:
 	return bool(_roles(user).intersection(ADMIN_ROLES) or (user or frappe.session.user) == "Administrator")
 
 
+def is_system_manager(user: str | None = None) -> bool:
+	"""System Manager or Administrator: Benchpress staff. A Scheduler Admin is the client's admin and is not."""
+	return "System Manager" in _roles(user)
+
+
 def is_host(user: str | None = None) -> bool:
 	return bool(_roles(user).intersection({HOST_ROLE}))
 

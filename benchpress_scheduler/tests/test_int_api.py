@@ -475,8 +475,9 @@ class TestNoSecretsAnywhere(Case):
 		frappe.set_user("Administrator")
 
 	def test_client_saves_and_webhook_secret_rule(self):
-		"""The save methods answer with a card (no secret). Only a new webhook shows its secret, once, under `secret`."""
-		self.as_user(ADMIN)
+		"""The save methods answer with a card (no secret). Only a new webhook shows its secret, once, under `secret`.
+		The client keys are saved by a System Manager (SEC-01); the webhook by the admin."""
+		self.as_user(g.STAFF)
 		for out in (
 			api.save_google_client(g.CLIENT_ID, g.CLIENT_SECRET_VALUE),
 			api.save_zoho_client("com", z.CLIENT_ID, z.CLIENT_SECRET_VALUE),
@@ -487,6 +488,7 @@ class TestNoSecretsAnywhere(Case):
 			# the public client_id may appear on a card; no secret value or token marker may
 			for secret in (g.CLIENT_SECRET_VALUE, z.CLIENT_SECRET_VALUE, "FAKE-ACCESS", "FAKE-REFRESH", "FAKE-GOOGLE-CLIENT-SECRET", "FAKE-CLIENT-SECRET"):
 				self.assertNotIn(secret, blob)
+		self.as_user(ADMIN)
 		with LocalServer() as server:
 			created = api.save_webhook({"url": f"http://127.0.0.1:{server.port}/t22-keys", "events": ["booking.created"]})
 		self.addCleanup(lambda: (frappe.set_user("Administrator"), frappe.delete_doc("Scheduler Webhook", created["webhook"]["name"], force=True, ignore_permissions=True), frappe.db.commit()))

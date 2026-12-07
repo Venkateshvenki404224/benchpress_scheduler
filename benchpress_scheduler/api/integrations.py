@@ -7,7 +7,7 @@ import frappe
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Lower
 
-from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE, invalid, is_admin, require_role, sched_error
+from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE, invalid, is_admin, is_system_manager, require_role, sched_error
 from benchpress_scheduler.engine import ratelimit
 from benchpress_scheduler.integrations import busy, gmail, google, state, store, webhooks, zoho_oauth
 from benchpress_scheduler.integrations.base import ProviderError, redact_text
@@ -76,11 +76,12 @@ def zoho_card(scope: str = "workspace", user: str | None = None) -> dict:
 		"account_label": st["account_label"],
 		"verified_at": _iso(st["verified_at"]),
 		"reason": st["reason"],
-		"redirect_uris": [zoho_oauth.redirect_uri()] if scope == "workspace" else [],
+		# the redirect address and the client ID are for Benchpress staff, who register the client (SEC-01)
+		"redirect_uris": [zoho_oauth.redirect_uri()] if scope == "workspace" and is_system_manager() else [],
 		"dc": st["dc"] or settings.zoho_dc or "com",
 		"notes": zoho_note(scope, st["dc"] or settings.zoho_dc or "com", settings),
 	}
-	if scope == "workspace":  # the client ID is a public identifier, not a secret; only the admin gets this card
+	if scope == "workspace" and is_system_manager():  # a public identifier, but only staff manage the client
 		card["client_id"] = (settings.zoho_client_id or "").strip()
 	if scope == "host":
 		card["calendars"] = _calendar_rows(state.get_connection("Zoho", "Host", user))
@@ -91,11 +92,12 @@ GOOGLE_NOTE = "Not yet verified live with a real Google account."
 
 
 def google_card(scope: str = "host", user: str | None = None) -> dict:
-	"""The Google card. Workspace scope is the client (and the redirect addresses); host scope is the caller's
-	own calendar. No secret, token or id ever appears."""
+	"""The Google card. Workspace scope is the client (and, for System Managers only, the client ID and the redirect
+	addresses); host scope is the caller's own calendar. No secret, token or id ever appears."""
 	user = user or frappe.session.user
 	if scope == "workspace":
 		configured = state.google_client_configured()
+		staff = is_system_manager()
 		return {
 			"provider": "google",
 			"scope": "workspace",
@@ -104,10 +106,10 @@ def google_card(scope: str = "host", user: str | None = None) -> dict:
 			"account_label": "",
 			"verified_at": None,
 			"reason": "Client saved. Each host connects their own calendar." if configured else "",
-			"redirect_uris": google.redirect_uris(),
+			"redirect_uris": google.redirect_uris() if staff else [],
 			"dc": "",
 			"notes": GOOGLE_NOTE,
-			"client_id": (frappe.db.get_single_value("Google Settings", "client_id") or "").strip() if configured else "",
+			"client_id": (frappe.db.get_single_value("Google Settings", "client_id") or "").strip() if configured and staff else "",
 		}
 	st = state.connection_state("Google", "Host", user)
 	conn = state.get_connection("Google", "Host", user)
@@ -289,8 +291,9 @@ def get_location_options():
 
 @frappe.whitelist(methods=["POST"])
 def save_google_client(client_id: str, client_secret: str):
-	"""Store the Google client in Frappe's Google Settings and the Gmail Connected App. Never returns the secret."""
-	require_role(ADMIN_ROLE)
+	"""Store the Google client in Frappe's Google Settings and the Gmail Connected App. Never returns the secret.
+	System Manager only (Benchpress staff): a Scheduler Admin must not swap the client every host consents to."""
+	require_role("System Manager")
 	ratelimit.hit("save_google_client", frappe.session.user, 20, 60)
 	if not isinstance(client_id, str) or not client_id.strip() or len(client_id.strip()) > 200:
 		invalid(frappe._("Enter the client ID."), ["client_id"])
@@ -303,8 +306,9 @@ def save_google_client(client_id: str, client_secret: str):
 
 @frappe.whitelist(methods=["POST"])
 def save_zoho_client(dc: str, client_id: str, client_secret: str):
-	"""Store the Zoho client (data centre, id, secret). The answer is the card: it never holds the secret."""
-	require_role(ADMIN_ROLE)
+	"""Store the Zoho client (data centre, id, secret). The answer is the card: it never holds the secret.
+	System Manager only (Benchpress staff), like the Google client."""
+	require_role("System Manager")
 	ratelimit.hit("save_zoho_client", frappe.session.user, 20, 60)
 	if not isinstance(dc, str) or dc.strip().lower() not in zoho_oauth.DCS:
 		invalid(frappe._("Choose a data centre."), ["dc"])

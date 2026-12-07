@@ -24,6 +24,7 @@ from benchpress_scheduler.tests.test_doctypes import make_user
 
 FIXTURES = Path(__file__).parent / "fixtures" / "zoho"
 ADMIN = "t20.admin@example.com"
+STAFF = "t20.staff@example.com"  # System Manager: Benchpress staff, the only role that saves the client (SEC-01)
 HOST_USER = base.USER  # t11.host@example.com, has a Scheduler Host profile
 CLIENT_ID = "FAKE-CLIENT-ID"
 CLIENT_SECRET_VALUE = "FAKE-CLIENT-SECRET-VALUE"
@@ -42,16 +43,18 @@ class ZohoCase(base.JobCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		if not frappe.db.exists("User", ADMIN):
-			make_user(ADMIN, ["Scheduler Admin"])
-			frappe.db.commit()  # nosemgrep
+		for email, role in ((ADMIN, "Scheduler Admin"), (STAFF, "System Manager")):
+			if not frappe.db.exists("User", email):
+				make_user(email, [role])
+		frappe.db.commit()  # nosemgrep
 
 	@classmethod
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		cls.wipe_zoho()
-		if frappe.db.exists("User", ADMIN):
-			frappe.delete_doc("User", ADMIN, force=True, ignore_permissions=True)
+		for email in (ADMIN, STAFF):
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep
 		super().tearDownClass()
 
@@ -125,8 +128,8 @@ def query(url: str) -> dict:
 
 
 class TestSaveClient(ZohoCase):
-	def test_admin_saves_and_the_answer_holds_no_secret(self):
-		self.as_user(ADMIN)
+	def test_staff_saves_and_the_answer_holds_no_secret(self):
+		self.as_user(STAFF)
 		out = api.save_zoho_client("in", " " + CLIENT_ID + " ", CLIENT_SECRET_VALUE)
 		self.assertNotIn(CLIENT_SECRET_VALUE, json.dumps(out))
 		self.assertEqual(out["provider"], "zoho")
@@ -147,6 +150,18 @@ class TestSaveClient(ZohoCase):
 		frappe.set_user("Administrator")
 		self.assertFalse(state.zoho_client_configured())
 
+	def test_a_scheduler_admin_gets_403_and_sees_no_client_id_or_redirect_address(self):
+		"""SEC-01: the client admin may not swap the Zoho client; the card holds no client ID or redirect address."""
+		self.set_client("in")
+		self.as_user(ADMIN)
+		with self.assertRaises(frappe.PermissionError):
+			api.save_zoho_client("com", "1000.FAKEOTHER", "FAKE-CLIENT-SECRET-OTHER")
+		card = api.zoho_card("workspace")
+		self.assertEqual((card.get("client_id"), card["redirect_uris"], card["state"]), (None, [], "not_connected"))
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("Scheduler Integration Settings")
+		self.assertEqual((doc.zoho_dc, doc.zoho_client_id), ("in", CLIENT_ID))
+
 	def test_guest_is_refused(self):
 		frappe.set_user("Guest")
 		self.addCleanup(frappe.set_user, "Administrator")
@@ -154,7 +169,7 @@ class TestSaveClient(ZohoCase):
 			api.save_zoho_client("com", CLIENT_ID, CLIENT_SECRET_VALUE)
 
 	def test_bad_input_names_the_field(self):
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		for args, field in (
 			(("mars", CLIENT_ID, "s"), "dc"),
 			(("com", "", "s"), "client_id"),
@@ -167,7 +182,7 @@ class TestSaveClient(ZohoCase):
 	def test_changing_the_client_asks_for_a_new_connection(self):
 		name = self.connect()
 		self.assertEqual(state.connection_state("Zoho", "Workspace")["state"], "connected")
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		api.save_zoho_client("com", CLIENT_ID, "FAKE-CLIENT-SECRET-CHANGED")
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Scheduler Connection", name, "status"), "Needs reauth")
@@ -511,7 +526,7 @@ class TestTestConnectionAndDisconnect(ZohoCase):
 		self.assertEqual(state.connection_state("Zoho", "Workspace")["state"], "connected")
 
 	def test_cards_never_say_connected_without_a_connection(self):
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		card = api.get_cards()["cards"][1]
 		self.assertEqual((card["provider"], card["state"]), ("zoho", "not_configured"))
 		self.assertIn("Not yet verified live", card["notes"])

@@ -221,7 +221,7 @@ class TestApiContract(IntegrationTestCase):
 			if who == "guest":
 				continue
 			fn = _fn(module, name)
-			if who == "A" or (module, name) == ("host", "save_team"):  # only an admin creates a team (T-16)
+			if who in ("A", "SM") or (module, name) == ("host", "save_team"):  # only an admin creates a team (T-16)
 				with self.assertRaises(frappe.PermissionError, msg=f"{module}.{name}"):
 					fn(**args)
 			else:
@@ -232,6 +232,10 @@ class TestApiContract(IntegrationTestCase):
 			frappe.set_user(user)
 			for module, name, _verbs, who, _sig, args in SPEC:
 				if who == "guest":
+					continue
+				if who == "SM" and user == ADMIN:  # the Google and Zoho client keys are for System Managers (SEC-01)
+					with self.assertRaises(frappe.PermissionError, msg=f"{module}.{name}"):
+						_fn(module, name)(**args)
 					continue
 				self._call_ok(_fn(module, name), args)
 

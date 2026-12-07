@@ -29,6 +29,7 @@ from benchpress_scheduler.tests.test_doctypes import make_user
 
 FIXTURES = Path(__file__).parent / "fixtures" / "google"
 ADMIN = "t21.admin@example.com"
+STAFF = "t21.staff@example.com"  # System Manager: Benchpress staff, the only role that saves the client (SEC-01)
 HOST_USER = base.USER
 HOST_USER2 = base.USER2
 CLIENT_ID = "FAKE-GOOGLE-CLIENT-ID.apps.example.com"
@@ -51,16 +52,18 @@ class GoogleCase(base.JobCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		if not frappe.db.exists("User", ADMIN):
-			make_user(ADMIN, ["Scheduler Admin"])
-			frappe.db.commit()  # nosemgrep
+		for email, role in ((ADMIN, "Scheduler Admin"), (STAFF, "System Manager")):
+			if not frappe.db.exists("User", email):
+				make_user(email, [role])
+		frappe.db.commit()  # nosemgrep
 
 	@classmethod
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		cls.wipe_google()
-		if frappe.db.exists("User", ADMIN):
-			frappe.delete_doc("User", ADMIN, force=True, ignore_permissions=True)
+		for email in (ADMIN, STAFF):
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True, ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep
 		super().tearDownClass()
 
@@ -136,8 +139,8 @@ class GoogleCase(base.JobCase):
 
 
 class TestSaveClient(GoogleCase):
-	def test_admin_saves_google_settings_and_connected_app_and_no_secret_comes_back(self):
-		self.as_user(ADMIN)
+	def test_staff_saves_google_settings_and_connected_app_and_no_secret_comes_back(self):
+		self.as_user(STAFF)
 		out = api.save_google_client(" " + CLIENT_ID + " ", CLIENT_SECRET_VALUE)
 		self.assertNotIn(CLIENT_SECRET_VALUE, json.dumps(out))
 		self.assertEqual(out["provider"], "google")
@@ -156,7 +159,7 @@ class TestSaveClient(GoogleCase):
 		self.assertEqual(out["redirect_uris"][1], app.redirect_uri)
 		self.assertIn("connected_app.callback/" + app.name, out["redirect_uris"][1])
 		# a second save updates, it does not create another app
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		api.save_google_client(CLIENT_ID, "FAKE-GOOGLE-CLIENT-SECRET-TWO")
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.count("Connected App", {"provider_name": "Benchpress Scheduler Gmail"}), 1)
@@ -169,18 +172,31 @@ class TestSaveClient(GoogleCase):
 		self.assertFalse(state.google_client_configured())
 		self.assertEqual(frappe.db.count("Connected App", {"provider_name": "Benchpress Scheduler Gmail"}), 0)
 
+	def test_a_scheduler_admin_gets_403_and_sees_no_client_id_or_redirect_address(self):
+		"""SEC-01: the client admin may not write Google Settings or the Gmail Connected App."""
+		self.set_client()
+		self.as_user(ADMIN)
+		with self.assertRaises(frappe.PermissionError):
+			api.save_google_client("FAKE-OTHER-CLIENT.apps.example.com", "FAKE-GOOGLE-CLIENT-SECRET-OTHER")
+		card = api.google_card("workspace")
+		self.assertEqual((card["state"], card["client_id"], card["redirect_uris"]), ("not_connected", "", []))
+		listed = [c for c in api.get_cards()["cards"] if c["provider"] == "google"]
+		self.assertEqual([(c["client_id"], c["redirect_uris"]) for c in listed], [("", [])])
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_single_value("Google Settings", "client_id"), CLIENT_ID)
+
 	def test_guest_is_refused_and_bad_input_names_the_field(self):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			api.save_google_client(CLIENT_ID, CLIENT_SECRET_VALUE)
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		for args, field in (((" ", "s"), "client_id"), ((CLIENT_ID, "  "), "client_secret")):
 			with self.assertRaises(frappe.ValidationError):
 				api.save_google_client(*args)
 			self.assertEqual(frappe.local.response["sched_error"]["data"]["fields"], [field])
 
 	def test_with_google_off_the_card_is_not_configured_and_lists_the_redirect_uris(self):
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		card = api.google_card("workspace")
 		self.assertEqual(card["state"], "not_configured")
 		self.assertEqual(len(card["redirect_uris"]), 2)
@@ -192,7 +208,7 @@ class TestSaveClient(GoogleCase):
 	def test_changing_the_client_asks_for_a_new_connection(self):
 		name = self.connect()
 		self.assertEqual(state.connection_state("Google", "Host", HOST_USER)["state"], "connected")
-		self.as_user(ADMIN)
+		self.as_user(STAFF)
 		api.save_google_client(CLIENT_ID, "FAKE-GOOGLE-CLIENT-SECRET-CHANGED")
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Scheduler Connection", name, "status"), "Needs reauth")

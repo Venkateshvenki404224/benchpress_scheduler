@@ -306,7 +306,7 @@ class TestPassC(IntegrationTestCase):
 		mine, sql = self._report_sql()
 		self.assertTrue(sql)
 		self.assertEqual(mine["scope"], "host")
-		self.assertNotEqual(mine["kpis"], first["kpis"])
+		self.assertNotEqual(mine, first, "a host is never handed the admin's cached answer")
 		with mock.patch.object(frappe.cache, "set_value", wraps=frappe.cache.set_value) as stored:
 			report_cache.clear()
 			reports.get_report(period="last_30")

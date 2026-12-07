@@ -242,7 +242,9 @@ class TestApiReports(IntegrationTestCase):
 		self.assertEqual(held["Status"], "Confirmed")
 		self.assertEqual(held["No-show"], "No")
 		self.assertRegex(held["Start (UTC)"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
-		self.assertTrue(held["Start (viewer zone)"].endswith("Europe/Berlin") or held["Start (viewer zone)"].endswith("UTC"))
+		# the viewer's zone: the admin's own, else the workspace zone (set on install since 0.2.0), else UTC
+		workspace = frappe.db.get_single_value("Scheduler Settings", "default_timezone") or "UTC"
+		self.assertTrue(held["Start (viewer zone)"].endswith(("Europe/Berlin", workspace, "UTC")), held["Start (viewer zone)"])
 		# a cancel reason that looks like a formula is neutralised
 		self.assertEqual(by[self.cancelled.name]["Cancel reason"], "'=evil()")
 		self.assertEqual(by[self.cancelled.name]["Status"], "Cancelled")

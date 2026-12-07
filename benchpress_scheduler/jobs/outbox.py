@@ -22,6 +22,7 @@ job list is the integration log (R-INT-04).
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 
 import frappe
 
@@ -40,7 +41,33 @@ def _booking_doc(booking):
 	return frappe.get_doc("Scheduler Booking", booking) if isinstance(booking, str) else booking
 
 
+@contextmanager
+def batch():
+	"""While a task plans the jobs of many bookings in a row (the 5-minute expiry, P-03), look up each host's
+	calendar connection and each event type's webhooks once, not once per booking. The memo lives only inside the
+	`with` block, so nothing outlives the run."""
+	outer = getattr(frappe.local, "sched_plan_memo", None)
+	frappe.local.sched_plan_memo = {} if outer is None else outer
+	try:
+		yield
+	finally:
+		frappe.local.sched_plan_memo = outer
+
+
+def _memo(key, make):
+	memo = getattr(frappe.local, "sched_plan_memo", None)
+	if memo is None:
+		return make()
+	if key not in memo:
+		memo[key] = make()
+	return memo[key]
+
+
 def _matching_webhooks(event_type: str, wh_event: str) -> list[str]:
+	return _memo(("webhooks", event_type, wh_event), lambda: _find_webhooks(event_type, wh_event))
+
+
+def _find_webhooks(event_type: str, wh_event: str) -> list[str]:
 	team = frappe.db.get_value("Scheduler Event Type", event_type, "team")
 	rows = frappe.get_all(
 		"Scheduler Webhook",
@@ -124,7 +151,7 @@ def plan(booking, event: str, manage_token: str | None = None, *, recipient: str
 	if provider and event in ("created", "cancelled") and not _shared_session_meeting(bk, event):
 		add(_insert(f"{base}:meeting", "meeting", provider, event, bk, host=organizer))
 	for h in hosts:
-		conn = state.host_calendar_connection(h)
+		conn = _memo(("calendar", h), lambda h=h: state.host_calendar_connection(h))
 		add(_insert(f"{base}:calendar:{h}", "calendar", (conn or {}).get("provider") or "", event, bk, host=h))
 	add(_insert(f"{base}:crm", "crm", "Zoho", event, bk))
 	for wh in _matching_webhooks(bk.event_type, WEBHOOK_EVENT[event]):

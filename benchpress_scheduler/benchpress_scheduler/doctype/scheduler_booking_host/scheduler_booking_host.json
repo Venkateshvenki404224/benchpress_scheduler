@@ -3,7 +3,7 @@
  "name": "Scheduler Booking Host",
  "module": "Benchpress Scheduler",
  "creation": "2026-12-04 09:00:00.000000",
- "modified": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-07 16:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "custom": 0,
@@ -40,6 +40,14 @@
    "length": 140
   },
   {
+   "fieldname": "booking_start_utc",
+   "fieldtype": "Datetime",
+   "label": "Booking start (UTC)",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The booking's start, copied here so a host's bookings in a window can be read by index."
+  },
+  {
    "fieldname": "calendar_provider",
    "fieldtype": "Data",
    "label": "Calendar provider",
@@ -56,6 +64,7 @@
   "host",
   "role",
   "lock_key",
+  "booking_start_utc",
   "calendar_provider",
   "calendar_event_id"
  ],

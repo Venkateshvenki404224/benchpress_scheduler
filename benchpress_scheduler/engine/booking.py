@@ -30,7 +30,6 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from zoneinfo import available_timezones
 
 import frappe
 from frappe.query_builder.functions import Max
@@ -41,8 +40,9 @@ from benchpress_scheduler.engine import slots as _slots
 from benchpress_scheduler.engine import tokens as _tokens
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.limits import ACTIVE, window_last_date
-from benchpress_scheduler.engine.validation import plain, strip_markup, utcnow
+from benchpress_scheduler.engine.validation import known_zone, plain, strip_markup, utcnow
 from benchpress_scheduler.integrations import jitsi
+from benchpress_scheduler.integrations.base import log_error_redacted
 from benchpress_scheduler.jobs import outbox
 
 BOOKING = "Scheduler Booking"
@@ -119,7 +119,7 @@ def _validate_invitee(name, email, tz_name):
 	email = _clean_email(email)
 	if not email or len(email) > 254 or not validate_email_address(email):
 		bad.append("email")
-	if not isinstance(tz_name, str) or tz_name not in available_timezones():
+	if not known_zone(tz_name):
 		bad.append("tz")
 	if bad:
 		invalid(frappe._("Please check the highlighted fields."), bad)
@@ -261,17 +261,19 @@ def _set_wait(seconds: int | None) -> None:
 		pass
 
 
-def _transaction(work):
+def _transaction(work, set_wait: bool = True):
 	"""Run `work()` with a 5 s lock wait, commit explicitly, and turn a deadlock or lock timeout into
-	_Conflict. Any other error rolls back and propagates.
+	_Conflict. Any other error rolls back and propagates. A caller that runs many of these in a row sets the
+	lock wait once itself and passes `set_wait=False`.
 
 	The reads before the lock opened a transaction whose snapshot predates whatever a concurrent
 	request committed while this one waited for the lock. With snapshot isolation (the MariaDB 11.8
 	default) a locking read of such a row fails as a deadlock, so the waiter would get SLOT_TAKEN
 	instead of finding the winner or a free seat. End that transaction first: `work()` starts a fresh one."""
 	frappe.db.commit()  # nosemgrep
-	previous = _get_wait()
-	_set_wait(LOCK_WAIT_SECONDS)
+	previous = _get_wait() if set_wait else None
+	if set_wait:
+		_set_wait(LOCK_WAIT_SECONDS)
 	try:
 		try:
 			out = work()
@@ -284,7 +286,8 @@ def _transaction(work):
 			frappe.db.rollback()
 			raise
 	finally:
-		_set_wait(previous)
+		if set_wait:
+			_set_wait(previous)
 
 
 def _history(doc, action, actor, now, *, from_start=None, to_start=None, note=""):
@@ -439,6 +442,20 @@ def _usable_hosts(ev, slot, busy_hosts: set[str]) -> list[str] | None:
 
 
 # -------------------------------------------------------------------------------------------- create
+def _active_bookings_of(event_type: str, email: str, now: datetime) -> list:
+	"""This invitee's active bookings of the event type that have not ended, with a locking read. Only the per-email
+	cap and the "one seat per session" rule need it, so `create` asks only for those (P-07); the
+	(event_type, invitee_email) index keeps the read, and what it locks, to this invitee's rows."""
+	B = frappe.qb.DocType(BOOKING)
+	return (
+		frappe.qb.from_(B)
+		.select(B.name, B.start_utc, B.session_key)
+		.where((B.event_type == event_type) & (B.invitee_email == email) & B.status.isin(list(ACTIVE)) & (B.end_utc > now))
+		.for_update()
+		.run(as_dict=True)
+	)
+
+
 def _same_booking(row, ev_name, start, email):
 	if row.event_type != ev_name or row.start_utc != start or (row.invitee_email or "").lower() != email:
 		invalid(frappe._("This request key was already used for a different booking."), ["idempotency_key"])
@@ -519,14 +536,7 @@ def create(
 		if not usable:
 			sched_error("SLOT_TAKEN", frappe._("That time is no longer available. Please pick another."))
 		cap = int(ev.per_email_active_cap or 0)
-		B = frappe.qb.DocType(BOOKING)
-		mine = (
-			frappe.qb.from_(B)
-			.select(B.name, B.start_utc, B.session_key)
-			.where((B.event_type == ev.name) & (B.invitee_email == email) & B.status.isin(list(ACTIVE)) & (B.end_utc > now))
-			.for_update()
-			.run(as_dict=True)
-		)
+		mine = _active_bookings_of(ev.name, email, now) if cap or ev.kind == "Group" else []
 		if ev.kind == "Group" and any(r.start_utc == start for r in mine):
 			invalid(frappe._("You already have a seat in this session."), ["email"])
 		if cap and len(mine) >= cap:
@@ -843,21 +853,121 @@ def decline(name: str, reason: str = "", actor: str = "host", *, now: datetime |
 	return _decide(name, "Declined", plain(str(reason or "")[:500], 500, "Reason", multiline=True), actor, now)
 
 
-def expire_pending(now: datetime | None = None, limit: int = 200, names: list[str] | None = None) -> int:
-	"""Pending bookings past `expires_at_utc` become Expired and free their slot. Returns how many.
-	`names` restricts the sweep to those bookings (tests use it so they never touch other data)."""
-	now = _now(now)
-	done = 0
-	filters = {"status": "Pending", "expires_at_utc": ("<=", now)}
+SYSTEM_BUDGET_SECONDS = 45  # one run of a 5-minute step works through its backlog for at most this long
+
+
+def _system_move(name: str, expect: str, new: str, action: str, due_field: str, now: datetime) -> bool:
+	"""`expect` to `new` for a booking whose `due_field` has passed, written by the 5-minute task (P-03).
+
+	It does what the document save does for these two moves (Pending to Expired, Confirmed to Completed) and
+	nothing else: the status, the host rows' lock keys (the booking is no longer active, so its slot is free),
+	one history row by "system". That is 5 statements instead of a full load and save of the document and its
+	three child tables. The row lock and the status check make it safe against a guest or host who changes the
+	booking at the same moment. Returns False when the booking is no longer in that state."""
+	row = frappe.db.get_value(BOOKING, name, ["status", "start_utc", due_field], as_dict=True, for_update=True)
+	if not row or row.status != expect or not row.get(due_field) or row[due_field] > now:
+		return False
+	frappe.db.set_value(BOOKING, name, "status", new)
+	frappe.db.sql(
+		"update `tabScheduler Booking Host` set lock_key = null where parent = %s and parenttype = %s and lock_key is not null",
+		(name, BOOKING),
+	)
+	last = frappe.db.sql(
+		"select coalesce(max(idx), 0) from `tabScheduler Booking History` where parent = %s and parenttype = %s and parentfield = 'history'",
+		(name, BOOKING),
+	)[0][0]
+	frappe.get_doc(
+		{
+			"doctype": "Scheduler Booking History",
+			"parent": name,
+			"parenttype": BOOKING,
+			"parentfield": "history",
+			"idx": int(last) + 1,
+			"at_utc": now,
+			"actor": "system",
+			"action": action,
+			"from_start_utc": row.start_utc,
+			"to_start_utc": None,
+			"note": "",
+		}
+	).db_insert()
+	changed()
+	return True
+
+
+def _system_sweep(filters: dict, order_by: str, one, now: datetime, limit: int, names, budget: float) -> int:
+	"""Run `one(name)` for every booking that matches, oldest first, in batches of `limit`, each booking in its own
+	transaction. Stops when nothing is left, when a whole batch could not be handled, or after `budget` seconds
+	(the next run goes on). Returns how many were handled."""
+	import time
+
 	if names is not None:
-		filters["name"] = ("in", list(names) or [""])
-	for name in frappe.get_all(BOOKING, filters=filters, pluck="name", order_by="expires_at_utc", limit=limit):
-		try:
-			_decide(name, "Expired", "", "system", now)
-			done += 1
-		except Exception:
-			frappe.db.rollback()
-	return done
+		filters = {**filters, "name": ("in", list(names) or [""])}
+	started = time.monotonic()
+	done = 0
+	previous = _get_wait()
+	_set_wait(LOCK_WAIT_SECONDS)
+	try:
+		while True:
+			batch = frappe.get_all(BOOKING, filters=filters, pluck="name", order_by=order_by, limit=limit)
+			handled = 0
+			with outbox.batch():
+				for name in batch:
+					try:
+						if _transaction(lambda name=name: one(name), set_wait=False):
+							handled += 1
+					except _Conflict:
+						frappe.db.rollback()  # someone holds the booking right now: the next run takes it
+					except Exception as exc:
+						frappe.db.rollback()
+						log_error_redacted("Scheduler: a booking could not be expired or completed", exc)
+			done += handled
+			if len(batch) < limit or not handled or time.monotonic() - started > budget:
+				return done
+	finally:
+		_set_wait(previous)
+
+
+def expire_pending(
+	now: datetime | None = None, limit: int = 200, names: list[str] | None = None, budget: float = SYSTEM_BUDGET_SECONDS
+) -> int:
+	"""Pending bookings past `expires_at_utc` become Expired and free their slot. Returns how many.
+
+	Works in batches of `limit` until none is left or `budget` seconds have passed (P-03), so a backlog (after a
+	scheduler outage, say) drains in one run instead of 200 per 5 minutes. `names` restricts the sweep to those
+	bookings (tests use it so they never touch other data)."""
+	now = _now(now)
+
+	def one(name):
+		if not _system_move(name, "Pending", "Expired", "expired", "expires_at_utc", now):
+			return False
+		outbox.plan(frappe.get_doc(BOOKING, name), "cancelled")
+		return True
+
+	return _system_sweep({"status": "Pending", "expires_at_utc": ("<=", now)}, "expires_at_utc asc", one, now, limit, names, budget)
+
+
+def complete_finished(
+	now: datetime | None = None, limit: int = 200, names: list[str] | None = None, budget: float = SYSTEM_BUDGET_SECONDS
+) -> int:
+	"""Confirmed bookings whose meeting has ended become Completed (history row by "system"). Returns how many."""
+	now = _now(now)
+	return _system_sweep(
+		{"status": "Confirmed", "end_utc": ("<=", now)},
+		"end_utc asc",
+		lambda name: _system_move(name, "Confirmed", "Completed", "completed", "end_utc", now),
+		now,
+		limit,
+		names,
+		budget,
+	)
+
+
+def changed() -> None:
+	"""A booking was written: cached report results are out of date (api.reports, P-09)."""
+	from benchpress_scheduler.api import report_cache
+
+	report_cache.clear()
 
 
 # --------------------------------------------------------------------------------- views and write-back

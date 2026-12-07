@@ -26,6 +26,7 @@ MAX_STEP_MINUTES = 30
 MIN_STEP_MINUTES = 5
 MONTH_MARGIN = timedelta(hours=14)  # so a month page is complete in every invitee zone (UTC-12..+14)
 LOOKAROUND = timedelta(days=8)  # bookings that can matter to a weekly limit
+MAX_BOOKING_SPAN = timedelta(days=2)  # no booking is longer (an event type lasts 12 hours at most)
 MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 
 
@@ -104,14 +105,20 @@ def signed_in_users(users) -> set:
 
 
 def _load_bookings(hosts, lo, hi, exclude, for_update):
+	"""Active bookings of `hosts` that overlap [lo, hi).
+
+	The host row carries the booking's start, so MariaDB reads only the window through the (host, start) index
+	instead of every booking the host ever had (P-05). A host row without a start (written before that column
+	existed and not yet filled by the patch) is always read: the booking's own times decide, as before."""
 	B = frappe.qb.DocType("Scheduler Booking")
 	H = frappe.qb.DocType("Scheduler Booking Host")
 	q = (
-		frappe.qb.from_(B)
-		.join(H)
+		frappe.qb.from_(H)
+		.join(B)
 		.on((H.parent == B.name) & (H.parenttype == "Scheduler Booking"))
 		.select(B.name, B.event_type, B.start_utc, B.end_utc, B.buffer_before_min, B.buffer_after_min, H.host)
 		.where(H.host.isin(list(hosts)))
+		.where(H.booking_start_utc.isnull() | ((H.booking_start_utc < hi) & (H.booking_start_utc > lo - MAX_BOOKING_SPAN)))
 		.where(B.status.isin(list(_lim.ACTIVE)))
 		.where(B.start_utc < hi)
 		.where(B.end_utc > lo)
@@ -165,11 +172,11 @@ class _Ctx:
 			info = self.host_info.get(name)
 			sname = ev.schedule or (info.default_schedule if info else None)
 			if sname and sname not in self.schedules:
-				self.schedules[sname] = (
-					_av.schedule_data(frappe.get_doc("Scheduler Schedule", sname))
-					if frappe.db.exists("Scheduler Schedule", sname)
-					else None
-				)
+				try:
+					self.schedules[sname] = _av.schedule_data(frappe.get_doc("Scheduler Schedule", sname))
+				except frappe.DoesNotExistError:
+					frappe.clear_last_message()  # a schedule that is gone is "no hours", not a message for the caller
+					self.schedules[sname] = None
 		lo, hi = range_start - LOOKAROUND, range_end + LOOKAROUND
 		self.bookings: dict[str, list] = {h: [] for h in names}
 		if names:

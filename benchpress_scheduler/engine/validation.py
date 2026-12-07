@@ -86,6 +86,12 @@ def _zones() -> frozenset:
 	return frozenset(available_timezones())
 
 
+def known_zone(value) -> bool:
+	"""True for an IANA zone name this server knows. The list is read from disk once per process (P-06):
+	`zoneinfo.available_timezones()` walks the time zone database on every call (about 3 ms)."""
+	return isinstance(value, str) and value in _zones()
+
+
 def check_timezone(value, label: str = "Time zone") -> str:
 	value = (value or "").strip()
 	if value not in _zones():

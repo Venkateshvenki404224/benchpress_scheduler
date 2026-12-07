@@ -41,21 +41,36 @@ def _guard() -> None:
 	"""Refuse on a site without the app, on a site whose own config does not allow demo data, and (from a web
 	request) on a site that is not already a demo site. Developer mode does not count: it is often bench-wide."""
 	if APP not in frappe.get_installed_apps():
-		frappe.throw(frappe._("The scheduler app is not installed on this site."), frappe.PermissionError)
+		_refuse(frappe._("The scheduler app is not installed on this site."))
 	if not frappe.conf.get("scheduler_allow_demo"):
-		frappe.throw(
+		_refuse(
 			frappe._("Demo data is off on this site. Set scheduler_allow_demo in this site's config to allow it."),
-			frappe.PermissionError,
+			hint=f"bench --site {frappe.local.site} set-config scheduler_allow_demo 1",
+			short=frappe._("Demo data is off on this site."),
 		)
 	if _in_web_request() and not frappe.conf.get("scheduler_demo_mode"):
-		frappe.throw(frappe._("Demo data can be reset only on a demo site."), frappe.PermissionError)
+		_refuse(frappe._("Demo data can be reset only on a demo site."))
+
+
+def _refuse(message: str, hint: str = "", short: str = "") -> None:
+	"""Say no. In a web request or a test that is a PermissionError. From the command line (`bench execute`) it is
+	one line and exit status 1 (I-04): `bench execute` answers any exception with a long traceback and then a
+	second, misleading NameError from its fallback, which hid the reason."""
+	if _from_command_line():
+		print(f"Nothing was changed. {short or message}" + (f" To allow it: {hint}" if hint else ""))
+		raise SystemExit(1)
+	frappe.throw(message, frappe.PermissionError)
+
+
+def _from_command_line() -> bool:
+	return not _in_web_request() and not frappe.flags.in_test
 
 
 def _require_staff() -> None:
 	"""System Manager (or Administrator, which `bench execute` runs as). A Scheduler Admin is the client's admin."""
 	user = frappe.session.user
 	if user != "Administrator" and STAFF_ROLE not in frappe.get_roles(user):
-		frappe.throw(frappe._("Only a System Manager can load or reset demo data."), frappe.PermissionError)
+		_refuse(frappe._("Only a System Manager can load or reset demo data."))
 
 
 def _preflight() -> None:

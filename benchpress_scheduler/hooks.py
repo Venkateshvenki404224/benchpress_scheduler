@@ -21,6 +21,7 @@ add_to_apps_screen = [
 # Installation: roles and defaults are created in code, idempotent (plan §8.3-11).
 after_install = "benchpress_scheduler.setup.install.after_install"
 after_migrate = "benchpress_scheduler.setup.install.after_migrate"
+after_uninstall = "benchpress_scheduler.setup.install.after_uninstall"
 
 # Routes served by the SPA shells (www pages arrive with T-07).
 website_route_rules = [
@@ -74,8 +75,17 @@ has_permission = {
 }
 
 # R-09: mail held back while email was not set up is sent once an outgoing account is saved
+# P-09: a saved or deleted booking, event type, host or team drops the cached report results
+_REPORTS_CHANGED = {
+	"on_update": "benchpress_scheduler.api.report_cache.clear",
+	"on_trash": "benchpress_scheduler.api.report_cache.clear",
+}
 doc_events = {
 	"Email Account": {"on_update": "benchpress_scheduler.notify.delivery.on_email_account_change"},
+	"Scheduler Booking": _REPORTS_CHANGED,
+	"Scheduler Event Type": _REPORTS_CHANGED,
+	"Scheduler Host": _REPORTS_CHANGED,
+	"Scheduler Team": _REPORTS_CHANGED,
 }
 
 scheduler_events = {

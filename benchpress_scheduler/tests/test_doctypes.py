@@ -312,11 +312,12 @@ class TestDoctypes(IntegrationTestCase):
 		)
 		self.assertTrue(s.default_timezone)
 
-	def test_default_timezone_follows_system_settings_else_utc(self):
+	def test_default_timezone_follows_system_settings_else_the_fallback(self):
+		"""I-03: the site's zone when it has one, else install.FALLBACK_ZONE (more cases in test_perf_ops_pass_c)."""
 		from unittest import mock
 
 		frappe.db.delete("Singles", {"doctype": "Scheduler Settings"})
-		for zone, expected in (("Asia/Kolkata", "Asia/Kolkata"), (None, "UTC"), ("", "UTC")):
+		for zone, expected in (("Europe/Berlin", "Europe/Berlin"), (None, install.FALLBACK_ZONE), ("", install.FALLBACK_ZONE)):
 			frappe.db.delete("Singles", {"doctype": "Scheduler Settings"})
 			frappe.clear_document_cache("Scheduler Settings", "Scheduler Settings")
 			with mock.patch.object(frappe.db, "get_single_value", return_value=zone):

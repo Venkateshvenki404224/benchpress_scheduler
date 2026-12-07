@@ -119,11 +119,15 @@ class SchedulerBooking(Document):
 
 	def _set_lock_keys(self):
 		"""`lock_key` = "<host>|<start_utc>" on each host row of an active, non-group booking, else NULL
-		(plan §2.5). A backstop: two active bookings of one host at one start cannot coexist."""
+		(plan §2.5). A backstop: two active bookings of one host at one start cannot coexist.
+
+		Every host row also carries the booking's start (`booking_start_utc`), so the slot engine reads a host's bookings
+		in a window by index (P-05)."""
 		active = self.status in ACTIVE and self.kind != "Group"
 		stamp = _stamp(self.start_utc)
 		for row in self.hosts or []:
 			row.lock_key = f"{row.host}|{stamp}" if active else None
+			row.booking_start_utc = self.start_utc
 
 
 def _stamp(value) -> str:

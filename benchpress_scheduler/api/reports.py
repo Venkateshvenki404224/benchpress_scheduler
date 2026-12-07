@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 import frappe
 
 from benchpress_scheduler import permissions
+from benchpress_scheduler.api import report_cache
 from benchpress_scheduler.api._common import invalid, is_admin, require_role
 from benchpress_scheduler.api.host import _host_display_names, _load_booking, _managed_teams, _my_host, _viewer_zone
 from benchpress_scheduler.engine import tz as _tz
@@ -271,7 +272,11 @@ def _by_event_type(by_event: dict) -> list[dict]:
 
 def _by_host(p, role, event_type, team, host) -> list[dict]:
 	"""Bookings per host row (a collective booking counts for each of its hosts). A manager sees only the hosts
-	of the teams they manage and themselves."""
+	of the teams they manage and themselves.
+
+	`straight_join` keeps the bookings of the period as the driving table: the filter is on them. Left to itself the
+	optimiser sometimes starts from every host row of the site (measured: 185 ms instead of 28 ms at 50,000
+	bookings)."""
 	sql, args = _where(p, role, event_type, team, host)
 	rows = frappe.db.sql(
 		f"""select h.host as host, count(*) as total,
@@ -279,7 +284,7 @@ def _by_host(p, role, event_type, team, host) -> list[dict]:
 			coalesce(sum(status = 'Cancelled'), 0) as cancelled,
 			coalesce(sum({NOSHOW_SQL}), 0) as no_show
 		from {T_BOOKING}
-		join `tabScheduler Booking Host` h on h.parent = {T_BOOKING}.name and h.parenttype = 'Scheduler Booking'
+		straight_join `tabScheduler Booking Host` h on h.parent = {T_BOOKING}.name and h.parenttype = 'Scheduler Booking'
 		where {sql} group by h.host order by total desc, h.host limit 500""",
 		args,
 		as_dict=True,
@@ -311,9 +316,22 @@ def _by_host(p, role, event_type, team, host) -> list[dict]:
 
 @frappe.whitelist(methods=["GET"])
 def get_report(period: str = "this_month", date_from: str = "", date_to: str = "", event_type: str = "", team: str = "", host: str = ""):
-	"""Everything the Reports page shows, for one period and one set of filters."""
+	"""Everything the Reports page shows, for one period and one set of filters. The result is kept for 60
+	seconds per user, reach and filters, and dropped as soon as a booking changes (report_cache, P-09)."""
 	role = _role()
 	p = resolve_period(period, date_from, date_to)
+	user = frappe.session.user
+	zone = getattr(p["zone"], "key", str(p["zone"]))
+	key = report_cache.key_for(user, role, _scope(user), period, p["first"], p["last"], zone, event_type, team, host)
+	report = report_cache.get(key)
+	if report is None:
+		report = build_report(period, p, role, event_type, team, host)
+		report_cache.put(key, report)
+	return report
+
+
+def build_report(period: str, p: dict, role: str, event_type: str = "", team: str = "", host: str = "") -> dict:
+	"""The report, computed from the database (no cache)."""
 	cur, series, grid, grain, by_event = _fold(_main_rows(p, role, event_type, team, host), p)
 	return {
 		"scope": role,

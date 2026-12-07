@@ -22,7 +22,6 @@ import re
 import secrets
 import traceback
 from datetime import datetime, timedelta, timezone
-from zoneinfo import available_timezones
 
 import frappe
 from frappe.rate_limiter import rate_limit
@@ -34,7 +33,7 @@ from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine import ratelimit
 from benchpress_scheduler.engine import slots as _slots
 from benchpress_scheduler.engine import tz as _tz
-from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.engine.validation import known_zone, utcnow
 
 _MOD = "benchpress_scheduler.api.public"
 _EVENT_REF = re.compile(r"^(?:h/[a-z0-9-]{1,80}(?:/[a-z0-9-]{1,80})?|t/[a-z0-9-]{1,80}/[a-z0-9-]{1,80})$")
@@ -402,7 +401,7 @@ def _fake_success(ev, owner, start: str, tz: str, name: str) -> dict:
 			"start": _tz.iso_z(begin),
 			"end": _tz.iso_z(end),
 			"duration_minutes": int(ev.duration_minutes),
-			"invitee_tz": tz if isinstance(tz, str) and tz in available_timezones() else "UTC",
+			"invitee_tz": tz if known_zone(tz) else "UTC",
 			"hosts": [_host_card(row)] if kind == "host" else [],
 			"location_type": ev.location_type or "",
 			"location_text": "",
@@ -444,7 +443,7 @@ def _seat_answer(seat: str, tz: str) -> dict:
 	registered. Nothing is stored and no mail is sent; the seat holder keeps their own link."""
 	doc = frappe.get_doc("Scheduler Booking", seat)
 	uid = "bk_" + secrets.token_hex(12)
-	view = {**engine.public_view(doc), "uid": uid, "invitee_tz": tz if tz in available_timezones() else "UTC"}
+	view = {**engine.public_view(doc), "uid": uid, "invitee_tz": tz if known_zone(tz) else "UTC"}
 	stand_in = frappe._dict(
 		status=doc.status, start_utc=doc.start_utc, end_utc=doc.end_utc, ics_uid=uid, booking_uid=uid, created_at_utc=utcnow(), sequence=0
 	)
@@ -457,7 +456,7 @@ def _validate_create(start, name, email, tz, answers, consent, idempotency_key, 
 		bad.append("name")
 	if not isinstance(email, str) or len(email) > 254 or not _EMAIL.match(email.strip()) or not validate_email_address(email.strip()):
 		bad.append("email")
-	if not isinstance(tz, str) or tz not in available_timezones():
+	if not known_zone(tz):
 		bad.append("tz")
 	if not isinstance(answers, dict):
 		bad.append("answers")

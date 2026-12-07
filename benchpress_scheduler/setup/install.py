@@ -17,9 +17,11 @@ def after_migrate():
 
 
 def _run():
+	site_zone = frappe.db.get_single_value("System Settings", "time_zone")  # before it gets its own default below
 	ensure_roles()
 	ensure_system_defaults()
-	ensure_singles()
+	ensure_singles(site_zone)
+	sync_host_starts()
 	ensure_indexes()
 	frappe.db.commit()  # nosemgrep: install hook must persist before migrate continues
 
@@ -102,13 +104,25 @@ COMPOSITE_INDEXES = (
 	("Scheduler Job", ["status", "next_try_at_utc"]),
 	("Scheduler Job", ["status", "modified"]),  # R-11: the daily purge
 	("Scheduler Booking Reminder", ["sent_at_utc", "due_at_utc"]),  # R-11: the 5-minute reminder scan
+	# P-01, P-02: the Bookings tabs and their counts, the dashboard counts, the 5-minute expiry and completion scans
+	("Scheduler Booking", ["status", "end_utc"]),
+	("Scheduler Booking", ["status", "start_utc"]),
+	("Scheduler Booking", ["status", "expires_at_utc"]),
+	("Scheduler Booking", ["event_type", "invitee_email"]),  # P-07: one invitee's bookings of an event type
+	("Scheduler Booking Host", ["host", "booking_start_utc"]),  # P-05: a host's bookings in a window
 )
+
+# The workspace time zone of a new site whose System Settings has no zone yet (the setup wizard never ran).
+FALLBACK_ZONE = "Asia/Kolkata"
+# Fields where an empty stored value means "never set": Frappe writes an empty row for them at install (I-03).
+BLANK_IS_MISSING = {"default_timezone"}
 
 
 def _single_has(doctype: str, field: str) -> bool:
-	return bool(
-		frappe.db.sql("select 1 from `tabSingles` where doctype=%s and field=%s limit 1", (doctype, field))
-	)
+	rows = frappe.db.sql("select value from `tabSingles` where doctype=%s and field=%s limit 1", (doctype, field))
+	if not rows:
+		return False
+	return field not in BLANK_IS_MISSING or rows[0][0] not in (None, "")
 
 
 def _ensure_single(doctype: str, defaults: dict):
@@ -125,14 +139,50 @@ def _ensure_single(doctype: str, defaults: dict):
 	doc.save()
 
 
-def ensure_singles():
-	"""Scheduler Settings and Scheduler Branding exist after install with the plan defaults."""
-	zone = frappe.db.get_single_value("System Settings", "time_zone") or "UTC"
-	_ensure_single("Scheduler Settings", {**SETTINGS_DEFAULTS, "default_timezone": zone})
+_UNSET = object()
+
+
+def ensure_singles(site_zone=_UNSET):
+	"""Scheduler Settings and Scheduler Branding exist after install with the plan defaults. The workspace time zone
+	is the site's zone (System Settings); a site that has none yet gets FALLBACK_ZONE (I-03). `site_zone` is the
+	site's zone as it was before this install gave System Settings its own default."""
+	if site_zone is _UNSET:
+		site_zone = frappe.db.get_single_value("System Settings", "time_zone")
+	_ensure_single("Scheduler Settings", {**SETTINGS_DEFAULTS, "default_timezone": site_zone or FALLBACK_ZONE})
 	_ensure_single("Scheduler Branding", BRANDING_DEFAULTS)
 
 
 def ensure_indexes():
+	"""Add the composite indexes that are missing. Safe to run any number of times: `add_index` skips an index
+	that exists, and a column that is not there yet (before the model sync) is left for the next run."""
 	for doctype, fields in COMPOSITE_INDEXES:
-		if frappe.db.table_exists(doctype):
+		if frappe.db.table_exists(doctype) and all(frappe.db.has_column(doctype, f) for f in fields):
 			frappe.db.add_index(doctype, fields)
+
+
+def sync_host_starts() -> None:
+	"""Every host row of a booking carries the booking's start (P-05; the slot engine reads a host's bookings in a
+	window through the (host, start) index). The booking document writes it on every save. This fills the rows
+	that have none (written before the column existed) and corrects any that differ, in one statement that
+	touches only those rows, so it is cheap to run on every migrate."""
+	if not frappe.db.table_exists("Scheduler Booking Host") or not frappe.db.has_column("Scheduler Booking Host", "booking_start_utc"):
+		return
+	frappe.db.sql(
+		"""update `tabScheduler Booking Host` h
+		join `tabScheduler Booking` b on b.name = h.parent
+		set h.booking_start_utc = b.start_utc
+		where h.parenttype = 'Scheduler Booking' and (h.booking_start_utc is null or h.booking_start_utc != b.start_utc)"""
+	)
+
+
+def after_uninstall():
+	"""I-05: uninstall-app removes the DocTypes; this removes what it leaves behind, so nothing points at a module
+	that is gone: the two roles (and the rows that give them to users) and the three scheduled job types."""
+	for name in frappe.get_all("Scheduled Job Type", filters={"method": ("like", "benchpress_scheduler.%")}, pluck="name"):
+		frappe.delete_doc("Scheduled Job Type", name, ignore_permissions=True, force=True)
+	frappe.db.delete("Has Role", {"role": ("in", ROLES)})
+	for name in ROLES:
+		if frappe.db.exists("Role", name):
+			frappe.delete_doc("Role", name, ignore_permissions=True, force=True)
+	frappe.db.commit()  # nosemgrep: the uninstall command does not commit after this hook
+	frappe.clear_cache()

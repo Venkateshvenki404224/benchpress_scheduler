@@ -109,29 +109,4 @@ def send_reminders(now: datetime) -> int:
 
 def complete_finished(now: datetime) -> int:
 	"""Confirmed bookings whose meeting has ended become Completed (history row by "system")."""
-	names = frappe.get_all(
-		BOOKING,
-		filters={"status": "Confirmed", "end_utc": ("<=", now)},
-		pluck="name",
-		order_by="end_utc asc",
-		limit=BATCH,
-	)
-	done = 0
-	for name in names:
-		try:
-			doc = frappe.get_doc(BOOKING, name, for_update=True)
-			if doc.status != "Confirmed" or doc.end_utc > now:
-				frappe.db.rollback()
-				continue
-			doc.status = "Completed"
-			doc.append(
-				"history",
-				{"at_utc": now, "actor": "system", "action": "completed", "from_start_utc": doc.start_utc, "note": ""},
-			)
-			doc.save(ignore_permissions=True)  # plan §8.2: the engine's own write path
-			frappe.db.commit()  # nosemgrep
-			done += 1
-		except Exception as exc:
-			frappe.db.rollback()
-			log_error_redacted("Scheduler: completing a booking failed", exc)
-	return done
+	return engine.complete_finished(now=now, limit=BATCH)

@@ -4,6 +4,23 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-08
+
+Small fixes found while writing the user guide. No migration step: update the app and restart.
+
+### Fixed
+
+- **Health, "Links in emails":** a workspace admin now reads plain words ("Links in emails point to {address}. Ask your
+  Benchpress contact to set the site's web address.") instead of a setting name and a server command. Benchpress
+  staff (System Manager) still see the setting name and the command.
+- **Health and Dashboard, background jobs:** when background jobs are switched on but paused (for example during an
+  update), they now say "Background jobs are paused" instead of "Background jobs are running". Switched off still
+  says "Background jobs are off".
+- **Event types:** the switch on each card now reads **Off** when the event type is off, and **On** when it is on.
+  Before, it always read "On".
+- **Activity log:** the log page is now called **Activity log**, like the buttons that open it. It was titled
+  "Integration log".
+
 ## [0.2.0] - 2026-12-07
 
 A production readiness release: security, reliability and performance work after a full audit, a licence change, and
@@ -124,5 +141,6 @@ First public release.
 - Integrations: Google Calendar, Meet and Gmail; Zoho CRM, Calendar and Meeting; Jitsi; signed webhooks; an
   activity log.
 
+[0.2.1]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/releases/tag/v0.1.0

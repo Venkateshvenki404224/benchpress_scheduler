@@ -637,3 +637,29 @@ class TestR11Purge(m.MailCase):
 		for r in rows:
 			by_name.setdefault(r.Key_name, []).append((r.Seq_in_index, r.Column_name))
 		self.assertIn(["sent_at_utc", "due_at_utc"], [[c for _s, c in sorted(cols)] for cols in by_name.values()])
+
+
+# --------------------------------------------------------------------------- R-12: the time zone patch scans each table once
+
+
+class TestR12Patch(m.MailCase):
+	def test_one_update_per_table_and_every_alias_renamed(self):
+		from benchpress_scheduler.patches import canonical_time_zones as patch
+
+		doc = self.booking()
+		frappe.db.set_value("Scheduler Booking", doc.name, "invitee_timezone", "Asia/Saigon", update_modified=False)
+		frappe.db.set_value("Scheduler Host", self.h2.name, "timezone", "Asia/Calcutta", update_modified=False)
+		real = frappe.db.sql
+		updates = []
+
+		def counting(query, *a, **k):
+			if str(query).lstrip().lower().startswith("update"):
+				updates.append(query)
+			return real(query, *a, **k)
+
+		with mock.patch.object(frappe.db, "sql", side_effect=counting):
+			patch.execute()
+		self.assertEqual(len(updates), 4, updates)  # three tables and the workspace default
+		self.assertEqual(frappe.db.get_value("Scheduler Booking", doc.name, "invitee_timezone"), "Asia/Ho_Chi_Minh")
+		self.assertEqual(frappe.db.get_value("Scheduler Host", self.h2.name, "timezone"), "Asia/Kolkata")
+		frappe.db.rollback()

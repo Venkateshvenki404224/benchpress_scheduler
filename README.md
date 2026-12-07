@@ -1,19 +1,11 @@
 <div align="center">
 
-<a href="https://github.com/Venkateshvenki404224/benchpress_scheduler">
-  <img src=".github/logo.svg" height="88" alt="Benchpress Scheduler logo">
-</a>
-
+<img src=".github/logo.svg" alt="Benchpress Scheduler logo" width="80" />
 <h1>Benchpress Scheduler</h1>
 
 <p><strong>Self-hosted scheduling for teams. Booking links, team round robin, reminders and reports, on your own Frappe site.</strong></p>
 
-<p>
-  <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Venkateshvenki404224/benchpress_scheduler/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Venkateshvenki404224/benchpress_scheduler?color=0F8C80"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-  <a href="https://github.com/frappe/frappe/tree/version-16"><img alt="Frappe v16" src="https://img.shields.io/badge/Frappe-v16-0089FF"></a>
-</p>
+<a href="https://github.com/Venkateshvenki404224/benchpress"><img src=".github/built-by-benchpress.png" alt="Built by Benchpress" height="28" /></a>
 
 <p>
   <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki"><strong>User guide</strong></a> ·
@@ -28,6 +20,13 @@
 </div>
 
 ## Overview
+
+<p>
+  <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Venkateshvenki404224/benchpress_scheduler/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Venkateshvenki404224/benchpress_scheduler?color=0F8C80"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <a href="https://github.com/frappe/frappe/tree/version-16"><img alt="Frappe v16" src="https://img.shields.io/badge/Frappe-v16-0089FF"></a>
+</p>
 
 Benchpress Scheduler is a booking product in the spirit of Calendly and Nylas Scheduler, built on the [Frappe Framework](https://github.com/frappe/frappe). Hosts and teams publish meeting types, set their hours and share a link. Customers pick a time on a clean, branded page without an account, and get a confirmation with a calendar invite, a video link and links to reschedule or cancel.
 

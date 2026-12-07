@@ -36,6 +36,8 @@ ALLOWED_BY_WHO = {
 	"guest": {p: True for p in PERSONAS},
 	"HA": {"guest": False, "nobody": False, "host_a": True, "host_b": True, "manager": True, "admin": True, "sysmgr": True},
 	"A": {"guest": False, "nobody": False, "host_a": False, "host_b": False, "manager": False, "admin": True, "sysmgr": True},
+	# SEC-01: the Google and Zoho client keys are System Manager only
+	"SM": {"guest": False, "nobody": False, "host_a": False, "host_b": False, "manager": False, "admin": False, "sysmgr": True},
 }
 ALL_DOCTYPES = [
 	"Scheduler Settings", "Scheduler Branding", "Scheduler Host", "Scheduler Schedule", "Scheduler Schedule Hours",

@@ -89,9 +89,9 @@ export function lineOf(card: Card, isAdmin: boolean): string {
   const name = PROVIDER_NAME[card.provider] || card.provider
   switch (card.state) {
     case 'not_configured':
-      return isAdmin ? __('Add the client ID and secret to switch this on.') : __('An admin needs to add the keys first.')
+      return isAdmin ? __('Add the client ID and secret to switch this on.') : __('Not set up for this workspace yet.')
     case 'not_connected':
-      return __('Keys are saved. Sign in to link your account.')
+      return isAdmin ? __('Keys are saved. Sign in to link your account.') : __('Sign in to link your account.')
     case 'connected': {
       const when = relativeTime(card.verified_at)
       return [card.account_label, when ? __('Checked {0}.', [when]) : ''].filter(Boolean).join('. ').replace(/\.\./g, '.')
@@ -105,6 +105,19 @@ export function lineOf(card: Card, isAdmin: boolean): string {
     default:
       return ''
   }
+}
+
+/** The workspace Google / Zoho card as a Scheduler Admin (the client's admin) sees it: Not connected or Connected,
+ * never the keys. Benchpress staff (System Manager) see badgeOf and lineOf with the keys form. */
+export function plainBadge(card: Card): { label: string; tone: Tone } {
+  return card.state === 'not_configured' ? badgeOf('not_connected') : badgeOf(card.state)
+}
+export const ONBOARDING_LINE = 'Benchpress connects this with you during onboarding.'
+export function plainLine(card: Card): string {
+  if (card.state === 'not_configured') return __(ONBOARDING_LINE)
+  if (card.state === 'not_connected')
+    return card.provider === 'google' ? __('Each host connects their own Google account on this page.') : __('Sign in to link your Zoho account.')
+  return lineOf(card, false)
 }
 
 export const ZOHO_NOTE = 'Not yet verified live with a real Zoho account. Outside .com, the Calendar and Meeting addresses are also unconfirmed.'

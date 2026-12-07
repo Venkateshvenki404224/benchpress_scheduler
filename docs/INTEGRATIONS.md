@@ -5,7 +5,7 @@ built and tested against documented responses (recorded fixtures and a mock serv
 Google or Zoho account yet. Until you add keys, the Google and Zoho cards on the Integrations page say "Not configured",
 and the demo uses credential-free options only (Jitsi or a custom link, and webhooks).
 
-Who does what: a Scheduler Admin saves the client id and secret once per workspace (Integrations page, Google and Zoho
+Who does what: a System Manager (Benchpress staff) saves the client id and secret once per workspace (Integrations page, Google and Zoho
 cards). Each host then presses "Connect" on their own card. Secrets are stored in Password fields and never shown again.
 
 ## 1. The three redirect addresses

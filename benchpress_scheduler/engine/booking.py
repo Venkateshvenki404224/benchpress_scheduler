@@ -123,7 +123,7 @@ def _validate_invitee(name, email, tz_name):
 		bad.append("tz")
 	if bad:
 		invalid(frappe._("Please check the highlighted fields."), bad)
-	return name, email, tz_name
+	return name, email, _tz.canonical(tz_name)
 
 
 def _check_key(key):

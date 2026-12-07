@@ -395,16 +395,18 @@ class GuestCase(IntegrationTestCase):
 	def test_email_attempts_are_capped_at_five_an_hour(self):
 		email = uniq_email()
 		with mock.patch.object(ratelimit, "multiplier", return_value=1):
+			# three different weekdays (the test host works Monday to Friday; a Saturday start is never offered)
+			days = [d for d in range(3, 14) if (utcnow() + timedelta(days=d)).weekday() < 5][:5]
 			for i in range(5):
-				self.create(email=email, start=start_in(days=3 + i), idempotency_key=idem()) if i < 3 else self.fails_any(email, i)
+				self.create(email=email, start=start_in(days=days[i]), idempotency_key=idem()) if i < 3 else self.fails_any(email, days[i])
 			with self.assertRaises(frappe.RateLimitExceededError):
 				self.create(email=email)
 			self.assertEqual(sched_code(), "RATE_LIMITED")
 
-	def fails_any(self, email, i):
+	def fails_any(self, email, day):
 		"""attempts 4 and 5 hit the active-booking cap (3) but still count as attempts."""
 		with self.assertRaises(frappe.ValidationError):
-			self.create(email=email, start=start_in(days=3 + i))
+			self.create(email=email, start=start_in(days=day))
 		self.assertEqual(sched_code(), "EMAIL_CAP")
 
 	def test_token_counters_use_a_hash_prefix_and_never_the_raw_token(self):

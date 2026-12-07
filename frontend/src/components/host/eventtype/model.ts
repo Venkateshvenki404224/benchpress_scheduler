@@ -343,3 +343,7 @@ export function embedPath(url: string): string {
 export function previewPath(url: string): string {
   return url + (url.includes('?') ? '&' : '?') + 'preview=1'
 }
+
+/** Teams the user may make event types for (host.list_teams `can_manage`: a team manager or an admin). A plain member
+ * is refused by the server at Create, so those teams are not offered. */
+export const ownableTeams = <T extends { can_manage?: boolean }>(teams: T[]): T[] => teams.filter((t) => t.can_manage !== false)

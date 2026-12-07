@@ -294,7 +294,12 @@ class TestQaDemo(IntegrationTestCase):
 			{"hosts": 0, "teams": 0, "events": 0, "bookings": 0, "schedules": 0, "webhooks": 0, "users": 0, "accounts": 0},
 		)
 		self.assertEqual(tools.find_text(DEMO_LIKE), {})
-		self.assertEqual(tools.find_text(f"%@{D.DOMAIN}%"), {}, "no @example.com row is left, history included")
+		# A person the admin invited (not a demo row, is_demo 0) is real data that remove and reset keep by design
+		# (load.py); the practice site has one (Ravi Inviteson, docs/guide-project/30-demo-state.md).
+		invited = frappe.db.count("Scheduler Host", {"is_demo": 0, "user": ("like", f"%@{D.DOMAIN}")})
+		self.assertEqual(
+			tools.find_text(f"%@{D.DOMAIN}%"), {"Scheduler Host": invited} if invited else {}, "no @example.com row is left, history included"
+		)
 		self.assertEqual(frappe.db.count("User", {"name": ("like", "demo.%")}), 0)
 		self.assertEqual(frappe.db.count("Email Account", {"email_id": ("like", DEMO_LIKE)}), 0)
 		self.assertEqual(frappe.db.count("Scheduler Job"), 0)

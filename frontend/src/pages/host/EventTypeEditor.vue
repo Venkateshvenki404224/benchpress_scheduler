@@ -18,6 +18,7 @@ import { session } from '@/stores/session'
 import {
   blankForm,
   fromServer,
+  ownableTeams,
   kindLabel,
   previewPath,
   serverFieldErrors,
@@ -30,7 +31,7 @@ import {
   type TabKey,
 } from '@/components/host/eventtype/model'
 import { findTemplate } from '@/lib/templates'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
@@ -144,13 +145,16 @@ async function load() {
       if (tpl) {
         const f = { ...base, ...JSON.parse(JSON.stringify(tpl.form)) } as EventTypeForm
         if (tpl.needsTeam) {
-          if (teams.value.length) {
+          const own = ownableTeams(teams.value)
+          if (own.length) {
             f.owner_kind = 'Team'
-            f.team = teams.value[0].name
+            f.team = own[0].name
           } else {
             f.owner_kind = 'Host'
             f.kind = 'One-on-one'
-            notice.value = __('This template is for a team. You are not in a team yet, so it starts as one-on-one.')
+            notice.value = teams.value.length
+              ? __('This template is for a team. Only a team manager or an admin can make team event types, so it starts as one-on-one.')
+              : __('This template is for a team. You are not in a team yet, so it starts as one-on-one.')
           }
         } else {
           f.owner_kind = 'Host'
@@ -331,7 +335,7 @@ const showTeamHint = computed(() => isTeam.value && TEAM_KINDS.includes(form.kin
               <span v-for="t in previewTimes" :key="t" class="rounded-md border px-2 py-1.5 text-center text-sm font-semibold tabular-nums" :style="{ borderColor: form.color, color: form.color }">{{ t }}</span>
             </div>
             <span class="rounded-md px-3 py-2 text-center text-sm font-bold text-white" :style="{ backgroundColor: form.color }">{{ __('Confirm booking') }}</span>
-            <p v-if="form.questions && form.questions.length" class="text-xs text-ink-muted">{{ __('{0} questions before booking', [form.questions.length]) }}</p>
+            <p v-if="form.questions && form.questions.length" class="text-xs text-ink-muted">{{ plural(form.questions.length, '{0} question before booking', '{0} questions before booking') }}</p>
           </div>
         </div>
       </aside>

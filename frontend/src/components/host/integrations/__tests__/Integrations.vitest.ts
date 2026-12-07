@@ -22,7 +22,7 @@ describe('state words', () => {
   })
   it('lines never say Connected and relative time works', () => {
     for (const s of ['not_configured', 'not_connected', 'needs_reauth', 'error', 'ready']) expect(lineOf(card({ state: s }), true)).not.toMatch(/Connected/)
-    expect(lineOf(card({ state: 'not_configured' }), false)).toBe('An admin needs to add the keys first.')
+    expect(lineOf(card({ state: 'not_configured' }), false)).toBe('Not set up for this workspace yet.')
     const now = Date.parse('2026-12-04T10:00:00Z')
     expect(relativeTime('2026-12-04T08:00:00Z', now)).toMatch(/2 hours ago/)
   })

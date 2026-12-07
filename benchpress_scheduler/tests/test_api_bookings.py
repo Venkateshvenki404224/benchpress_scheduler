@@ -311,7 +311,11 @@ class TestDashboard(Base):
 		if (now + timedelta(minutes=30)).date() == now.date():  # not within half an hour of midnight UTC
 			self.assertIn(t.name, {r["uid"] for r in d["today"]})
 
-	def test_counts_equal_list_totals_for_the_same_period(self):
+	def test_counts_are_meetings_held_as_on_reports(self):
+		"""The tiles say "meetings held": the same number as the Reports "Meetings held" tile for the same days.
+		A no-show is not held, so it is in the Past list but not in the count."""
+		from benchpress_scheduler.api import reports
+
 		w = self.w
 		now = datetime.utcnow()
 		made = []
@@ -319,13 +323,23 @@ class TestDashboard(Base):
 			b = self.new_booking(w.event_a.name, days=25 + len(made), hour=10)
 			self.move(b.name, now - timedelta(days=days_ago, hours=2))
 			made.append(b.name)
+		before = self.call("host_a", "get_dashboard")["counts"]
+		frappe.db.set_value(BOOKING, made[0], "no_show", 1)  # 1 day ago, marked as a no-show
+		frappe.db.commit()  # nosemgrep
+		after = self.call("host_a", "get_dashboard")["counts"]
+		self.assertEqual((after["d7"], after["d30"]), (before["d7"] - 1, before["d30"] - 1), "a no-show is not a meeting held")
 		zone_today = datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Berlin")).date()
 		for key, days in (("d7", 7), ("d30", 30)):
 			lo = (zone_today - timedelta(days=days - 1)).isoformat()
-			listed = self.call("host_a", "list_bookings", tab="past", date_from=lo, date_to=zone_today.isoformat())["total"]
-			self.assertEqual(self.call("host_a", "get_dashboard")["counts"][key], listed, key)
+			count = after[key]
+			self.as_("host_a")
+			try:
+				rep = reports.get_report(period="custom", date_from=lo, date_to=zone_today.isoformat())
+			finally:
+				frappe.set_user("Administrator")
+			self.assertEqual(count, rep["kpis"]["held"]["value"], key)
 		counts = self.call("host_a", "get_dashboard")["counts"]
-		self.assertGreaterEqual(counts["d7"], 3)
+		self.assertGreaterEqual(counts["d7"], 2)
 		self.assertGreater(counts["d30"], counts["d7"])
 		# host B sees none of host A's
 		self.assertEqual(self.call("host_b", "get_dashboard")["counts"]["d30"], 0)

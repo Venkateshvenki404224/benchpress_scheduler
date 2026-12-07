@@ -207,14 +207,14 @@ class TestConfirmation(MailCase):
 		inv = self.by_to(rows, "demo.invitee@example.com")
 		h1 = self.by_to(rows, H1)
 		# invitee: zone name in their zone, reschedule and cancel link, invite attached
-		self.assertIn("Asia/Kolkata, IST", inv.html)
+		self.assertIn("Asia/Kolkata, GMT+5:30", inv.html)
 		self.assertIn("/book/r#" + TOKEN, inv.html)
 		self.assertIn("Reschedule", inv.html)
 		self.assertIn("Cancel booking", inv.html)
 		self.assertTrue(inv.ics)
 		self.assertTrue(inv.subject.startswith("Confirmed: Intro call with Demo Host One, Demo Host Two on "))
 		# host: own zone (Europe/Berlin), answers, no manage link, open-booking link, no invite
-		self.assertIn("Europe/Berlin, CET", h1.html)
+		self.assertIn("Europe/Berlin, GMT+1", h1.html)
 		self.assertIn("Demo Co", h1.html)
 		self.assertNotIn(TOKEN, h1.html + h1.text)
 		self.assertNotIn("/book/r", h1.html)

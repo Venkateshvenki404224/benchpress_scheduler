@@ -2,12 +2,13 @@
 // UTC is only the wire format. Used by BookingTable, BookingDrawer and ReschedulePicker.
 import { __ } from '@/i18n'
 import { session } from '@/stores/session'
+import { canonicalZone } from '@/lib/zones'
 
 export function hostZone(): string {
   const tz = session.host?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz })
-    return tz
+    return canonicalZone(tz)
   } catch {
     return 'UTC'
   }

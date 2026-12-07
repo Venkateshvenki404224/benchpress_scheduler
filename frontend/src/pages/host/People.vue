@@ -10,7 +10,7 @@ import { api, ApiError } from '@/api'
 import { __ } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
-import { browserZone, zoneOptions } from '@/lib/zones'
+import { browserZone, canonicalZone, zoneOptions } from '@/lib/zones'
 
 interface HostRow { name: string; user: string; display_name: string; slug: string; timezone: string; is_active: number | boolean; teams?: any[] }
 const rows = ref<HostRow[]>([])
@@ -104,7 +104,7 @@ async function setActive(h: HostRow, active: boolean) {
               <span class="truncate font-semibold text-ink">{{ h.display_name }}</span>
               <UiBadge v-if="!h.is_active" tone="warning">{{ __('Off') }}</UiBadge>
             </div>
-            <div class="truncate text-sm text-ink-muted">{{ h.user }} · {{ h.timezone }}</div>
+            <div class="truncate text-sm text-ink-muted">{{ h.user }} · {{ canonicalZone(h.timezone) }}</div>
           </div>
           <UiSwitch
             :model-value="!!h.is_active"

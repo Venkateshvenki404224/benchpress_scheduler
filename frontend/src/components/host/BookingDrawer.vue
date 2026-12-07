@@ -36,11 +36,54 @@ const canMarkNoShow = computed(() => !!b.value && ['Confirmed', 'Completed'].inc
 const canRespond = computed(() => b.value?.status === 'Pending')
 const canChange = computed(() => !!b.value && ['Confirmed', 'Pending'].includes(b.value.status) && isFuture.value)
 const canReschedule = computed(() => canChange.value && b.value?.kind !== 'Group')
+// Each answer under the question's label exactly as the host wrote it (answer_rows); an answer to a removed
+// question shows its key as a sentence ("company_size" -> "Company size").
+const keyText = (k: string) => {
+  const t = k.replace(/_/g, ' ').trim()
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+const valueText = (v: unknown) => (Array.isArray(v) ? v.join(', ') : String(v ?? ''))
 const answers = computed(() => {
+  const rows = b.value?.answer_rows
+  if (Array.isArray(rows)) return rows.map((r: any) => [r.label || keyText(String(r.key || '')), valueText(r.value)] as [string, string])
   const a = b.value?.answers
   if (!a || typeof a !== 'object') return [] as [string, string][]
-  return Object.entries(a).map(([k, v]) => [k.replace(/_/g, ' '), Array.isArray(v) ? v.join(', ') : String(v ?? '')] as [string, string])
+  return Object.entries(a).map(([k, v]) => [keyText(k), valueText(v)] as [string, string])
 })
+
+// History rows in words. The no-show ones match the toasts of the Attendance switch.
+const HISTORY: Record<string, string> = {
+  created: __('Created'),
+  accepted: __('Accepted'),
+  declined: __('Declined'),
+  expired: __('Expired'),
+  rescheduled: __('Rescheduled'),
+  cancelled: __('Cancelled'),
+  no_show_marked: __('Marked as a no-show'),
+  no_show_cleared: __('No-show mark removed'),
+}
+const historyText = (action: string) => HISTORY[action] || keyText(action || '')
+
+// Integration rows: one clean name per job ("Email", "Google Calendar", "Zoho CRM", "Webhook") and the status word
+// as the Activity log prints it.
+function integrationName(i: { kind?: string; provider?: string }): string {
+  const p = String(i.provider || '').trim()
+  switch (i.kind) {
+    case 'mail':
+      return __('Email')
+    case 'calendar':
+      return p ? __('{0} Calendar', [p]) : __('Calendar')
+    case 'meeting':
+      return p === 'Google' ? __('Google Meet') : p === 'Zoho' ? __('Zoho Meeting') : p ? __('{0} meeting', [p]) : __('Video meeting')
+    case 'crm':
+      return p ? __('{0} CRM', [p]) : __('CRM')
+    case 'webhook':
+      return __('Webhook')
+    default:
+      return keyText(String(i.kind || p || ''))
+  }
+}
+const statusText = (s: string) => __(s)
 
 async function load() {
   loading.value = true
@@ -173,7 +216,7 @@ void ApiError
               <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">{{ __('Answers') }}</h3>
               <dl class="space-y-2 text-sm">
                 <div v-for="[k, v] in answers" :key="k">
-                  <dt class="text-xs capitalize text-ink-muted">{{ k }}</dt>
+                  <dt class="text-xs text-ink-muted" data-testid="answer-label">{{ k }}</dt>
                   <dd class="whitespace-pre-wrap break-words text-ink">{{ v }}</dd>
                 </div>
               </dl>
@@ -185,8 +228,8 @@ void ApiError
               <ul v-else class="divide-y divide-line">
                 <li v-for="(i, n) in data.integrations" :key="n" class="py-2 text-sm">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-semibold capitalize text-ink">{{ i.provider }} <span class="font-normal text-ink-muted">{{ i.kind }}</span></span>
-                    <UiBadge :tone="/fail|dead|error/i.test(i.status) ? 'danger' : /sent|done|ok|success/i.test(i.status) ? 'success' : 'neutral'">{{ i.status }}</UiBadge>
+                    <span class="font-semibold text-ink" data-testid="integration-name">{{ integrationName(i) }}</span>
+                    <UiBadge :tone="/fail|dead|error/i.test(i.status) ? 'danger' : /sent|done|ok|success/i.test(i.status) ? 'success' : 'neutral'" data-testid="integration-status">{{ statusText(i.status) }}</UiBadge>
                   </div>
                   <p v-if="i.reason" class="mt-0.5 text-xs text-ink-muted">{{ i.reason }}</p>
                 </li>
@@ -197,7 +240,7 @@ void ApiError
               <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">{{ __('History') }}</h3>
               <ol class="space-y-2 border-l border-line pl-4">
                 <li v-for="(h, n) in data.history || []" :key="n" class="text-sm">
-                  <span class="font-semibold capitalize text-ink">{{ String(h.action || '').replace(/_/g, ' ') }}</span>
+                  <span class="font-semibold text-ink" data-testid="history-action">{{ historyText(String(h.action || '')) }}</span>
                   <span v-if="h.by" class="text-ink-muted"> · {{ h.by }}</span>
                   <div class="text-xs text-ink-faint">{{ dateTime(h.at) }}</div>
                 </li>

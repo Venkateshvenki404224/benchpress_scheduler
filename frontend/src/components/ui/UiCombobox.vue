@@ -27,6 +27,8 @@ export interface UiComboOption {
   group?: string
   disabled?: boolean
   hint?: string
+  /** Extra words the search matches but the list does not show (a country for a time zone). */
+  keywords?: string
 }
 
 defineOptions({ inheritAttrs: false })
@@ -80,7 +82,8 @@ function onQuery(q: string) {
   emit('search', q)
 }
 
-const defaultFilter = (o: UiComboOption, q: string) => o.label.toLowerCase().includes(q) || (o.hint ? o.hint.toLowerCase().includes(q) : false)
+const defaultFilter = (o: UiComboOption, q: string) =>
+  [o.label, o.hint, o.keywords, typeof o.value === 'string' ? o.value.replace(/_/g, ' ') : ''].some((t) => !!t && t.toLowerCase().includes(q.replace(/_/g, ' ')))
 const matches = computed(() => {
   const q = typed.value ? query.value.trim().toLowerCase() : ''
   if (!q) return props.options
@@ -185,8 +188,11 @@ function clear() {
                 :class="size === 'sm' ? 'lg:min-h-9' : ''"
               >
                 <slot name="option" :option="o" :selected="o.value === modelValue">
-                  <span class="min-w-0 flex-1 truncate">{{ o.label }}</span>
-                  <span v-if="o.hint" class="shrink-0 text-xs font-normal text-ink-muted">{{ o.hint }}</span>
+                  <!-- The label is never cut: on a narrow list (a phone) it wraps, and the hint drops below it. -->
+                  <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2" data-testid="combo-option">
+                    <span class="min-w-0 max-w-full break-words [overflow-wrap:anywhere]" data-testid="combo-option-label">{{ o.label }}</span>
+                    <span v-if="o.hint" class="ml-auto min-w-0 max-w-full truncate text-xs font-normal text-ink-muted">{{ o.hint }}</span>
+                  </span>
                 </slot>
                 <ComboboxItemIndicator class="shrink-0 text-primary"
                   ><span class="lucide-check size-4" aria-hidden="true"></span

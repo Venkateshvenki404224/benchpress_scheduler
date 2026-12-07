@@ -2,7 +2,7 @@
 // Webhook list for admins: add, edit, delete, rotate secret, Send test (shows the status code). Secrets are never
 // listed; a new or rotated secret appears once in SecretDialog.
 import { computed, onMounted, ref } from 'vue'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { UiDialog, UiEmptyState } from '@/components/ui'
 import StateMessage from '@/components/common/StateMessage.vue'
 import { api } from '@/api'
@@ -125,7 +125,7 @@ async function confirmDelete() {
         </div>
         <p class="text-xs text-ink-muted">{{ h.events.join(', ') }}</p>
         <p v-if="h.paused_reason" class="truncate text-xs text-bc-warning-ink" :title="h.paused_reason" data-testid="webhook-paused">{{ __('Paused: {0}', [h.paused_reason]) }}</p>
-        <p v-if="h.failure_count" class="text-xs text-ink-muted">{{ __('{0} failed deliveries in a row', [h.failure_count]) }}</p>
+        <p v-if="h.failure_count" class="text-xs text-ink-muted">{{ plural(h.failure_count, '{0} failed delivery in a row', '{0} failed deliveries in a row') }}</p>
         <p v-if="results[h.name]" role="status" class="text-xs font-semibold" :class="results[h.name].ok ? 'text-bc-success-ink' : 'text-bc-danger-ink'" data-testid="webhook-test-result">{{ results[h.name].text }}</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn btn-outline btn-sm max-lg:min-h-11" :disabled="busy === h.name" data-testid="webhook-test" @click="sendTest(h)">{{ __('Send test') }}</button>

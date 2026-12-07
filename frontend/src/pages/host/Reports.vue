@@ -12,7 +12,7 @@ import BreakdownTable, { type BreakdownRow } from '@/components/host/reports/Bre
 import Heatmap from '@/components/host/reports/Heatmap.vue'
 import { UiButton, UiEmptyState, UiSelect, UiSkeleton, toast } from '@/components/ui'
 import { api } from '@/api'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 
 interface Kpi {
@@ -306,7 +306,7 @@ async function exportCsv() {
 
       <p class="text-xs text-ink-faint" data-testid="report-note">
         {{ __('Dates are in {0}. Changes compare with {1}.', [report.period.zone, compareText]) }}
-        <template v-if="clipped">{{ ' ' + __('The CSV export holds the first {0} bookings.', [nf.format(report.export_limit)]) }}</template>
+        <template v-if="clipped">{{ ' ' + plural(report.export_limit, 'The CSV export holds the first {0} booking.', 'The CSV export holds the first {0} bookings.', nf.format(report.export_limit)) }}</template>
       </p>
     </template>
   </div>

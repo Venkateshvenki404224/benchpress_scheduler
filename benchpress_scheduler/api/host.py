@@ -15,7 +15,7 @@ from benchpress_scheduler.api._common import email_ready, invalid, is_admin, req
 from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine import slots as slots_engine
 from benchpress_scheduler.engine import tz as _tz
-from benchpress_scheduler.engine.validation import RESERVED_SLUGS, check_slug, utcnow
+from benchpress_scheduler.engine.validation import RESERVED_SLUGS, check_slug, plural, utcnow
 from benchpress_scheduler.jobs import outbox
 from benchpress_scheduler.permissions import _my_teams
 
@@ -271,7 +271,11 @@ def delete_schedule(name: str):
 	users = frappe.db.count("Scheduler Event Type", {"schedule": doc.name})
 	if users:
 		invalid(
-			frappe._("This schedule is used by {0} event type(s). Choose another schedule for them first.").format(users)
+			plural(
+				users,
+				"This schedule is used by {0} event type. Choose another schedule for it first.",
+				"This schedule is used by {0} event types. Choose another schedule for them first.",
+			)
 		)
 	frappe.delete_doc("Scheduler Schedule", doc.name)
 	return {"ok": True}
@@ -458,7 +462,11 @@ def delete_event_type(name: str):
 	)
 	if future:
 		invalid(
-			frappe._("This event type has {0} upcoming booking(s). Cancel them first, or turn the event type off.").format(future)
+			plural(
+				future,
+				"This event type has {0} upcoming booking. Cancel it first, or turn the event type off.",
+				"This event type has {0} upcoming bookings. Cancel them first, or turn the event type off.",
+			)
 		)
 	try:
 		frappe.delete_doc("Scheduler Event Type", doc.name)
@@ -674,13 +682,31 @@ def _answers(doc) -> dict:
 	return data if isinstance(data, dict) else {}
 
 
+def _answer_rows(doc, data: dict) -> list[dict]:
+	"""The answers in question order, each with the label exactly as the host wrote it. An answer to a question
+	that was removed since keeps an empty label (the screen shows its key)."""
+	questions = frappe.db.get_values(
+		"Scheduler Event Question",
+		{"parent": doc.event_type, "parenttype": "Scheduler Event Type"},
+		["key", "label"],
+		order_by="idx asc",
+		as_dict=True,
+	)
+	rows = [{"key": q.key, "label": q.label or "", "value": data[q.key]} for q in questions if q.key in data]
+	known = {q.key for q in questions}
+	rows += [{"key": k, "label": "", "value": v} for k, v in data.items() if k not in known]
+	return rows
+
+
 @frappe.whitelist(methods=["GET"])
 def get_booking(uid: str):
 	require_role()
 	doc = _load_booking(uid)
+	answers = _answers(doc)
 	booking = {
 		**_row_of(doc.name),
-		"answers": _answers(doc),
+		"answers": answers,
+		"answer_rows": _answer_rows(doc, answers),
 		"location": {"type": doc.location_type or "", "text": doc.location_text or ""},
 		"join_url": doc.join_url or "",
 		"invitee_timezone": doc.invitee_timezone or "",
@@ -783,7 +809,8 @@ def _checklist(host) -> list[dict]:
 
 def period_counts(now=None) -> dict:
 	"""`counts` of the dashboard. d7 and d30 are the meetings held in the last 7 and 30 local days, today
-	included: exactly the totals of `list_bookings(tab="past", date_from=..., date_to=today)`."""
+	included: the same rule and number as the "Meetings held" tile of Reports for those days (Confirmed or
+	Completed, already ended, not marked as a no-show; reports.HELD_SQL)."""
 	now = now or utcnow()
 	zone = _viewer_zone()
 	today = _tz.local_date(now, zone)
@@ -792,6 +819,7 @@ def period_counts(now=None) -> dict:
 		filters, or_filters, _o = _booking_filters(
 			"past", day_from=(today - timedelta(days=days - 1)).isoformat(), day_to=today.isoformat(), now=now
 		)
+		filters += [[BOOKING, "status", "in", ["Confirmed", "Completed"]], [BOOKING, "no_show", "!=", 1]]
 		out[key] = _count(filters, or_filters)
 	return out
 

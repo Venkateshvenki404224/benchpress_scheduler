@@ -14,6 +14,7 @@ import { computed, reactive } from 'vue'
 import { api, ApiError } from '@/api'
 import { __ } from '@/i18n'
 import { boot } from '@/boot'
+import { canonicalZone } from '@/lib/zones'
 import {
   clearAttemptKey,
   formatTime,
@@ -95,7 +96,7 @@ export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 export function detectZone(): string {
   try {
     const z = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (isValidTimeZone(z)) return z
+    if (isValidTimeZone(z)) return canonicalZone(z)
   } catch {
     // no Intl zone
   }
@@ -137,17 +138,8 @@ export function defaultHour12(): boolean {
   }
 }
 
-// Browsers list old IANA aliases (Asia/Calcutta); every screen shows the current name.
-const ZONE_CANON: Record<string, string> = {
-  'Asia/Calcutta': 'Asia/Kolkata',
-  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
-  'Asia/Rangoon': 'Asia/Yangon',
-  'Asia/Katmandu': 'Asia/Kathmandu',
-  'Europe/Kiev': 'Europe/Kyiv',
-  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
-  'Pacific/Ponape': 'Pacific/Pohnpei',
-}
-export const zoneName = (tz: string): string => (ZONE_CANON[tz] || tz).replace(/_/g, ' ')
+// Browsers list old IANA aliases (Asia/Calcutta); every screen shows the current name (lib/zones.ts).
+export const zoneName = (tz: string): string => canonicalZone(tz).replace(/_/g, ' ')
 /** The one zone text for every guest screen: 'Asia/Kolkata (GMT+5:30)'. */
 export const zoneText = (tz: string, iso?: string): string => `${zoneName(tz)} (${zoneAbbr(tz, iso)})`
 
@@ -282,7 +274,9 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
   }
 
   function setZone(tz: string) {
-    if (!isValidTimeZone(tz) || tz === s.tz) return
+    if (!isValidTimeZone(tz)) return
+    tz = canonicalZone(tz)
+    if (tz === s.tz) return
     s.tz = tz
     // A zone change can move slots to other dates: keep the chosen slot, follow it to its new date; else keep the
     // date when it still has times, else the first free day.
@@ -342,7 +336,7 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     const ev = s.event!
     const pf = parsePrefill(search, ev.questions.map((q) => q.key))
     s.prefill = pf
-    if (pf.tz) s.tz = pf.tz
+    if (pf.tz) s.tz = canonicalZone(pf.tz)
     if (pf.name) s.name = pf.name
     if (pf.email) s.email = pf.email
     for (const [k, v] of Object.entries(pf.answers)) s.answers[k] = v

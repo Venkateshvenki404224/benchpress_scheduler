@@ -24,7 +24,7 @@ import frappe
 from frappe.utils import get_url
 
 from benchpress_scheduler.engine import tz as _tz
-from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.engine.validation import plural, utcnow
 from benchpress_scheduler.integrations.base import ProviderError
 from benchpress_scheduler.notify import ics
 from benchpress_scheduler.notify.brand import mail_brand
@@ -76,14 +76,26 @@ def _fmt_time(dt, hour12: bool) -> str:
 	return f"{dt:%H:%M}"
 
 
+def gmt_offset(dt) -> str:
+	"""'GMT+5:30', 'GMT-5', 'GMT': the offset as the booking page writes it. Letter abbreviations are not used:
+	IST alone can mean India, Ireland or Israel."""
+	minutes = int(dt.utcoffset().total_seconds() // 60) if dt.utcoffset() is not None else 0
+	if not minutes:
+		return "GMT"
+	sign = "+" if minutes > 0 else "-"
+	h, m = divmod(abs(minutes), 60)
+	return f"GMT{sign}{h}" + (f":{m:02d}" if m else "")
+
+
 def _zone_label(dt, zone) -> str:
-	abbr = dt.tzname() or ""
-	name = getattr(zone, "key", None) or "UTC"
-	return f"{name}, {abbr}" if abbr and abbr != name else name
+	name = _tz.canonical(getattr(zone, "key", None) or "UTC")
+	if name in ("UTC", "Etc/UTC"):
+		return "UTC"
+	return f"{name}, {gmt_offset(dt)}"
 
 
 def when_text(start, end, tz_name: str, hour12: bool) -> str:
-	"""'Tuesday 8 December 2026, 10:30 to 11:00 (Asia/Kolkata, IST)' in the recipient's zone."""
+	"""'Tuesday 8 December 2026, 10:30 to 11:00 (Asia/Kolkata, GMT+5:30)' in the recipient's zone."""
 	zone = _tz.zone(tz_name)
 	s, e = _tz.utc_to_local(start, zone), _tz.utc_to_local(end, zone)
 	day = f"{s:%A} {s.day} {s:%B %Y}"
@@ -103,13 +115,13 @@ def relative_text(start, now, tz_name: str) -> str:
 	minutes = int((start - now).total_seconds() // 60)
 	if minutes < 60:
 		n = max(minutes, 1)
-		return f"in {n} minute{'s' if n != 1 else ''}"
+		return plural(n, "in {0} minute", "in {0} minutes")
 	if minutes < 24 * 60:
 		n = round(minutes / 60)
-		return f"in about {n} hour{'s' if n != 1 else ''}"
+		return plural(n, "in about {0} hour", "in about {0} hours")
 	zone = _tz.zone(tz_name)
 	days = (_tz.utc_to_local(start, zone).date() - _tz.utc_to_local(now, zone).date()).days
-	return "tomorrow" if days <= 1 else f"in {days} days"
+	return "tomorrow" if days <= 1 else plural(days, "in {0} day", "in {0} days")
 
 
 # --------------------------------------------------------------------------- context
@@ -219,7 +231,7 @@ def build_context(booking, kind: str, audience: str, *, host: dict | None, manag
 	hosts = _hosts(booking)
 	is_host = audience == "host"
 	tz_name = (host or {}).get("timezone") if is_host else booking.invitee_timezone
-	tz_name = tz_name or "UTC"
+	tz_name = _tz.canonical(tz_name or "UTC")
 	if is_host:
 		fmt = (host or {}).get("time_format") or settings["time_format"]
 	else:

@@ -6,6 +6,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
 import { UiCombobox, type UiComboOption } from '@/components/ui'
 import { __ } from '@/i18n'
 import { zoneAbbr, zoneText } from '@/stores/booking'
+import { canonicalZone, LEGACY_ZONES, ZONE_WORDS } from '@/lib/zones'
 
 const props = defineProps<{ tz: string; hour12: boolean }>()
 const emit = defineEmits<{ 'update:tz': [string]; 'update:hour12': [boolean] }>()
@@ -14,26 +15,9 @@ const editing = ref(false)
 const changeBtn = ref<HTMLButtonElement | null>(null)
 const box = ref<HTMLElement | null>(null)
 
-// Browsers list the old IANA name (Asia/Calcutta); show the current one and let people search for the city they know.
-const CANON: Record<string, string> = {
-  'Asia/Calcutta': 'Asia/Kolkata',
-  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
-  'Asia/Rangoon': 'Asia/Yangon',
-  'Asia/Katmandu': 'Asia/Kathmandu',
-  'Europe/Kiev': 'Europe/Kyiv',
-  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
-  'Pacific/Ponape': 'Pacific/Pohnpei',
-}
-const NAMES: Record<string, string> = {
-  'Asia/Calcutta': 'India',
-  'Asia/Saigon': 'Vietnam',
-  'Asia/Rangoon': 'Myanmar',
-  'Asia/Katmandu': 'Nepal',
-  'Europe/Kiev': 'Ukraine',
-  'America/Buenos_Aires': 'Argentina',
-  'Pacific/Ponape': 'Micronesia',
-}
-const shown = (n: string) => (CANON[n] || n).replace(/_/g, ' ')
+// Browsers list old IANA names (Asia/Calcutta): the list holds the current names only (lib/zones.ts), and a search
+// also matches the old name and the country (Calcutta, India), without showing them.
+const shown = (n: string) => n.replace(/_/g, ' ')
 const norm = (s: string) => s.toLowerCase().replace(/[_\s]+/g, ' ').trim()
 
 let cache: UiComboOption[] | null = null
@@ -45,19 +29,23 @@ function zones(): UiComboOption[] {
     names = []
   }
   if (!names.length) names = ['UTC', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Australia/Sydney']
+  names = names.map(canonicalZone)
   if (!names.includes('UTC')) names = ['UTC', ...names]
-  if (!names.includes(props.tz)) names = [props.tz, ...names]
-  return names.map((n) => ({
+  const tz = canonicalZone(props.tz)
+  if (!names.includes(tz)) names = [tz, ...names]
+  const old = Object.fromEntries(Object.entries(LEGACY_ZONES).map(([o, n]) => [n, o]))
+  const sorted = [...new Set(names)].sort((a, b) => (a === 'UTC' ? -1 : b === 'UTC' ? 1 : a.localeCompare(b)))
+  return sorted.map((n) => ({
     value: n,
     label: shown(n),
-    // The hint carries the abbreviation, the country for old aliases and BOTH spellings, so New_York and New York match.
-    hint: [zoneAbbr(n), NAMES[n], n].filter(Boolean).join(' · '),
+    hint: zoneAbbr(n),
+    keywords: [ZONE_WORDS[n], old[n], n].filter(Boolean).join(' '),
   }))
 }
 const options = computed(() => (editing.value ? (cache ||= zones()) : []))
 const filter = (o: UiComboOption, q: string) => {
   const needle = norm(q)
-  return norm(o.label).includes(needle) || norm(o.hint || '').includes(needle) || norm(String(o.value)).includes(needle)
+  return [o.label, o.hint, o.keywords, String(o.value)].some((t) => !!t && norm(t).includes(needle))
 }
 
 const current = computed(() => zoneText(props.tz))
@@ -113,7 +101,7 @@ function onFormat(v: unknown) {
     <div v-else ref="box" class="flex items-start gap-2" @keydown.esc.stop="close">
       <div class="min-w-0 flex-1">
         <UiCombobox
-          :model-value="tz"
+          :model-value="canonicalZone(tz)"
           :options="options"
           :filter="filter"
           :placeholder="__('Search time zones')"

@@ -5,7 +5,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import StateMessage from '@/components/common/StateMessage.vue'
 import { UiBadge, UiPanel } from '@/components/ui'
 import { api } from '@/api'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 
 interface TeamRow { name: string; title: string; slug: string; member_count: number; is_active?: number; can_manage?: boolean }
 const rows = ref<TeamRow[]>([])
@@ -29,7 +29,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageHeader :title="__('Teams')" :subtitle="__('Run a team')" />
+  <PageHeader :title="__('Teams')" :subtitle="__('Team members and how bookings are shared')" />
   <StateMessage v-if="loading" state="loading" :rows="3" />
   <StateMessage v-else-if="forbidden" state="empty" :message="__('Not allowed: you are not a member of any team.')" />
   <StateMessage v-else-if="error" state="error" :error="error" @retry="load" />
@@ -39,7 +39,7 @@ onMounted(load)
       <UiPanel :title="t.title" :subtitle="t.slug">
         <div class="flex items-center gap-2 text-sm text-ink-muted">
           <span class="lucide-users size-4" aria-hidden="true"></span>
-          {{ t.member_count === 1 ? __('1 member') : __('{0} members').replace('{0}', String(t.member_count)) }}
+          {{ plural(t.member_count, '{0} member', '{0} members') }}
           <UiBadge v-if="t.is_active === 0" tone="warning">{{ __('Off') }}</UiBadge>
           <UiBadge v-if="t.can_manage" tone="soft-primary">{{ __('Manager') }}</UiBadge>
         </div>

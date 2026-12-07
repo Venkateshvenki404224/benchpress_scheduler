@@ -11,6 +11,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { api, ApiError } from '@/api'
 import { __ } from '@/i18n'
 import { boot } from '@/boot'
+import { canonicalZone } from '@/lib/zones'
 import { pageTitleFor } from '@/stores/branding'
 import { addMonth, defaultHour12, detectZone, lastDayOf, weekStartIndex, zoneText, type PublicBooking } from '@/stores/booking'
 import { clearAttemptKey, formatTime, getAttemptKey, groupByLocalDate, isValidTimeZone, type Slot } from '@/guest/lib'
@@ -84,7 +85,7 @@ async function load() {
     eventRef.value = typeof res.event_ref === 'string' ? res.event_ref : ''
     ics.value = String(res.ics || '')
     email.value = String(res.invitee_email || '')
-    tz.value = isValidTimeZone(res.booking.invitee_tz) ? res.booking.invitee_tz : detectZone()
+    tz.value = isValidTimeZone(res.booking.invitee_tz) ? canonicalZone(res.booking.invitee_tz) : detectZone()
     page.value = 'ready'
     document.title = pageTitleFor(res.booking.event_title || '')
     focusHeading()

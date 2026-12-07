@@ -12,6 +12,13 @@ export function __(text: string, args?: unknown[]): string {
   return out
 }
 
+/** A count with its noun in the right form. Both forms are full sentences for the translator; {0} is the count.
+ *    plural(1, '{0} booking', '{0} bookings')         -> '1 booking'
+ *    plural(3, '{0} booking', '{0} bookings', '3,000') -> '3,000 bookings' (optional display text for {0}) */
+export function plural(n: number, one: string, many: string, shown?: string | number, args: unknown[] = []): string {
+  return __(n === 1 ? one : many, [shown ?? n, ...args])
+}
+
 export function installI18n(app: App): void {
   app.config.globalProperties.__ = __
 }

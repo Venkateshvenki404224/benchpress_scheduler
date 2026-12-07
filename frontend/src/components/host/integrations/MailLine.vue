@@ -45,6 +45,6 @@ async function disconnect() {
       </button>
       <button v-else type="button" class="btn btn-outline-danger btn-sm max-lg:min-h-11" :disabled="busy" data-testid="mail-disconnect" @click="disconnect">{{ __('Stop sending from my Gmail') }}</button>
     </div>
-    <p v-if="!googleReady && mail.state !== 'host_mailbox'" class="form-help">{{ __('An admin needs to add the Google keys first.') }}</p>
+    <p v-if="!googleReady && mail.state !== 'host_mailbox'" class="form-help">{{ __('Google is not set up for this workspace yet.') }}</p>
   </div>
 </template>

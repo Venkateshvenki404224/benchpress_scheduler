@@ -2,7 +2,7 @@
 // Step 2: the times of the chosen day, one 44 px button each (plain buttons, not a listbox). Group events show
 // "{n} seats left" when the API sends seats_left. The heading takes focus after a day is chosen on a phone.
 import { computed, ref } from 'vue'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import type { Slot } from '@/guest/lib'
 
 const props = defineProps<{
@@ -27,7 +27,7 @@ const dayLabel = computed(() => {
   }
 })
 function seats(n: number): string {
-  return n === 1 ? __('1 seat left') : __('{0} seats left', [n])
+  return plural(n, '{0} seat left', '{0} seats left')
 }
 defineExpose({ focus: () => heading.value?.focus(), el: heading })
 </script>

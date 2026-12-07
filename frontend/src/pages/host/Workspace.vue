@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Workspace (admin, plan 4.1 T-36): defaults for the whole site (zone, week start, time format, notice, window),
-// booking-page privacy and consent, the "Powered by" line, allowed embed origins, and (demo sites only) the demo data
+// booking-page privacy and consent, the "Powered by" line, allowed websites (embedding), and (System Managers on demo sites only) the demo data
 // panel. The server validates again; hosts get the Not allowed screen from the router and 403 from the API.
 import { computed, onMounted, ref } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -11,7 +11,7 @@ import { api, ApiError, schedFetcher } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { zoneOptions } from '@/lib/zones'
-import { session } from '@/stores/session'
+import { isSystemManager, session } from '@/stores/session'
 
 interface Form {
   default_timezone: string
@@ -83,7 +83,7 @@ function validate(): boolean {
   const url = f.privacy_policy_url.trim()
   if (url && !/^https:\/\/[^\s/]+\.[^\s/]+\S*$/i.test(url)) e.privacy_policy_url = __('Enter a full address starting with https://')
   const bad = originLines(f.embed_allowed_origins).find((o) => !ORIGIN.test(o))
-  if (bad) e.embed_allowed_origins = __('"{0}" is not an origin. Use one per line, like https://example.com (no path).', [bad])
+  if (bad) e.embed_allowed_origins = __('"{0}" is not a website address. Use one per line, like https://example.com (no path).', [bad])
   errors.value = e
   return Object.keys(e).length === 0
 }
@@ -131,8 +131,8 @@ const weekOptions = computed(() => [
 ])
 const set = <K extends keyof Form>(k: K, v: Form[K]) => (form.value = { ...form.value, [k]: v })
 
-// Demo data panel: only when the server said demo_allowed (a demo site and an admin).
-const showDemo = computed(() => session.demoAllowed)
+// Demo data panel: Benchpress staff only (a demo site and a System Manager, decided by the server's demo_allowed).
+const showDemo = computed(() => session.demoAllowed && isSystemManager())
 const confirmOpen = ref(false)
 const withBranding = ref(false)
 const resetting = ref(false)
@@ -154,7 +154,7 @@ async function resetDemo() {
 
 <template>
   <div data-testid="page-workspace">
-    <PageHeader :title="__('Workspace')" :subtitle="__('Defaults for everyone in this workspace')">
+    <PageHeader :title="__('Workspace')" :subtitle="__('Settings for the whole workspace')">
       <template #actions>
         <UiButton variant="primary" :label="__('Save')" :loading="saving" :disabled="loading || !!loadError" data-testid="save-workspace" @click="save" />
       </template>
@@ -162,13 +162,14 @@ async function resetDemo() {
     <StateMessage v-if="loading" state="loading" :rows="6" />
     <StateMessage v-else-if="loadError" state="error" :error="loadError" @retry="load" />
     <div v-else class="grid max-w-3xl gap-4">
-      <UiPanel :title="__('Time')" :subtitle="__('New hosts and booking pages start from these')">
+      <UiPanel :title="__('Time')">
         <div class="grid gap-4 sm:grid-cols-2">
-          <UiCombobox :model-value="form.default_timezone" :options="zoneOptions(form.default_timezone)" :label="__('Default time zone')" :clearable="false" :error="errors.default_timezone" data-testid="f-timezone" @update:model-value="(v) => v && set('default_timezone', String(v))" />
-          <UiSelect :model-value="form.week_start" :options="weekOptions" :label="__('Week starts on')" data-testid="f-week-start" @update:model-value="(v) => set('week_start', String(v))" />
+          <UiCombobox :model-value="form.default_timezone" :options="zoneOptions(form.default_timezone)" :label="__('Default time zone')" :clearable="false" :help="__('Decides what “today” is on the Dashboard, Bookings and Reports for a signed-in person who has no host profile. Hosts and invitees always use their own time zone.')" :error="errors.default_timezone" data-testid="f-timezone" @update:model-value="(v) => v && set('default_timezone', String(v))" />
+          <UiSelect :model-value="form.week_start" :options="weekOptions" :label="__('Week starts on')" :help="__('The first day of the week on booking pages, in weekly hours and in weekly booking limits.')" data-testid="f-week-start" @update:model-value="(v) => set('week_start', String(v))" />
           <div>
             <span class="form-label">{{ __('Time format') }}</span>
             <UiTabs :model-value="form.time_format" :tabs="formatTabs" variant="segmented" :ariaLabel="__('Time format')" data-testid="f-time-format" @update:model-value="(v) => set('time_format', String(v) as Form['time_format'])" />
+            <p class="form-help">{{ __('For booking pages, emails to invitees, and hosts who have not chosen their own.') }}</p>
           </div>
         </div>
       </UiPanel>
@@ -191,9 +192,9 @@ async function resetDemo() {
           </div>
           <UiSwitch :model-value="form.show_powered_by" :label="__('Show “Powered by Benchpress Scheduler”')" :help="__('A small line at the bottom of booking pages.')" data-testid="f-powered" @update:model-value="(v) => set('show_powered_by', v)" />
           <div :class="errors.embed_allowed_origins ? 'has-error' : ''">
-            <label for="ws-origins" class="form-label">{{ __('Allowed embed origins') }}</label>
+            <label for="ws-origins" class="form-label">{{ __('Allowed websites') }}</label>
             <textarea id="ws-origins" :value="form.embed_allowed_origins" rows="3" spellcheck="false" autocapitalize="none" placeholder="https://www.example.com" class="form-input font-mono text-sm" data-testid="f-origins" @input="set('embed_allowed_origins', ($event.target as HTMLTextAreaElement).value)"></textarea>
-            <p class="form-help">{{ __('One website per line. Only these sites may show your booking page inside their own page. Empty means any site.') }}</p>
+            <p class="form-help" data-testid="origins-help">{{ __('One website per line, like https://www.example.com.') }} {{ __('Only these sites may show your booking page inside their own pages. Empty means any site.') }}</p>
             <p v-if="errors.embed_allowed_origins" class="form-error" data-testid="origins-error">{{ errors.embed_allowed_origins }}</p>
           </div>
         </div>

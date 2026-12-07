@@ -115,10 +115,10 @@ def _logo_url(value, label: str) -> str:
 def _origins(value) -> str:
 	lines = [line.strip().rstrip("/") for line in str(value or "").splitlines() if line.strip()]
 	if len(lines) > 20:
-		v.bad(frappe._("List at most 20 origins."))
+		v.bad(frappe._("List at most 20 websites."))
 	for line in lines:
 		if not _ORIGIN.match(line):
-			v.bad(frappe._("{0} is not a valid origin. Use https://example.com without a path.").format(line[:80]))
+			v.bad(frappe._("{0} is not a website address. Use https://example.com without a path.").format(line[:80]))
 	return "\n".join(dict.fromkeys(lines))
 
 

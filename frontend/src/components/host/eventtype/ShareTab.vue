@@ -44,7 +44,10 @@ async function copy(text: string, ok: string) {
       <p class="text-sm text-ink-muted">{{ __('Paste this where the booking page should appear.') }}</p>
       <textarea class="form-input w-full font-mono text-xs" rows="4" readonly :value="snippet" :aria-label="__('Embed code')" data-testid="share-embed" spellcheck="false" @focus="($event.target as HTMLTextAreaElement).select()"></textarea>
       <div><button type="button" class="btn btn-outline max-lg:min-h-11" data-testid="copy-embed" @click="copy(snippet, __('Code copied'))"><span class="lucide-code size-4" aria-hidden="true"></span>{{ __('Copy code') }}</button></div>
-      <p class="form-help">{{ __('Your site must be listed under Embed addresses in Workspace settings. An admin can add it there.') }}</p>
+      <p class="form-help" data-testid="share-embed-sites">
+        <span class="font-semibold">{{ __('Allowed websites') }}</span> ({{ __('Workspace settings') }}): {{ __('Only these sites may show your booking page inside their own pages. Empty means any site.') }}
+        {{ __('An admin can change the list.') }}
+      </p>
     </section>
 
     <section class="grid gap-2" aria-labelledby="et-share-popup">

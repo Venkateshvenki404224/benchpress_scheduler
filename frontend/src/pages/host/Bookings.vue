@@ -10,7 +10,7 @@ import BookingTable, { type BookingRow } from '@/components/host/BookingTable.vu
 import DateFilter from '@/components/host/DateFilter.vue'
 import { UiDialog, UiButton, UiInput, UiSelect, UiTabs, toast } from '@/components/ui'
 import { api } from '@/api'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 import { isAdmin } from '@/stores/session'
 
@@ -197,7 +197,7 @@ async function decline() {
       <template v-else>
         <BookingTable :rows="rows" :active-uid="String(route.params.uid || '')" :show-host="canFilterHost" @accept="accept" @decline="askDecline" />
         <div class="mt-3 flex items-center justify-between gap-2 text-sm text-ink-muted">
-          <span>{{ __('{0} bookings').replace('{0}', String(total)) }}</span>
+          <span data-testid="bookings-total">{{ plural(total, '{0} booking', '{0} bookings') }}</span>
           <span v-if="pages > 1" class="flex items-center gap-2">
             <button type="button" class="btn btn-outline btn-sm" :disabled="page <= 1" data-testid="page-prev" @click="go(-1)">{{ __('Previous') }}</button>
             <span class="tabular-nums">{{ page }} / {{ pages }}</span>

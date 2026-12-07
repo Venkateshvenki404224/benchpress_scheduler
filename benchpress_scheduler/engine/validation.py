@@ -23,6 +23,12 @@ _PHONE_RE = re.compile(r"^[+0-9 ().\-]{5,40}$")
 ADMIN_ROLES = ("Scheduler Admin", "System Manager")
 
 
+def plural(n: int, one: str, many: str) -> str:
+	"""A count with its noun in the right form, translated: plural(1, "{0} booking", "{0} bookings") is
+	"1 booking". Both forms are whole sentences for the translator; {0} is the count."""
+	return _(one if n == 1 else many).format(n)
+
+
 def bad(message: str):
 	frappe.throw(message, frappe.ValidationError)
 
@@ -78,7 +84,9 @@ def check_timezone(value, label: str = "Time zone") -> str:
 	value = (value or "").strip()
 	if value not in _zones():
 		bad(_("{0} must be a time zone name such as Europe/Berlin.").format(_(label)))
-	return value
+	from benchpress_scheduler.engine.tz import canonical
+
+	return canonical(value)
 
 
 def check_color(value, label: str = "Colour") -> str:

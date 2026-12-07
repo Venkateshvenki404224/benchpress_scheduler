@@ -13,6 +13,41 @@ from zoneinfo import ZoneInfo
 
 _UTC = UTC
 
+# Old IANA names that browsers (Chrome reports Asia/Calcutta) and some systems still use, with the current name.
+# Every name we store or show goes through canonical(), so one place says Asia/Kolkata. Same list as
+# frontend/src/lib/zones.ts.
+LEGACY_ZONES = {
+	"Asia/Calcutta": "Asia/Kolkata",
+	"Asia/Saigon": "Asia/Ho_Chi_Minh",
+	"Asia/Rangoon": "Asia/Yangon",
+	"Asia/Katmandu": "Asia/Kathmandu",
+	"Asia/Dacca": "Asia/Dhaka",
+	"Asia/Thimbu": "Asia/Thimphu",
+	"Asia/Ulan_Bator": "Asia/Ulaanbaatar",
+	"Asia/Macao": "Asia/Macau",
+	"Europe/Kiev": "Europe/Kyiv",
+	"Atlantic/Faeroe": "Atlantic/Faroe",
+	"Africa/Asmera": "Africa/Asmara",
+	"America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+	"America/Godthab": "America/Nuuk",
+	"Pacific/Ponape": "Pacific/Pohnpei",
+	"Pacific/Truk": "Pacific/Chuuk",
+}
+
+
+def canonical(name):
+	"""The current IANA name for an old alias (Asia/Calcutta -> Asia/Kolkata); any other value unchanged."""
+	if not isinstance(name, str):
+		return name
+	new = LEGACY_ZONES.get(name.strip())
+	if not new:
+		return name
+	try:
+		ZoneInfo(new)
+	except Exception:  # an old tz database without the new name: keep the alias, it still works
+		return name
+	return new
+
 
 @lru_cache(maxsize=256)
 def zone(name: str | None) -> ZoneInfo:

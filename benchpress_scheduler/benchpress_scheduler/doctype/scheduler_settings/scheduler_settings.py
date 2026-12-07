@@ -43,8 +43,8 @@ class SchedulerSettings(Document):
 	def _origins(self, value) -> str:
 		lines = [line.strip().rstrip("/") for line in (value or "").splitlines() if line.strip()]
 		if len(lines) > 20:
-			bad(_("List at most 20 origins."))
+			bad(_("List at most 20 websites."))
 		for line in lines:
 			if not _ORIGIN_RE.match(line):
-				bad(_("{0} is not a valid origin. Use https://example.com without a path.").format(line[:80]))
+				bad(_("{0} is not a website address. Use https://example.com without a path.").format(line[:80]))
 		return "\n".join(dict.fromkeys(lines))

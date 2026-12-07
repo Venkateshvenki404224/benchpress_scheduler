@@ -1,17 +1,19 @@
 <script setup lang="ts">
 // Details tab: owner (new only), title, link name, description, kind, duration, colour, confirmation, secret link,
 // on/off, reminders (at the end, plan 4.1). Edits `form` in place; `errors` are shown beside their field.
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import { UiInput, UiRadioGroup, UiSelect, UiSwitch } from '@/components/ui'
 import { session } from '@/stores/session'
 import ColorSwatches from './ColorSwatches.vue'
-import { KINDS, TEAM_KINDS, slugify, type EventTypeForm, type FieldErrors, type Kind } from './model'
+import { KINDS, TEAM_KINDS, ownableTeams, slugify, type EventTypeForm, type FieldErrors, type Kind } from './model'
 
 export interface TeamLite {
   name: string
   title: string
   slug: string
+  /** From host.list_teams: the user may create and change this team's event types (a team manager or an admin). */
+  can_manage?: boolean
 }
 const props = defineProps<{ form: EventTypeForm; errors: FieldErrors; teams: TeamLite[]; isNew: boolean }>()
 
@@ -33,9 +35,10 @@ const prefix = computed(() => {
   return props.form.owner_kind === 'Team' ? `/book/t/${team.value?.slug || '…'}/` : `/book/h/${session.host?.slug || '…'}/`
 })
 
+const ownTeams = computed(() => ownableTeams(props.teams))
 const ownerOptions = computed(() => [
   { value: 'me', label: __('Me') },
-  ...props.teams.map((t) => ({ value: 'team:' + t.name, label: __('Team: {0}', [t.title]) })),
+  ...ownTeams.value.map((t) => ({ value: 'team:' + t.name, label: __('Team: {0}', [t.title]) })),
 ])
 const owner = computed(() => (props.form.owner_kind === 'Team' ? 'team:' + props.form.team : 'me'))
 function setOwner(v: string | number | null) {
@@ -67,7 +70,15 @@ const kindOptions = computed(() =>
       label: kindLabels[k],
       help: blocked ? (teamOwned ? __('For one host only') : __('Needs a team')) : kindHelp[k],
       disabled: blocked,
-      disabledReason: blocked && teamOwned ? __('Team links use Round robin or Collective. Choose Me as the owner for this.') : blocked ? (props.teams.length ? __('Choose a team as the owner to use this.') : __('You are not in a team yet.')) : undefined,
+      disabledReason: blocked && teamOwned
+        ? __('Team links use Round robin or Collective. Choose Me as the owner for this.')
+        : blocked
+          ? ownTeams.value.length
+            ? __('Choose a team as the owner to use this.')
+            : props.teams.length
+              ? __('Only a team manager or an admin can make team event types.')
+              : __('You are not in a team yet.')
+          : undefined,
     }
   }),
 )
@@ -96,13 +107,17 @@ const BEFORE = [
   { value: 60, label: __('1 hour before') },
   { value: 30, label: __('30 minutes before') },
 ]
-const beforeOptions = (current: number) => (BEFORE.some((b) => b.value === current) ? BEFORE : [...BEFORE, { value: current, label: __('{0} minutes before', [current]) }])
+const beforeOptions = (current: number) => (BEFORE.some((b) => b.value === current) ? BEFORE : [...BEFORE, { value: current, label: plural(current, '{0} minute before', '{0} minutes before') }])
 const WHO = [
   { value: 'Invitee', label: __('Invitee') },
   { value: 'Host', label: __('Host') },
   { value: 'Both', label: __('Invitee and host') },
 ]
+// The server allows at most 5 reminders (MAX_REMINDERS in scheduler_event_type.py): the button stops there.
+const MAX_REMINDERS = 5
+const reminderFull = computed(() => props.form.reminders.length >= MAX_REMINDERS)
 function addReminder() {
+  if (reminderFull.value) return
   const used = props.form.reminders.map((r) => r.minutes_before)
   const next = BEFORE.find((b) => !used.includes(b.value))?.value ?? 60
   props.form.reminders.push({ minutes_before: next, recipient: 'Invitee' })
@@ -116,7 +131,7 @@ function addReminder() {
       :model-value="owner"
       :options="ownerOptions"
       :label="__('Who is this for?')"
-      :help="teams.length ? __('Pick a team to use round robin or collective.') : undefined"
+      :help="ownTeams.length ? __('Pick a team to use round robin or collective.') : undefined"
       :error="errors.team"
       data-testid="f-owner"
       @update:model-value="setOwner"
@@ -175,7 +190,10 @@ function addReminder() {
           <span class="lucide-x size-4" aria-hidden="true"></span>
         </button>
       </div>
-      <div><button type="button" class="btn btn-outline btn-sm max-lg:min-h-11" data-testid="add-reminder" @click="addReminder"><span class="lucide-plus size-4" aria-hidden="true"></span>{{ __('Add reminder') }}</button></div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" class="btn btn-outline btn-sm max-lg:min-h-11" :disabled="reminderFull" :aria-describedby="reminderFull ? 'et-reminders-max' : undefined" data-testid="add-reminder" @click="addReminder"><span class="lucide-plus size-4" aria-hidden="true"></span>{{ __('Add reminder') }}</button>
+        <p v-if="reminderFull" id="et-reminders-max" class="form-help !mt-0" data-testid="reminders-max">{{ __('Up to 5 reminders.') }}</p>
+      </div>
     </section>
   </div>
 </template>

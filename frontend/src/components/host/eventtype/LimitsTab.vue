@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Availability and limits tab: schedule, buffers, minimum notice, booking window, daily and weekly limit, open
 // bookings per email, seats (group types only).
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { computed, ref } from 'vue'
 import { UiInput, UiSelect, UiSwitch } from '@/components/ui'
 import type { EventTypeForm, FieldErrors } from './model'
@@ -89,7 +89,7 @@ const isTeam = computed(() => props.form.owner_kind === 'Team')
       min="1"
       max="730"
       :label="__('Booking window (days ahead)')"
-      :help="__('Up to {0} days ahead', [Number.isFinite(form.window_days) ? form.window_days : '…'])"
+      :help="Number.isFinite(form.window_days) ? plural(form.window_days, 'Up to {0} day ahead', 'Up to {0} days ahead') : __('Up to {0} days ahead', ['…'])"
       :error="errors.window_days"
       data-testid="f-window"
       @update:model-value="(v: string) => setInt('window_days', v)"

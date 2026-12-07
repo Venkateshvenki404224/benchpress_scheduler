@@ -65,6 +65,14 @@ def _login_redirect():
 	raise frappe.Redirect(302)
 
 
+def demo_allowed(user: str, user_roles: set) -> bool:
+	"""The Reset demo data panel: Benchpress staff only (System Manager or Administrator) on a demo site.
+	A Scheduler Admin is the client's admin and never sees it. The reset API keeps its own role check."""
+	if not frappe.conf.get("scheduler_demo_mode"):
+		return False
+	return user == "Administrator" or "System Manager" in user_roles
+
+
 def get_context(context):
 	user = frappe.session.user
 	if user == "Guest":
@@ -97,7 +105,7 @@ def get_context(context):
 			"default_timezone": settings.get("default_timezone") or "UTC",
 		},
 		"demo_mode": demo,
-		"demo_allowed": demo and is_admin,
+		"demo_allowed": demo_allowed(user, user_roles),
 		"site_name": site_name,
 	}
 	context.boot = {"sched_boot": sched_boot, "csrf_token": frappe.sessions.get_csrf_token()}

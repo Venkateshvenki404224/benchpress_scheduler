@@ -9,7 +9,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import OnboardingChecklist from '@/components/host/OnboardingChecklist.vue'
 import BookingMiniList, { type BookingRow } from '@/components/host/BookingMiniList.vue'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
@@ -32,7 +32,8 @@ interface DashboardData {
   warnings: string[]
 }
 
-// The 7 day tile opens Reports on the same days: today and the six days before it, in the host's zone.
+// The tiles count meetings held (the Reports "Meetings held" rule). The 7 day tile opens Reports on the same days:
+// today and the six days before it, in the host's zone.
 const last7 = (() => {
   const to = localDay(new Date().toISOString())
   const from = new Date(to + 'T12:00:00Z')
@@ -157,12 +158,12 @@ async function confirmDecline() {
           <RouterLink :to="{ path: '/reports', query: last7 }" class="block px-5 hover:bg-subtle/60 focus-visible:shadow-bc-focus focus-visible:outline-none" data-testid="count-d7">
             <p class="text-xs font-semibold text-ink-faint">{{ __('Last 7 days') }}</p>
             <p class="mt-1 text-2xl font-bold tabular-nums text-ink">{{ data.counts.d7 }}</p>
-            <p class="text-xs text-ink-muted">{{ __('bookings') }}</p>
+            <p class="text-xs text-ink-muted" data-testid="count-d7-label">{{ plural(data.counts.d7, 'meeting held', 'meetings held') }}</p>
           </RouterLink>
           <RouterLink :to="{ path: '/reports', query: { period: 'last_30' } }" class="block px-5 hover:bg-subtle/60 focus-visible:shadow-bc-focus focus-visible:outline-none" data-testid="count-d30">
             <p class="text-xs font-semibold text-ink-faint">{{ __('Last 30 days') }}</p>
             <p class="mt-1 text-2xl font-bold tabular-nums text-ink">{{ data.counts.d30 }}</p>
-            <p class="text-xs text-ink-muted">{{ __('bookings') }}</p>
+            <p class="text-xs text-ink-muted" data-testid="count-d30-label">{{ plural(data.counts.d30, 'meeting held', 'meetings held') }}</p>
           </RouterLink>
         </div>
 

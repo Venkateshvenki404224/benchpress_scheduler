@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // Integrations (plan 40 §4.1). Cards come from integrations.get_cards. The badge word comes only from `state`.
 // A host sees only own connections and the mailbox line, with no key fields; an admin also sees the workspace
-// cards (keys, redirect addresses, webhooks) and the link to the log.
+// cards (webhooks, Zoho CRM settings) and the link to the log. The Google and Zoho keys, the redirect addresses and
+// the "not yet verified live" notes are for Benchpress staff only (System Manager): a Scheduler Admin gets a plain
+// card with the status, one sentence and Connect / Disconnect once the keys are in. The server checks roles again.
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { __ } from '@/i18n'
@@ -11,7 +13,7 @@ import StateMessage from '@/components/common/StateMessage.vue'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
-import { isAdmin, session } from '@/stores/session'
+import { isAdmin, isSystemManager, session } from '@/stores/session'
 import CalendarSelect from '@/components/host/integrations/CalendarSelect.vue'
 import IntegrationCard from '@/components/host/integrations/IntegrationCard.vue'
 import ClientForm from '@/components/host/integrations/ClientForm.vue'
@@ -19,7 +21,7 @@ import RedirectUris from '@/components/host/integrations/RedirectUris.vue'
 import MailLine from '@/components/host/integrations/MailLine.vue'
 import CrmSettings from '@/components/host/integrations/CrmSettings.vue'
 import WebhooksPanel from '@/components/host/integrations/WebhooksPanel.vue'
-import { PROVIDER_NAME, ZOHO_NOTE, type Card, type CrmSettings as CrmSettingsData, type MailState } from '@/components/host/integrations/state'
+import { PROVIDER_NAME, ZOHO_NOTE, plainBadge, plainLine, type Card, type CrmSettings as CrmSettingsData, type MailState } from '@/components/host/integrations/state'
 
 interface CardsData {
   cards: Card[]
@@ -30,6 +32,8 @@ interface CardsData {
 const route = useRoute()
 const router = useRouter()
 const admin = computed(() => isAdmin())
+const staff = computed(() => isSystemManager())
+const keyed = (c: Card) => c.provider === 'google' || c.provider === 'zoho'
 const data = ref<CardsData | null>(null)
 const loading = ref(true)
 const error = ref<unknown>(null)
@@ -143,10 +147,13 @@ const canLink = (c: Card) => ['not_connected', 'needs_reauth'].includes(c.state)
           :key="c.provider + 'w'"
           :card="c"
           :is-admin="true"
-          :badge-override="c.provider === 'webhooks' ? webhookBadge(c) : undefined"
-          :line-override="c.provider === 'webhooks' ? webhookLine() : undefined"
+          :badge-override="c.provider === 'webhooks' ? webhookBadge(c) : keyed(c) && !staff ? plainBadge(c) : undefined"
+          :line-override="c.provider === 'webhooks' ? webhookLine() : keyed(c) && !staff ? plainLine(c) : undefined"
         >
-          <template v-if="c.provider === 'google' || c.provider === 'zoho'">
+          <template v-if="keyed(c) && !staff">
+            <CrmSettings v-if="c.provider === 'zoho'" :settings="data.crm_settings" :linked="c.state === 'connected'" @saved="(s: CrmSettingsData) => data && (data.crm_settings = s)" />
+          </template>
+          <template v-else-if="keyed(c)">
             <ClientForm :card="c" @saved="replace" />
             <RedirectUris
               :uris="c.redirect_uris"
@@ -171,7 +178,7 @@ const canLink = (c: Card) => ['not_connected', 'needs_reauth'].includes(c.state)
 
     <h2 v-if="admin && ownCards.length" class="text-sm font-bold text-ink">{{ __('Your own accounts') }}</h2>
     <div v-if="ownCards.length" class="grid items-start gap-4 lg:grid-cols-2" data-testid="own-cards">
-      <IntegrationCard v-for="c in ownCards" :key="c.provider + 'h'" :card="c" :is-admin="admin">
+      <IntegrationCard v-for="c in ownCards" :key="c.provider + 'h'" :card="c" :is-admin="staff">
         <CalendarSelect
           v-if="(c.provider === 'google' || c.provider === 'zoho') && c.state === 'connected' && c.calendars?.length"
           :provider="c.provider"

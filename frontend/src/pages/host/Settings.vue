@@ -19,6 +19,7 @@ interface Profile extends ProfileData {
 }
 interface Card {
   provider: string
+  scope?: string
   parts: string[]
   state: string
   account_label: string
@@ -56,7 +57,9 @@ async function load() {
   }
   try {
     const r = await api.get<{ cards: Card[]; mail: Mail }>('integrations.get_cards')
-    cards.value = (r?.cards || []).filter((c) => c.parts.includes('calendar'))
+    // Only the person's own calendars: an admin also gets the workspace cards of the same services (the keys),
+    // which are not calendars of theirs and would list each service twice.
+    cards.value = (r?.cards || []).filter((c) => c.parts.includes('calendar') && (c.scope || 'host') === 'host')
     mail.value = r?.mail || null
     intError.value = null
   } catch (e) {
@@ -100,7 +103,7 @@ const PROVIDER = { google: 'Google Calendar', zoho: 'Zoho Calendar' } as Record<
 const STATE: Record<string, { label: string; variant: string }> = {
   connected: { label: __('Connected'), variant: 'success' },
   not_connected: { label: __('Not connected'), variant: 'neutral' },
-  not_configured: { label: __('Not set up by your admin'), variant: 'neutral' },
+  not_configured: { label: __('Not set up yet'), variant: 'neutral' },
   needs_reauth: { label: __('Reconnect needed'), variant: 'warning' },
   error: { label: __('Error'), variant: 'danger' },
 }

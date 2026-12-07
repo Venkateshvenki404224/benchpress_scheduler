@@ -5,7 +5,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import StateMessage from '@/components/common/StateMessage.vue'
 import { UiButton, UiPanel } from '@/components/ui'
 import { api } from '@/api'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 
 export interface CountRow {
   host: string
@@ -62,7 +62,7 @@ defineExpose({ reload: () => load(true) })
 </script>
 
 <template>
-  <UiPanel :title="__('Bookings per host, last {0} days').replace('{0}', String(days))" data-testid="team-counts">
+  <UiPanel :title="plural(days, 'Bookings per host, last {0} day', 'Bookings per host, last {0} days')" data-testid="team-counts">
     <template #actions>
       <UiButton variant="outline" size="sm" :loading="refreshing" data-testid="team-counts-refresh" @click="load(true)">{{ __('Refresh') }}</UiButton>
     </template>

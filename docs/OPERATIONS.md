@@ -4,10 +4,22 @@
   value. Your reverse proxy must overwrite `X-Forwarded-For` with the address it saw, not append to what the client
   sent. If it appends, a visitor can forge the header and escape the per-IP limits.
 - **Event type limits are ceilings for the whole internet.** Each public event type also has a limit that counts every
-  request to it, from everyone, valid or not (per hour: 12000 for the booking page, 6000 for slot lists, 300 for booking
+  request to it, from everyone, valid or not (per hour: 12000 for the booking page, 6000 for slot lists, 100 for booking
   attempts). It is meant to stop a flood. Reaching it blocks every invitee of that event type until the hour ends, so a
   flood against one link can make it unavailable for a while. Per-IP and per-email limits do the everyday work. Only the
   site config key `scheduler_rl_multiplier` (default 1) scales these numbers.
+- **Booking spam limits.** On top of the per-IP and event type limits, bookings are limited without a third party:
+  one email address can book one host or team at most 5 times in 24 hours, and the same email address can try at
+  most 5 bookings an hour. The booking page carries a signed form stamp; a booking sent less than 2 seconds after the
+  page loaded is refused, and a request without a valid stamp (a script that skips the page) gets a tighter limit of
+  10 an hour per IP. One address receives at most 10 booking mails that a guest caused (confirmations, requests,
+  reschedules) in 24 hours; after that, those mails are skipped and the job log says why. Host mails are not limited.
+  `scheduler_rl_multiplier` scales these numbers too.
+- **Optional bot check (Cloudflare Turnstile).** Off by default. To turn it on, create a Turnstile widget for your
+  domain in Cloudflare, then as a System Manager open Desk, Scheduler Settings, "Bot check (optional)" and enter the
+  site key and the secret key. The booking form then shows the check and every booking is verified with Cloudflare
+  before anything is stored. If Cloudflare cannot be reached, bookings are refused until it can (fail closed). Clear
+  both keys to turn it off. With it on, the booking page loads a script from `challenges.cloudflare.com`.
 - **Developer mode off in production.** With `developer_mode` on, Frappe logs every error with its local variables, which
   can include customer data. Keep it off. Demo data always needs `scheduler_allow_demo` in the site's own config (developer mode is not
   enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`

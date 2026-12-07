@@ -485,3 +485,36 @@ class TestBackground(MailCase):
 			time.sleep(1)
 		self.assertEqual({frappe.db.get_value("Scheduler Job", n, "status") for n in names}, {"Sent"})
 		self.assertEqual(len(self.queued(doc)), 2)
+
+
+class TestRecipientLimit(MailCase):
+	"""SEC-04: a guest can make the site mail any address, so one address gets at most RECIPIENT_MAILS_PER_DAY
+	guest-triggered booking mails in 24 hours. Host mails and mails a host or the system sends are not limited."""
+
+	def test_the_eleventh_guest_triggered_mail_to_one_address_is_skipped(self):
+		self.default_account()
+		address = "t19.target@example.com"
+		below = self.booking(invitee_email=address)
+		with mock.patch.object(mail, "recipient_mails_today", return_value=mail.RECIPIENT_MAILS_PER_DAY - 1):
+			self.send(below, "created", TOKEN)
+		self.assertEqual({r for x in self.queued(below) for r in x.to}, {H1, address})
+		doc = self.booking(invitee_email=address)
+		with mock.patch.object(mail, "recipient_mails_today", return_value=mail.RECIPIENT_MAILS_PER_DAY):
+			jobs = self.send(doc, "created", TOKEN)
+		self.assertEqual({r for x in self.queued(doc) for r in x.to}, {H1})  # the host still hears about it
+		reasons = [frappe.db.get_value("Scheduler Job", n, "reason") for n in jobs]
+		self.assertIn("recipient limit: 10 booking mails to this address in 24 hours", reasons)
+		# cancelled mail (sent when a host or the guest cancels) is not limited
+		with mock.patch.object(mail, "recipient_mails_today", return_value=99):
+			self.send(doc, "cancelled")
+		self.assertIn(address, {r for x in self.queued(doc) for r in x.to})
+
+	def test_the_count_reads_booking_mails_to_that_address_from_the_last_day(self):
+		self.default_account()
+		address = "t19.count@example.com"
+		doc = self.booking(invitee_email=address)
+		self.assertEqual(mail.recipient_mails_today(address), 0)
+		self.send(doc, "created", TOKEN)
+		self.assertEqual(mail.recipient_mails_today(address), 1)
+		self.assertEqual(mail.recipient_mails_today(address.upper()), 1)
+		self.assertEqual(mail.recipient_mails_today("t19.other@example.com"), 0)

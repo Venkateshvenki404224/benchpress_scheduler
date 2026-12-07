@@ -214,7 +214,7 @@ class TestSurface(GuestSurfaceCase):
 		clear_counters()
 		self.assertEqual(self.first_429("create_booking", 25, forge=True), None)  # 25 > the per-IP 20, none refused: the IP layer is lifted
 		clear_counters()
-		self.assertEqual(self.first_429("create_booking", 303, forge=True), 301)  # the event_ref ceiling is not
+		self.assertEqual(self.first_429("create_booking", 103, forge=True), 101)  # the event_ref ceiling is not
 		fixed = {"get_booking": 60, "reschedule_booking": 20, "cancel_booking": 20}
 		got = {}
 		for method, limit in fixed.items():
@@ -222,7 +222,7 @@ class TestSurface(GuestSurfaceCase):
 			got[method] = self.first_429(method, limit + 3, forge=True, token=secrets.token_urlsafe(32))  # unknown token: costs 2
 			self.assertEqual(got[method], limit // 2 + 1, method)
 		NOTE.append("forged X-Forwarded-For on every request lifts the per-IP layer (create: 25 requests, no 429) but not the second limit: "
-			f"create_booking refused at 301 (ceiling 300 per event_ref), unknown-token counters refuse at {got} (same token, limit/2+1)")
+			f"create_booking refused at 101 (ceiling 100 per event_ref), unknown-token counters refuse at {got} (same token, limit/2+1)")
 
 	# 3. the second limit of each method (in-process, multiplier 0.1 so the loops stay short) ------------
 	def refused_at(self, fn, make_kwargs, new_ip, cap):
@@ -246,7 +246,7 @@ class TestSurface(GuestSurfaceCase):
 			for name, fn, ip_n, ref_n, call in (
 				("get_public_page", public.get_public_page, 30, 1200, lambda: {"event_ref": ref}),
 				("get_slots", public.get_slots, 10, 600, lambda: {"event_ref": ref, "month": "2026-12"}),
-				("create_booking", public.create_booking, 2, 30, lambda: {"event_ref": ref, "start": "bad", "name": "x", "email": "x", "tz": "x", "answers": {}, "consent": True, "idempotency_key": "x"}),
+				("create_booking", public.create_booking, 2, 10, lambda: {"event_ref": ref, "start": "bad", "name": "x", "email": "x", "tz": "x", "answers": {}, "consent": True, "idempotency_key": "x"}),
 			):
 				clear_counters()
 				got_ip = self.refused_at(fn, {"call": call, "form": {"event_ref": ref}}, False, ip_n + 5)
@@ -553,7 +553,7 @@ class TestSurface(GuestSurfaceCase):
 
 
 KEYS = {
-	"create_booking": {"event_ref", "start", "name", "email", "tz", "answers", "consent", "idempotency_key"},
+	"create_booking": {"event_ref", "start", "name", "email", "tz", "answers", "consent", "idempotency_key", "form_stamp", "captcha"},
 	"get_booking": {"token"},
 	"reschedule_booking": {"token", "start", "idempotency_key"},
 	"cancel_booking": {"token", "reason"},

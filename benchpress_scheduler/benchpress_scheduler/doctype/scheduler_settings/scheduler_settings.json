@@ -3,7 +3,7 @@
  "name": "Scheduler Settings",
  "module": "Benchpress Scheduler",
  "creation": "2026-12-04 09:00:00.000000",
- "modified": "2026-12-04 09:00:00.000000",
+ "modified": "2026-12-07 18:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "custom": 0,
@@ -99,6 +99,24 @@
    "fieldtype": "Int",
    "label": "Log retention (days)",
    "default": "90"
+  },
+  {
+   "fieldname": "bot_sb",
+   "fieldtype": "Section Break",
+   "label": "Bot check (optional)",
+   "description": "Cloudflare Turnstile on the booking form. Off until both keys are set."
+  },
+  {
+   "fieldname": "turnstile_site_key",
+   "fieldtype": "Data",
+   "label": "Turnstile site key",
+   "length": 100
+  },
+  {
+   "fieldname": "turnstile_secret_key",
+   "fieldtype": "Password",
+   "label": "Turnstile secret key",
+   "length": 200
   }
  ],
  "field_order": [
@@ -116,7 +134,10 @@
   "consent_text",
   "embed_allowed_origins",
   "log_sb",
-  "log_retention_days"
+  "log_retention_days",
+  "bot_sb",
+  "turnstile_site_key",
+  "turnstile_secret_key"
  ],
  "permissions": [
   {

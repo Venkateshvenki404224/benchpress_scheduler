@@ -39,6 +39,10 @@ KIND_BY_ACTION = {
 	"reminder": "reminder",
 }
 INVITATION_KINDS = ("confirmation", "rescheduled")
+# SEC-04: booking mail a guest can trigger to any address they type. At most this many per address in 24 hours; past
+# it the job is Skipped with the reason, the booking itself stands.
+GUEST_TRIGGERED_KINDS = ("confirmation", "request_received", "rescheduled")
+RECIPIENT_MAILS_PER_DAY = 10
 _CTRL = re.compile(r"[\x00-\x1f\x7f  ]")
 _NAME_UNSAFE = re.compile(r"[\"<>\\,;:@()\[\]]")
 BOOKING = "Scheduler Booking"
@@ -339,6 +343,23 @@ def _skip(reason: str) -> dict:
 	return {"status": "Skipped", "reason": reason}
 
 
+def recipient_mails_today(address: str) -> int:
+	"""Booking mails queued to `address` in the last 24 hours (Email Queue rows that reference a booking)."""
+	Q, R = frappe.qb.DocType("Email Queue"), frappe.qb.DocType("Email Queue Recipient")
+	rows = (
+		frappe.qb.from_(R)
+		.join(Q)
+		.on(R.parent == Q.name)
+		.select(Q.name)
+		.distinct()
+		.where(R.recipient == address)
+		.where(Q.reference_doctype == BOOKING)
+		.where(Q.creation > frappe.utils.add_to_date(frappe.utils.now_datetime(), days=-1))
+		.run()
+	)
+	return len(rows)
+
+
 MEET_WAIT = timedelta(minutes=2)
 
 
@@ -393,6 +414,8 @@ def run_job(job):
 		if not to:
 			return _skip("invitee has no valid email address")
 		host = _organizer(hosts)
+		if kind in GUEST_TRIGGERED_KINDS and recipient_mails_today(to) >= RECIPIENT_MAILS_PER_DAY:
+			return _skip(f"recipient limit: {RECIPIENT_MAILS_PER_DAY} booking mails to this address in 24 hours")
 
 	link_update = bool(payload.get("link_update"))
 	if kind == "confirmation" and not link_update:

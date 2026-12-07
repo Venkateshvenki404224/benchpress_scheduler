@@ -29,6 +29,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import validate_email_address
 
 from benchpress_scheduler.api._common import SlotTakenError, invalid, public_ics, sched_error
+from benchpress_scheduler.engine import antispam
 from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine import ratelimit
 from benchpress_scheduler.engine import slots as _slots
@@ -48,6 +49,9 @@ MAX_BODY_BYTES = 32 * 1024
 MAX_ANSWERS_BYTES = 8 * 1024
 MAX_ANSWER_KEYS = 50
 EMAIL_ATTEMPTS_PER_HOUR = 5
+# Booking attempts per hour on one event link, from everyone (SEC-04: was 300). Reaching it closes the link until the
+# hour ends, so it is a flood ceiling; the per-IP, per-email, per-owner and form-stamp limits do the everyday work.
+CREATE_PER_EVENT_REF = 100
 
 EVENT = "Scheduler Event Type"
 HOST = "Scheduler Host"
@@ -299,6 +303,10 @@ def get_public_page(event_ref: str, preview: int = 0):
 			"first_month": first,
 			"last_month": last,
 			"noindex": bool(ev.is_secret),
+			# SEC-04: the booking page sends this back; a booking needs at least MIN_FILL_SECONDS after it
+			"form_stamp": antispam.make_stamp(event_ref),
+			"min_fill_seconds": antispam.MIN_FILL_SECONDS,
+			"captcha_site_key": antispam.captcha_site_key(),
 		},
 	}
 
@@ -400,6 +408,40 @@ def _fake_success(ev, owner, start: str, tz: str, name: str) -> dict:
 	}
 
 
+def _existing_seat(ev, start, email) -> str | None:
+	"""The active seat this email already holds in this group session, if any."""
+	if ev.kind != "Group":
+		return None
+	try:
+		begin = datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ")
+	except (TypeError, ValueError):
+		return None
+	return frappe.db.get_value(
+		"Scheduler Booking",
+		{
+			"event_type": ev.name,
+			"invitee_email": str(email or "").strip().lower(),
+			"start_utc": begin,
+			"status": ("in", ["Pending", "Confirmed"]),
+			"end_utc": (">", utcnow()),
+		},
+		"name",
+	)
+
+
+def _seat_answer(seat: str, tz: str) -> dict:
+	"""SEC-11: the answer to "book a seat" for an email that already holds one. It has the shape of a new booking
+	(the session's own public details, a fresh uid and token, an .ics) so the caller cannot tell whether that email is
+	registered. Nothing is stored and no mail is sent; the seat holder keeps their own link."""
+	doc = frappe.get_doc("Scheduler Booking", seat)
+	uid = "bk_" + secrets.token_hex(12)
+	view = {**engine.public_view(doc), "uid": uid, "invitee_tz": tz if tz in available_timezones() else "UTC"}
+	stand_in = frappe._dict(
+		status=doc.status, start_utc=doc.start_utc, end_utc=doc.end_utc, ics_uid=uid, booking_uid=uid, created_at_utc=utcnow(), sequence=0
+	)
+	return {"booking": view, "manage_token": secrets.token_urlsafe(32), "ics": public_ics(stand_in, view), "replayed": False}
+
+
 def _validate_create(start, name, email, tz, answers, consent, idempotency_key, ev) -> None:
 	bad = _check_start(start)
 	if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or _CONTROL.search(name):
@@ -433,9 +475,26 @@ def _validate_create(start, name, email, tz, answers, consent, idempotency_key, 
 		invalid(frappe._("Please check the highlighted fields."), list(dict.fromkeys(bad)))
 
 
+def _spam_checks(ev, event_ref: str, email: str, form_stamp, captcha) -> None:
+	"""SEC-04, after the fields are valid and before anything is stored. Cheap checks first; the Turnstile call comes
+	before any counter, so nobody can use up a stranger's per-email allowance without passing it."""
+	age = antispam.stamp_age(form_stamp, event_ref)
+	if age is not None and age < antispam.MIN_FILL_SECONDS:
+		invalid(frappe._("That was very quick. Please check your details and book again."), [])
+	request = getattr(frappe.local, "request", None)
+	ip = getattr(frappe.local, "request_ip", None) if request is not None else None
+	if not antispam.verify_captcha(captcha, ip):
+		invalid(frappe._("Please complete the check, then confirm again."), ["captcha"])
+	if age is None and ip:  # no booking page in front of this request: a tighter per-IP limit
+		ratelimit.hit("create_booking.no_stamp_ip", ip, antispam.NO_STAMP_PER_IP)
+	ratelimit.hit("create_booking.email", email.strip().lower(), EMAIL_ATTEMPTS_PER_HOUR)
+	if antispam.bookings_with_owner_today(ev, email) >= max(1, int(antispam.PER_EMAIL_OWNER_PER_DAY * ratelimit.multiplier())):
+		sched_error("RATE_LIMITED", frappe._("Too many requests. Please try again later."))
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=_L(20), seconds=3600, ip_based=True, endpoint=f"{_MOD}.create_booking")
-@rate_limit(key="event_ref", limit=_L(300), seconds=3600, ip_based=False, endpoint=f"{_MOD}.create_booking.event_ref")
+@rate_limit(key="event_ref", limit=_L(CREATE_PER_EVENT_REF), seconds=3600, ip_based=False, endpoint=f"{_MOD}.create_booking.event_ref")
 @_guard
 def create_booking(
 	event_ref: str,
@@ -447,13 +506,18 @@ def create_booking(
 	consent: bool,
 	idempotency_key: str,
 	website: str = "",
+	form_stamp: str = "",
+	captcha: str = "",
 ):
 	_check_event_ref(event_ref)
 	ev, owner = _resolve_event(event_ref)
 	if website:  # honeypot: looks like success, creates nothing
 		return _fake_success(ev, owner, start, tz, name)
 	_validate_create(start, name, email, tz, answers, consent, idempotency_key, ev)
-	ratelimit.hit("create_booking.email", email.strip().lower(), EMAIL_ATTEMPTS_PER_HOUR)
+	_spam_checks(ev, event_ref, email, form_stamp, captcha)
+	seat = _existing_seat(ev, start, email)
+	if seat and not frappe.db.exists("Scheduler Booking", {"idempotency_key": idempotency_key}):  # a retry replays
+		return _seat_answer(seat, tz)
 	try:
 		result = engine.create(
 			ev,
@@ -469,6 +533,13 @@ def create_booking(
 	except SlotTakenError as exc:
 		_slot_taken_with_slots(exc, ev, start, None)
 		raise
+	except frappe.ValidationError:
+		seat = _existing_seat(ev, start, email)  # a seat taken by a parallel request with the same email
+		if not seat:
+			raise
+		frappe.clear_last_message()
+		frappe.local.response.pop("sched_error", None)
+		return _seat_answer(seat, tz)
 	return _booking_answer(result)
 
 

@@ -36,6 +36,9 @@ class SchedulerSettings(Document):
 		self.consent_text = plain(self.consent_text, 1000, "Consent text", multiline=True)
 		self.embed_allowed_origins = self._origins(self.embed_allowed_origins)
 		self.show_powered_by = 1 if self.show_powered_by else 0
+		self.turnstile_site_key = (self.turnstile_site_key or "").strip()
+		if self.turnstile_site_key and not re.match(r"^[A-Za-z0-9_-]{1,100}$", self.turnstile_site_key):
+			bad(_("The Turnstile site key is not valid."))
 
 	def on_update(self):
 		frappe.cache.delete_value("benchpress_scheduler:settings")

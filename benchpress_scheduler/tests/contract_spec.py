@@ -19,7 +19,7 @@ SPEC = [
 	("public", "get_slots", ("GET", "POST"), "guest", "event_ref: str, month: str, reschedule_token: str = '', preview: int = 0", {"event_ref": REF, "month": "2026-12"}),
 	(
 		"public", "create_booking", ("POST",), "guest",
-		"event_ref: str, start: str, name: str, email: str, tz: str, answers: dict, consent: bool, idempotency_key: str, website: str = ''",
+		"event_ref: str, start: str, name: str, email: str, tz: str, answers: dict, consent: bool, idempotency_key: str, website: str = '', form_stamp: str = '', captcha: str = ''",
 		{"event_ref": REF, "start": START, "name": "Asha Demo", "email": "asha.demo@example.com", "tz": "Asia/Kolkata", "answers": {"company_name": "Demo Co"}, "consent": True, "idempotency_key": IDEM},
 	),
 	("public", "get_booking", ("POST",), "guest", "token: str", {"token": TOKEN}),
@@ -94,7 +94,7 @@ SPEC = [
 GUEST_LIMITS = {
 	"get_public_page": (300, 12000),
 	"get_slots": (100, 6000),
-	"create_booking": (20, 300),
+	"create_booking": (20, 100),
 	"get_booking": (60, None),
 	"reschedule_booking": (20, None),
 	"cancel_booking": (20, None),

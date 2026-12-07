@@ -47,6 +47,12 @@ export interface EventInfo {
   first_month?: string
   last_month?: string
   noindex?: boolean
+  /** Signed by the server when the page loads; sent back with the booking (SEC-04). */
+  form_stamp?: string
+  /** The server refuses a booking sooner than this after the page loaded, so the form waits that long. */
+  min_fill_seconds?: number
+  /** Cloudflare Turnstile site key when the workspace turned the bot check on, else ''. */
+  captcha_site_key?: string
 }
 export interface Owner {
   name: string
@@ -182,6 +188,12 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     answers: {} as Record<string, unknown>,
     consent: false,
     website: '',
+    /** Turnstile answer for this attempt ('' until the widget is solved). Single use: cleared after each send. */
+    captcha: '',
+    /** Bumped after each send that used a Turnstile answer, so the widget gets a fresh one. */
+    captchaRound: 0,
+    /** Date.now() when the page data (and its form stamp) arrived. */
+    pageAt: 0,
     submitting: false,
     fieldErrors: {} as Record<string, string>,
     formError: '' as '' | 'ratelimited' | 'error',
@@ -327,6 +339,7 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
         ...ev,
         questions: (ev.questions || []).map((q: any) => ({ ...q, options: Array.isArray(q.options) ? q.options : [] })),
       }
+      s.pageAt = Date.now()
     } catch (e) {
       if (mine !== initSeq) return
       const st = (e as ApiError).status
@@ -384,6 +397,7 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
       else if (a.length > 1000) e['q:' + q.key] = __('Use 1000 characters or fewer.')
     }
     if (consentText && !s.consent) e.consent = __('Please agree to continue.')
+    if (s.event?.captcha_site_key && !s.captcha) e.captcha = __('Please complete the check, then confirm again.')
     return e
   }
 
@@ -418,6 +432,12 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     s.submitting = true
     s.formError = ''
     const scope = keyScope()
+    // The server refuses a booking sent sooner than min_fill_seconds after the page loaded (SEC-04); a person is
+    // rarely that fast, but a prefilled link can be, so wait out the rest instead of failing.
+    const minMs = s.event?.form_stamp ? (Number(s.event.min_fill_seconds) || 0) * 1000 + 300 : 0
+    const wait = minMs - (Date.now() - s.pageAt)
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+    const captcha = s.captcha
     try {
       const res = await api.post<{ booking: PublicBooking; manage_token: string; ics: string; replayed: boolean }>(
         'public.create_booking',
@@ -431,6 +451,8 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
           consent: !!s.consent,
           idempotency_key: getAttemptKey(scope),
           website: s.website,
+          form_stamp: s.event?.form_stamp || '',
+          captcha,
         },
       )
       clearAttemptKey(scope)
@@ -465,7 +487,7 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
       } else if (code === 'INVALID') {
         const f: Record<string, string> = {}
         for (const k of (err.data?.fields as string[]) || []) {
-          f[k === 'name' || k === 'email' || k === 'consent' ? k : 'q:' + k] = err.messages[0] || __('Please check this field.')
+          f[k === 'name' || k === 'email' || k === 'consent' || k === 'captcha' ? k : 'q:' + k] = err.messages[0] || __('Please check this field.')
         }
         s.fieldErrors = f
         if (!Object.keys(f).length) s.formError = 'error'
@@ -478,6 +500,10 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
       return false
     } finally {
       s.submitting = false
+      if (captcha) {
+        s.captcha = ''
+        s.captchaRound++
+      }
     }
   }
 

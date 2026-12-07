@@ -9,6 +9,7 @@ import { __ } from '@/i18n'
 import { connection } from '@/stores/ui'
 import type { BookingStore } from '@/stores/booking'
 import { safeUrl } from './guestKit'
+import CaptchaCheck from './CaptchaCheck.vue'
 import { zoneText } from '@/stores/booking'
 
 const props = defineProps<{ store: BookingStore }>()
@@ -17,10 +18,10 @@ const emit = defineEmits<{ submit: []; back: [] }>()
 const s = props.store
 // An error goes away as soon as the field is right (not only on blur), so the layout does not jump under a tap.
 watch(
-  () => [s.consent, s.name, s.email, JSON.stringify(s.answers)],
+  () => [s.consent, s.name, s.email, s.captcha, JSON.stringify(s.answers)],
   () => {
     for (const k of Object.keys(s.fieldErrors)) {
-      if (k === 'consent' ? s.consent : !validateOne(k)) delete s.fieldErrors[k]
+      if (k === 'captcha' ? s.captcha : k === 'consent' ? s.consent : !validateOne(k)) delete s.fieldErrors[k]
     }
   },
 )
@@ -225,6 +226,8 @@ defineExpose({ focusFirst })
     <p v-if="privacy" class="text-sm">
       <a :href="privacy" target="_blank" rel="noopener noreferrer" class="link" data-testid="bf-privacy">{{ __('Privacy policy') }}</a>
     </p>
+
+    <CaptchaCheck v-if="s.event?.captcha_site_key" :store="s" :site-key="s.event.captcha_site_key" />
 
     <p v-if="s.formError === 'error'" role="alert" class="rounded-md bg-bc-danger-bg px-3 py-2 text-sm text-bc-danger-ink" data-testid="bf-error">
       {{ __('We could not send your booking. Check your connection and try again. Your answers are kept.') }}

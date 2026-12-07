@@ -152,6 +152,9 @@ class GuestCase(IntegrationTestCase):
 		frappe.local.request_ip = ip or f"10.{secrets.randbelow(250)}.{secrets.randbelow(250)}.{secrets.randbelow(250)}"
 		frappe.local.form_dict = frappe._dict(event_ref=self.ref)
 
+class TestGuestApi(GuestCase):
+	"""The six guest methods (plan section 3.2)."""
+
 	# 1. end to end -----------------------------------------------------------------------------------
 	def test_six_methods_end_to_end(self):
 		page = public.get_public_page(event_ref=f"h/{self.host.slug}")
@@ -383,7 +386,7 @@ class GuestCase(IntegrationTestCase):
 				fn = getattr(fn, "__wrapped__", None)
 			return out
 
-		for name, ip, ref in (("get_public_page", 300, 12000), ("get_slots", 100, 6000), ("create_booking", 20, 300)):
+		for name, ip, ref in (("get_public_page", 300, 12000), ("get_slots", 100, 6000), ("create_booking", 20, 100)):
 			with mock.patch.object(ratelimit, "multiplier", return_value=1):
 				got = {layer["ip_based"]: layer["limit"]() for layer in layers(name)}
 			self.assertEqual(got, {True: ip, False: ref}, name)
@@ -595,3 +598,150 @@ class GuestCase(IntegrationTestCase):
 	def test_exactly_six_guest_methods_in_this_module(self):
 		mine = {n for n, f in vars(public).items() if callable(f) and f in frappe.guest_methods and getattr(f, "__module__", "") == public.__name__}
 		self.assertEqual(mine, {"get_public_page", "get_slots", "create_booking", "get_booking", "reschedule_booking", "cancel_booking"})
+
+
+def weekday_start(days: int, hour: int = 10) -> str:
+	"""start_in() moved forward to a Monday to Friday (the test host's hours are weekdays only)."""
+	while (utcnow() + timedelta(days=days)).weekday() >= 5:
+		days += 1
+	return start_in(days=days, hour=hour)
+
+
+class TestSpamChecks(GuestCase):
+	"""SEC-04: form stamp, minimum fill time, the no-stamp per-IP limit, the per-owner limit, Turnstile, the lower
+	event-link ceiling. SEC-11: the seat answer that does not reveal whether an email holds a seat."""
+
+	def stamp(self, age: float, ref=None):
+		from benchpress_scheduler.engine import antispam
+
+		import time
+
+		return antispam.make_stamp(ref or self.ref, now=time.time() - age)
+
+	def test_the_page_hands_out_a_signed_stamp_bound_to_the_link(self):
+		from benchpress_scheduler.engine import antispam
+
+		page = public.get_public_page(event_ref=self.ref)["event"]
+		self.assertEqual(page["min_fill_seconds"], antispam.MIN_FILL_SECONDS)
+		self.assertEqual(page["captcha_site_key"], "")
+		age = antispam.stamp_age(page["form_stamp"], self.ref)
+		self.assertIsNotNone(age)
+		self.assertLess(age, 5)
+		self.assertIsNone(antispam.stamp_age(page["form_stamp"], "h/t12-t14a/other"))  # another link
+		ts, sig = page["form_stamp"].split(".")
+		self.assertIsNone(antispam.stamp_age(f"{int(ts) - 100}.{sig}", self.ref))  # a changed time
+		self.assertIsNone(antispam.stamp_age(self.stamp(2 * 86400), self.ref))  # older than a day
+		self.assertIsNone(antispam.stamp_age("", self.ref))
+
+	def test_a_booking_sooner_than_the_minimum_fill_time_is_refused(self):
+		self.fails("INVALID", public.create_booking, **self.args(form_stamp=self.stamp(0.5)))
+		self.assertEqual(frappe.db.count("Scheduler Booking", {"event_type": self.ev.name}), 0)
+		out = self.create(form_stamp=self.stamp(3))
+		self.assertEqual(out["booking"]["status"], "Confirmed")
+
+	def args(self, **kw):
+		a = dict(event_ref=self.ref, start=weekday_start(4), name="Demo Invitee", email=uniq_email(), tz="Europe/Berlin",
+			answers={}, consent=True, idempotency_key=idem())
+		a.update(kw)
+		return a
+
+	def test_without_a_valid_stamp_a_request_counts_on_a_tighter_per_ip_limit(self):
+		self.as_request("POST", ip="10.77.0.1")
+		seen = []
+		real = ratelimit.hit
+
+		def spy(scope, subject_token, limit, *a, **k):
+			seen.append((scope, subject_token, limit))
+			return real(scope, subject_token, limit, *a, **k)
+
+		with mock.patch.object(ratelimit, "hit", side_effect=spy), mock.patch.object(ratelimit, "multiplier", return_value=1):
+			self.create(start=weekday_start(5, 10))
+			self.assertIn(("create_booking.no_stamp_ip", "10.77.0.1", 10), seen)
+			seen.clear()
+			self.create(start=weekday_start(5, 11), form_stamp=self.stamp(10))
+			self.assertNotIn("create_booking.no_stamp_ip", [s[0] for s in seen])
+			self.assertIn("create_booking.email", [s[0] for s in seen])
+
+	def test_one_email_books_one_owner_at_most_five_times_a_day(self):
+		from benchpress_scheduler.engine import antispam
+
+		email = uniq_email()
+		self.create(email=email, start=weekday_start(4))
+		self.create(email=email, start=weekday_start(4, 14))
+		self.assertEqual(antispam.bookings_with_owner_today(self.ev, email.upper()), 2)
+		self.assertEqual(antispam.bookings_with_owner_today(self.ev, uniq_email()), 0)
+		with mock.patch.object(antispam, "bookings_with_owner_today", return_value=5), mock.patch.object(ratelimit, "multiplier", return_value=1):
+			self.fails("RATE_LIMITED", public.create_booking, **self.args(email=email, start=weekday_start(5)))
+
+	def test_the_event_link_ceiling_is_100_an_hour(self):
+		self.assertEqual(public.CREATE_PER_EVENT_REF, 100)
+
+	def turnstile(self, site_key="1x00000000000000000000AA", secret="1x0000000000000000000000000000000AA"):
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("Scheduler Settings")
+		doc.turnstile_site_key = site_key
+		doc.turnstile_secret_key = secret
+		doc.save(ignore_permissions=True)
+
+		def off():
+			frappe.set_user("Administrator")
+			d = frappe.get_doc("Scheduler Settings")
+			d.turnstile_site_key, d.turnstile_secret_key = "", ""
+			d.save(ignore_permissions=True)
+			frappe.db.commit()  # nosemgrep
+
+		self.addCleanup(off)
+		frappe.db.commit()  # nosemgrep
+		frappe.set_user("Guest")
+
+	def test_turnstile_when_its_keys_are_set(self):
+		import responses
+
+		from benchpress_scheduler.engine import antispam
+
+		self.turnstile()
+		self.assertEqual(public.get_public_page(event_ref=self.ref)["event"]["captcha_site_key"], "1x00000000000000000000AA")
+		with responses.RequestsMock() as rs:
+			# no answer: refused before any counter, nothing stored, Cloudflare not asked
+			self.fails("INVALID", public.create_booking, **self.args())
+			self.assertEqual(frappe.local.response["sched_error"]["data"]["fields"], ["captcha"])
+			rs.add(responses.POST, antispam.TURNSTILE_VERIFY_URL, json={"success": False, "error-codes": ["invalid-input-response"]})
+			self.fails("INVALID", public.create_booking, **self.args(captcha="FAKE-BAD-ANSWER"))
+			rs.replace(responses.POST, antispam.TURNSTILE_VERIFY_URL, json={"success": True})
+			out = self.create(captcha="XXXX.DUMMY.TOKEN.XXXX", start=weekday_start(7))
+			self.assertEqual(out["booking"]["status"], "Confirmed")
+			sent = rs.calls[-1].request.body
+			self.assertIn("secret=1x0000000000000000000000000000000AA", sent)
+			self.assertIn("response=XXXX.DUMMY.TOKEN.XXXX", sent)
+			rs.replace(responses.POST, antispam.TURNSTILE_VERIFY_URL, status=500, body="down")
+			self.fails("INVALID", public.create_booking, **self.args(captcha="XXXX.DUMMY.TOKEN.XXXX"))  # fail closed
+		self.assertEqual(frappe.db.count("Scheduler Booking", {"event_type": self.ev.name}), 1)
+		# a site key without a secret leaves the check off
+		self.turnstile(secret="")
+		self.assertEqual(antispam.captcha_site_key(), "")
+
+	def test_an_email_that_holds_a_seat_gets_the_same_answer_as_a_new_booking(self):
+		"""SEC-11: no "you already have a seat" for a guest; the answer has the shape of a new booking."""
+		frappe.set_user("Administrator")
+		group = make_event(host=self.host.name, kind="Group", seats=5)
+		frappe.db.commit()  # nosemgrep
+		frappe.set_user("Guest")
+		ref, start, email = group.route_key, weekday_start(8), uniq_email()
+		first = self.create(ref=ref, start=start, email=email)
+		other = self.create(ref=ref, start=start)  # a new seat for another email
+		again = self.create(ref=ref, start=start, email=email.upper(), tz="Asia/Kolkata")
+		self.assertEqual(keys_of(again), keys_of(other))
+		self.assertEqual((again["replayed"], again["booking"]["status"]), (False, "Confirmed"))
+		self.assertEqual(again["booking"]["invitee_tz"], "Asia/Kolkata")
+		self.assertNotIn(again["booking"]["uid"], (first["booking"]["uid"], other["booking"]["uid"]))
+		self.assertEqual(len(again["manage_token"]), 43)
+		self.assertTrue(again["ics"].startswith("BEGIN:VCALENDAR"))
+		self.assertNotIn(first["booking"]["uid"], again["ics"])
+		self.assertEqual(frappe.db.count("Scheduler Booking", {"event_type": group.name}), 2)
+		self.fails("NOT_FOUND", public.get_booking, token=again["manage_token"])
+		self.assertEqual(public.get_booking(token=first["manage_token"])["booking"]["uid"], first["booking"]["uid"])
+		# the same request repeated with its own key is still a replay
+		key = idem()
+		self.create(ref=ref, start=weekday_start(8, 14), email=email, idempotency_key=key)
+		replay = self.create(ref=ref, start=weekday_start(8, 14), email=email, idempotency_key=key)
+		self.assertTrue(replay["replayed"])

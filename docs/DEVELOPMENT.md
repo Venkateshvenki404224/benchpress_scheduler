@@ -29,7 +29,7 @@
 -   **Vue 3 with frappe-ui and Reka UI.** Reka UI is headless, so behaviour and accessibility come from it and the look is the app's own Tailwind styling. The built frontend is part of the repository, so installing needs no build step. No CDN scripts.
 -   **Two shells:** the host app at `/scheduler` and the public pages at `/book`. The embed route can only be framed by the sites you list; everything else refuses to be framed.
 -   **Time is UTC in the database;** slots are computed in the host's zone with the IANA database, so daylight saving is handled. Double bookings are prevented with locks and a database backstop.
--   **Private by default:** secrets live in Password fields, webhooks are signed, rate limits guard every public method, and the app loads no scripts from outside.
+-   **Private by default:** secrets live in Password fields, webhooks are signed, rate limits and a signed form stamp guard every public method, and the app loads no scripts from outside (unless a System Manager turns on the optional Cloudflare Turnstile bot check, see OPERATIONS.md).
 -   **Tests:** the Python suite (`benchpress_scheduler/tests`) covers the engine, API, permissions, integrations and demo loader, and Vitest covers frontend units. The browser end-to-end specs (Playwright: host app, guest pages, phone widths, embed, the full demo story) are kept outside this repository.
 
 ## Roles

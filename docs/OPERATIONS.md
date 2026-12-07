@@ -25,6 +25,10 @@
   pages can be framed only by this site, the host app and booking pages by nobody, the embed only by **Allowed
   websites**. `/scheduler` and `/book` also get a script policy (`script-src 'self'` plus a per-request nonce). Your
   proxy must pass `X-Forwarded-Proto` for HSTS to be sent; you can also set HSTS at the proxy instead.
+- **Hosts are Website Users.** Hosts and Scheduler Admins sign in to `/scheduler` only and are Frappe Website Users,
+  so they cannot call Frappe's generic Desk API, see tracebacks, or upload SVG or other script-capable files (photos
+  and logos are PNG, JPG or GIF). Give someone System Manager only if they need Desk. After updating, run
+  `bench --site your-site.example.com migrate` so existing hosts are moved.
 - **Developer mode off in production.** With `developer_mode` on, Frappe logs every error with its local variables, which
   can include customer data. Keep it off. Demo data always needs `scheduler_allow_demo` in the site's own config (developer mode is not
   enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`

@@ -1,1 +1,2 @@
 benchpress_scheduler.patches.canonical_time_zones
+benchpress_scheduler.patches.hosts_are_website_users

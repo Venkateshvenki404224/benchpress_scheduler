@@ -24,8 +24,8 @@ function set<K extends keyof ProfileData>(k: K, v: ProfileData[K]) {
 async function onFile(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0]
   if (!f) return
-  if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type) || f.size > 2 * 1024 * 1024) {
-    toast.error(__('Choose a PNG, JPG or WebP image under 2 MB.'))
+  if (!/^image\/(png|jpe?g|gif)$/.test(f.type) || f.size > 2 * 1024 * 1024) {
+    toast.error(__('Choose a PNG, JPG or GIF image under 2 MB.'))
     return
   }
   uploading.value = true
@@ -61,7 +61,7 @@ async function onFile(e: Event) {
           {{ uploading ? __('Uploading') : model.photo ? __('Change photo') : __('Upload photo') }}
         </button>
         <button v-if="model.photo" type="button" class="btn btn-outline btn-sm min-h-11" data-testid="photo-remove" @click="set('photo', '')">{{ __('Remove') }}</button>
-        <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" tabindex="-1" :aria-label="__('Photo file')" data-testid="photo-file" @change="onFile" />
+        <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif" class="sr-only" tabindex="-1" :aria-label="__('Photo file')" data-testid="photo-file" @change="onFile" />
       </div>
     </div>
     <div class="grid gap-3 sm:grid-cols-2">

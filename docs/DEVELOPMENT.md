@@ -42,4 +42,4 @@
 | **Team manager** | A host marked as manager of a team: also edits the team's name and description and its event types, and sees the team's bookings and reports. Only an admin adds or removes members or changes who is a manager |
 | **Invitee** | Needs no login. Books, reschedules and cancels from the page and from secret links in their email |
 
-A host needs a host profile as well as the role: inviting someone from **People** creates both. System Managers keep Desk. Nobody else is sent there.
+A host needs a host profile as well as the role: inviting someone from **People** creates both. System Managers keep Desk. Nobody else is sent there. Hosts and Scheduler Admins are Frappe *Website Users* (the two app roles have no Desk access), so they do not get Frappe's generic Desk API (the user list, Notes, ToDos), error tracebacks, or uploads other than PNG, JPG, GIF, PDF and office files; a user who also has System Manager stays a System User. The patch `hosts_are_website_users` moves existing hosts on migrate.

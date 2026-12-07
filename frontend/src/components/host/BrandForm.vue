@@ -39,12 +39,12 @@ function set<K extends keyof BrandData>(k: K, v: BrandData[K]) {
   model.value = { ...model.value, [k]: v }
 }
 
-const IMAGE = /^image\/(png|jpe?g|webp|gif)$/
-const ICON = /^image\/(png|jpe?g|webp|gif|x-icon|vnd\.microsoft\.icon)$/
+const IMAGE = /^image\/(png|jpe?g|gif)$/
+const ICON = IMAGE
 const slots = [
-  { key: 'logo' as const, label: () => __('Logo'), help: () => __('Shown in the header and on booking pages.'), icon: 'lucide-image', accept: 'image/png,image/jpeg,image/webp,image/gif', ok: IMAGE },
-  { key: 'logo_dark' as const, label: () => __('Dark logo'), help: () => __('Used on dark backgrounds. Optional.'), icon: 'lucide-moon', accept: 'image/png,image/jpeg,image/webp,image/gif', ok: IMAGE },
-  { key: 'favicon' as const, label: () => __('Favicon'), help: () => __('A small square image for the browser tab.'), icon: 'lucide-badge', accept: 'image/png,image/jpeg,image/webp,image/gif,image/x-icon', ok: ICON },
+  { key: 'logo' as const, label: () => __('Logo'), help: () => __('Shown in the header and on booking pages.'), icon: 'lucide-image', accept: 'image/png,image/jpeg,image/gif', ok: IMAGE },
+  { key: 'logo_dark' as const, label: () => __('Dark logo'), help: () => __('Used on dark backgrounds. Optional.'), icon: 'lucide-moon', accept: 'image/png,image/jpeg,image/gif', ok: IMAGE },
+  { key: 'favicon' as const, label: () => __('Favicon'), help: () => __('A small square image for the browser tab.'), icon: 'lucide-badge', accept: 'image/png,image/jpeg,image/gif', ok: ICON },
 ]
 const uploading = ref<string | null>(null)
 const inputs = ref<Record<string, HTMLInputElement | null>>({})
@@ -54,7 +54,7 @@ async function onFile(slot: (typeof slots)[number], e: Event) {
   const f = el.files?.[0]
   if (!f) return
   if (!slot.ok.test(f.type) || f.size > 2 * 1024 * 1024) {
-    toast.error(__('Choose a PNG, JPG or WebP image under 2 MB.'))
+    toast.error(__('Choose a PNG, JPG or GIF image under 2 MB.'))
     el.value = ''
     return
   }

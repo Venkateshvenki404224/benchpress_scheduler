@@ -25,11 +25,13 @@ def _run():
 
 
 def ensure_roles():
+	"""The two app roles exist, are enabled and have no Desk access (SEC-09): a user who has only these is a Website
+	User. Frappe decides the user type from the roles each time a user is saved."""
 	for name in ROLES:
 		if frappe.db.exists("Role", name):
 			doc = frappe.get_doc("Role", name)
 			changed = False
-			for field, value in (("desk_access", 1), ("disabled", 0)):
+			for field, value in (("desk_access", 0), ("disabled", 0)):
 				if doc.get(field) != value:
 					doc.set(field, value)
 					changed = True
@@ -37,8 +39,24 @@ def ensure_roles():
 				doc.save(ignore_permissions=True)
 		else:
 			frappe.get_doc(
-				{"doctype": "Role", "role_name": name, "desk_access": 1, "is_custom": 1}
+				{"doctype": "Role", "role_name": name, "desk_access": 0, "is_custom": 1}
 			).insert(ignore_permissions=True)
+
+
+def refresh_user_types() -> int:
+	"""Move System Users whose roles give no Desk access (hosts, Scheduler Admins) to Website User. Returns how many."""
+	names = frappe.get_all("Has Role", filters={"parenttype": "User", "role": ("in", ROLES)}, pluck="parent", distinct=True)
+	moved = 0
+	for name in names:
+		if name in ("Administrator", "Guest") or frappe.db.get_value("User", name, "user_type") != "System User":
+			continue
+		user = frappe.get_doc("User", name)
+		if user.has_desk_access():
+			continue
+		frappe.db.set_value("User", name, "user_type", "Website User", update_modified=False)
+		frappe.clear_cache(user=name)
+		moved += 1
+	return moved
 
 
 def ensure_system_defaults():

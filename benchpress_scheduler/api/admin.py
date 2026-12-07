@@ -301,7 +301,7 @@ def invite_host(email: str, full_name: str, timezone: str):
 			"first_name": name,
 			"enabled": 1,
 			"send_welcome_email": 0,
-			"user_type": "System User",
+			"user_type": "Website User",  # SEC-09: a host never uses Desk
 			"roles": [{"role": HOST_ROLE}],
 		}
 	)

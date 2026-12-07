@@ -63,7 +63,9 @@ onMounted(async () => {
       toast.error(errorMessage(e))
     }
   }
-  if (route.query.oauth === 'error') toast.error(String(route.query.reason || __('The sign-in did not finish.')))
+  // The server sends oauth=failed (api/oauth.py). The text is fixed: a crafted link must not put its own words in a
+  // trusted toast (SEC-12), so nothing from the address is shown.
+  if (route.query.oauth === 'failed') toast.error(__('The sign-in did not finish.'))
   if (route.query.gmail || route.query.oauth) router.replace({ path: route.path })
   await load()
 })

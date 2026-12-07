@@ -34,7 +34,7 @@ from frappe.utils.password import get_decrypted_password
 from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine.validation import utcnow
 from benchpress_scheduler.integrations import busy, locks, state
-from benchpress_scheduler.integrations.base import ProviderError, error_for_response, redact_text
+from benchpress_scheduler.integrations.base import ProviderError, error_for_response, log_error_redacted, redact_text
 
 CONNECTION = "Scheduler Connection"
 BOOKING = "Scheduler Booking"
@@ -115,6 +115,9 @@ def save_client(client_id: str, client_secret: str) -> None:
 			frappe.db.set_value(
 				CONNECTION, name, {"status": "Needs reauth", "status_reason": "The Google client settings changed. Connect again."}
 			)
+		from benchpress_scheduler.notify import connection
+
+		frappe.db.after_commit.add(connection.queue_check)  # R-06: every host is told once
 
 
 def _upsert_connected_app(client_id: str, client_secret: str) -> None:
@@ -299,7 +302,17 @@ def save_connection(user: str, tokens: dict) -> str:
 		)
 	doc.flags.ignore_permissions = True  # plan 8.2: no role has DocType rights on Scheduler Connection
 	doc.save() if name else doc.insert()
+	if doc.scope == "Host":
+		_after_reconnect(doc.name)
 	return doc.name
+
+
+def _after_reconnect(conn_name: str) -> None:
+	"""R-06: calendar jobs that failed while the connection was broken run again once this save is committed."""
+	try:
+		frappe.enqueue("benchpress_scheduler.notify.connection.restored", queue="short", enqueue_after_commit=True, name=conn_name)
+	except Exception:
+		log_error_redacted("Scheduler: could not queue the re-send after a reconnect")
 
 
 def set_status(conn_name: str, status: str, reason: str = "") -> None:
@@ -308,6 +321,10 @@ def set_status(conn_name: str, status: str, reason: str = "") -> None:
 		values["last_error"] = values["status_reason"]
 	frappe.db.set_value(CONNECTION, conn_name, values)
 	frappe.db.commit()  # nosemgrep
+	if status != "Active":
+		from benchpress_scheduler.notify import connection
+
+		connection.queue_check()  # R-06: tell the host once
 
 
 def mark_verified(conn_name: str, account_label: str | None = None) -> None:

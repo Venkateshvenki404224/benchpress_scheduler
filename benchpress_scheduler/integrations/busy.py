@@ -100,7 +100,9 @@ def _get_busy(hosts: list, start: datetime, end: datetime) -> dict:
 			continue
 		provider = conn["provider"]
 		if conn.get("status") == "Needs reauth":
-			continue  # nothing to ask; slots fall back to the host's own bookings
+			# Nothing to ask. Decision (R-06, docs/OPERATIONS.md): slots stay open on the host's own bookings rather
+			# than closing every booking link; the host is mailed once and the dashboards warn until they reconnect.
+			continue
 		key = _key(host, provider, start, end)
 		cached = _from_cache(key)
 		if cached == "fail":

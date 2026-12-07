@@ -407,3 +407,92 @@ class TestR09MailAfterSetup(m.MailCase):
 		self.default_account()  # inserts and commits: the hook runs after the commit
 		methods = [c.args[0] for c in frappe.enqueue.call_args_list if c.args]
 		self.assertIn("benchpress_scheduler.notify.delivery.requeue_for_mail_setup", methods)
+
+
+# --------------------------------------------------------------------------- R-06, R-14: a broken calendar, a stopped scheduler
+
+
+class TestR06R14Warnings(g.GoogleCase):
+	def setUp(self):
+		super().setUp()
+		self.conn = self.connect()
+		self.outgoing_account()
+
+	def outgoing_account(self):
+		"""A default outgoing account of our own (CI has none); the site's own default comes back afterwards."""
+		site_default = frappe.db.get_value("Email Account", {"default_outgoing": 1}, "name")
+		doc = frappe.get_doc(
+			{"doctype": "Email Account", "email_account_name": "RELB outgoing", "email_id": "relb.outgoing@example.com",
+			 "enable_outgoing": 1, "default_outgoing": 1, "smtp_server": "localhost", "no_smtp_authentication": 1,
+			 "awaiting_password": 0}
+		).insert(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep
+		frappe.local.outgoing_email_account = {}
+
+		def restore():
+			frappe.db.rollback()
+			frappe.delete_doc("Email Account", doc.name, force=True, ignore_permissions=True)
+			if site_default and frappe.db.exists("Email Account", site_default):
+				frappe.db.set_value("Email Account", site_default, "default_outgoing", 1)
+			for n in frappe.get_all("Email Queue", filters={"reference_doctype": "Scheduler Connection"}, pluck="name"):
+				frappe.delete_doc("Email Queue", n, force=True, ignore_permissions=True)
+			frappe.local.outgoing_email_account = {}
+			frappe.db.commit()  # nosemgrep
+
+		self.addCleanup(restore)
+
+	def reconnect_mails(self):
+		return frappe.get_all(
+			"Email Queue", filters={"reference_doctype": "Scheduler Connection", "reference_name": self.conn}, fields=["name", "message"]
+		)
+
+	def test_the_host_is_mailed_once_when_the_calendar_connection_breaks(self):
+		google.set_status(self.conn, "Needs reauth", "Google no longer accepts the saved connection.")
+		self.assertIn("sched-connection-check", [k.get("job_id") for k in [c.kwargs for c in frappe.enqueue.call_args_list]])
+		from benchpress_scheduler.notify import connection
+
+		self.assertEqual(connection.check_connections()["mailed"], 1)
+		self.assertEqual(connection.check_connections()["mailed"], 0)  # once per break
+		mails = self.reconnect_mails()
+		self.assertEqual(len(mails), 1)
+		self.assertIn("Connect your Google account again", mails[0].message)
+		self.assertIn("/scheduler/integrations", mails[0].message)
+		to = frappe.get_all("Email Queue Recipient", filters={"parent": mails[0].name}, pluck="recipient")
+		self.assertEqual(to, [g.HOST_USER])
+
+	def test_the_host_and_the_admin_are_warned_on_the_dashboard_and_in_health(self):
+		google.set_status(self.conn, "Needs reauth", "Google no longer accepts the saved connection.")
+		health = admin_api.get_health()
+		self.assertIn(self.host.name, [c["host"] for c in health["calendars_to_reconnect"]])
+		admin = host_api.get_dashboard()  # Administrator has no host profile
+		self.assertIn("calendars_need_reconnect", admin["warnings"])
+		self.assertIn(self.host.display_name, [c["display_name"] for c in admin["alerts"]["calendars_to_reconnect"]])
+		self.as_user(g.HOST_USER)
+		mine = host_api.get_dashboard()
+		self.assertIn("calendar_needs_reconnect", mine["warnings"])
+		self.assertEqual(mine["alerts"]["calendar_provider"], "Google")
+		self.assertNotIn("calendars_need_reconnect", mine["warnings"])
+
+	def test_reconnecting_re_queues_the_calendar_jobs_that_failed(self):
+		from benchpress_scheduler.notify import connection
+
+		google.set_status(self.conn, "Needs reauth", "Google no longer accepts the saved connection.")
+		job = self.make_job("calendar", provider="Google", action="created")
+		runner.run_job(job)
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Failed")
+		connection.check_connections()
+		frappe.enqueue.reset_mock()
+		self.conn = self.connect()  # the host connects again
+		restore = [c for c in frappe.enqueue.call_args_list if c.args and c.args[0] == "benchpress_scheduler.notify.connection.restored"]
+		self.assertEqual(len(restore), 1)
+		self.assertEqual(connection.restored(restore[0].kwargs["name"]), [job])
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Queued")
+		self.assertIsNone(frappe.db.get_value("Scheduler Connection", self.conn, "reauth_notified_at_utc"))
+
+	def test_a_stopped_scheduler_warns_admins_only(self):
+		from benchpress_scheduler.jobs import health
+
+		with mock.patch.object(health, "scheduler_enabled", return_value=False):
+			self.assertIn("scheduler_off", host_api.get_dashboard()["warnings"])
+			self.as_user(g.HOST_USER)
+			self.assertNotIn("scheduler_off", host_api.get_dashboard()["warnings"])

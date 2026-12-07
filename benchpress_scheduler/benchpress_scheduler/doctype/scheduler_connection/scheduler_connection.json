@@ -120,6 +120,13 @@
    "label": "Last error"
   },
   {
+   "fieldname": "reauth_notified_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Reconnect mail sent at (UTC)",
+   "read_only": 1,
+   "description": "Set when the host was mailed that this connection broke; cleared when it works again."
+  },
+  {
    "fieldname": "cal_sb",
    "fieldtype": "Section Break",
    "label": "Calendars"
@@ -149,6 +156,7 @@
   "status_reason",
   "verified_at_utc",
   "last_error",
+  "reauth_notified_at_utc",
   "cal_sb",
   "calendars"
  ],

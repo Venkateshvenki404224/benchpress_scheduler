@@ -6,6 +6,7 @@ performance test bulk-inserts 50,000 bookings (marker t37.perf) and deletes them
 
 import csv
 import io
+import os
 import time
 from datetime import timedelta
 from unittest import mock
@@ -19,7 +20,8 @@ from benchpress_scheduler.engine.validation import utcnow
 from benchpress_scheduler.tests import factory
 
 PERF_ROWS = 50_000
-PERF_BUDGET_S = 0.3
+PERF_BUDGET_S = 0.5  # a development machine (measured: 0.26 s for the slowest of the four calls)
+PERF_BUDGET_CI_S = 1.0  # a shared CI runner (the environment variable CI is set)
 
 
 def insert_booking(event, host, start, *, status="Confirmed", minutes=30, tag="x", no_show=0, **kw):
@@ -321,30 +323,71 @@ class TestApiReports(IntegrationTestCase):
 
 	# -- performance -----------------------------------------------------------------------------------
 
-	def test_fifty_thousand_bookings_under_300ms(self):
+	def test_fifty_thousand_bookings_stay_fast(self):
+		"""Reports at 50,000 bookings in the period, checked three ways, so that a slow shared machine cannot fail it
+		and a real regression cannot pass:
+
+		1. the number of queries is the same as with a handful of bookings (no per-booking loop);
+		2. the query plan of the per-host table starts from the bookings of the period, not from every host row;
+		3. the time of an uncached call, best of three, under a budget: 0.5 s on a development machine and 1 s when
+		   CI is set. GitHub's shared runners are slower and vary from run to run (the old single 300 ms limit
+		   failed there at 0.303 s with nothing changed); 1 s is the line the performance audit drew for "slow".
+
+		The 60 second result cache (P-09) is cleared before every timed call: this measures the computation."""
+		small = {}
+		for who in ("admin", "host_a", "manager"):
+			as_user(self.w.emails[who])
+			small[who] = _queries(lambda: api.get_report(period="last_30"))[0]
 		_bulk_insert(self.w.event_a.name, [self.w.host_a.name, self.w.host_b.name, self.w.host_m.name], self.now)
 		try:
-			for user, kw in (
-				(self.w.emails["admin"], {}),
-				(self.w.emails["host_a"], {}),
-				(self.w.emails["manager"], {"period": "last_90"}),
-				(self.w.emails["admin"], {"period": "this_year"}),
-			):
+			for who, kw in (("admin", {}), ("host_a", {}), ("manager", {"period": "last_90"}), ("admin", {"period": "this_year"})):
+				user = self.w.emails[who]
 				as_user(user)
-				api.get_report(**({"period": "last_30"} | kw))  # warm the caches (host lookup, zone)
+				args = {"period": "last_30"} | kw
+				api.get_report(**args)  # warm the caches (host lookup, zone)
 				took = None
 				for _ in range(3):  # best of three: one slow sample on a shared machine is noise, a slow query is slow every time
+					api.report_cache.clear()
 					t0 = time.perf_counter()
-					rep = api.get_report(**({"period": "last_30"} | kw))
+					rep = api.get_report(**args)
 					took = min(took or 1e9, time.perf_counter() - t0)
 				print(f"get_report {user}: {took * 1000:.0f} ms, total {rep['kpis']['total']['value']}")
-				self.assertLess(took, PERF_BUDGET_S, user)
+				self.assertLess(took, _perf_budget(), user)
+				# 1. no per-booking loop
+				n, log = _queries(lambda: api.get_report(**args))
+				self.assertLessEqual(n, small[who] + 2, f"{who}: {n} queries at 50,000 bookings, {small[who]} with a few")
+				# 2. the plans
+				for sql, values in log:
+					if "tabScheduler Booking" not in sql or not sql.lstrip().lower().startswith("select"):
+						continue
+					plan = frappe.db.sql("explain " + sql, values, as_dict=True)
+					if "straight_join" in sql:
+						self.assertEqual(plan[0].table, "tabScheduler Booking", f"{who}: per-host table must start from the bookings")
 			as_user(self.w.emails["admin"])
 			rep = api.get_report(period="last_90", event_type=self.w.event_a.name)
 			self.assertGreaterEqual(rep["kpis"]["total"]["value"], PERF_ROWS)
 		finally:
 			frappe.set_user("Administrator")
 			_drop_perf()
+
+
+def _perf_budget() -> float:
+	return PERF_BUDGET_CI_S if os.environ.get("CI") else PERF_BUDGET_S
+
+
+def _queries(fn) -> tuple[int, list]:
+	"""Run `fn` with the report cache cleared; return how many SQL statements it ran and their (sql, values)."""
+	api.report_cache.clear()
+	log = []
+	real = frappe.db.sql
+
+	def counted(query, values=(), *a, **kw):
+		log.append((str(query), values))
+		return real(query, values, *a, **kw)
+
+	with mock.patch.object(frappe.db, "sql", counted):
+		fn()
+	return len(log), log
 
 
 PERF_TAG = f"{factory.PREFIX}.perf"
@@ -376,10 +419,12 @@ def _bulk_insert(event, real_hosts, now):
 		hrows.append((f"perfh{i:07d}", stamp, stamp, "Administrator", "Administrator", 0, 1, uid, "hosts", "Scheduler Booking", hosts[i % len(hosts)], "Organizer"))
 	frappe.db.bulk_insert("Scheduler Booking", cols, rows, chunk_size=5000)
 	frappe.db.bulk_insert("Scheduler Booking Host", hcols, hrows, chunk_size=5000)
+	api.report_cache.clear()  # rows written without the document events
 	frappe.db.commit()  # nosemgrep
 
 
 def _drop_perf():
 	frappe.db.delete("Scheduler Booking Host", {"parent": ("like", "bk_perf%")})
 	frappe.db.delete("Scheduler Booking", {"invitee_email": ("like", f"{PERF_TAG}%")})
+	api.report_cache.clear()
 	frappe.db.commit()  # nosemgrep

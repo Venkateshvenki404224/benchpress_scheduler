@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One event type as a card (design notes 4.3): colour bar, title, "30 min · One-on-one", link line with Copy link,
-// footer with the active switch and a menu (Edit, Duplicate, Preview, Delete). Off cards are muted with an "Off" badge.
+// footer with the active switch (labelled On or Off, as it stands) and a menu (Edit, Duplicate, Preview, Delete). Off cards are muted with an "Off" badge.
 import { __ } from '@/i18n'
 import { computed } from 'vue'
 import { UiMenu, UiSwitch, type UiMenuGroup } from '@/components/ui'
@@ -58,7 +58,7 @@ const groups = computed<UiMenuGroup[]>(() => [
     <div class="flex items-center justify-between gap-2 border-t border-line px-4 py-1">
       <UiSwitch
         :model-value="active"
-        :label="__('On')"
+        :label="active ? __('On') : __('Off')"
         :disabled="busy"
         :aria-label="__('Active')"
         :data-testid="'active-' + row.name"

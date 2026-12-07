@@ -5,7 +5,7 @@
 
 <p><strong>Self-hosted scheduling for teams. Booking links, team round robin, reminders and reports, on your own Frappe site.</strong></p>
 
-<a href="https://github.com/Venkateshvenki404224/benchpress"><img src=".github/built-by-benchpress.png" alt="Built by Benchpress" height="28" /></a>
+<a href="https://github.com/Venkateshvenki404224/benchpress"><img src=".github/built-for-benchpress.png" alt="Built for Benchpress" height="28" /></a>
 
 <p>
   <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki"><strong>User guide</strong></a> ·

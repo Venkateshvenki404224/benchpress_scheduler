@@ -80,3 +80,36 @@ describe('colour and url helpers', () => {
     expect(safeUrl('/files/a.png')).toBe('/files/a.png')
   })
 })
+
+describe('zone picker', () => {
+  it('Escape closes the search even before the list has loaded', async () => {
+    const { default: ZonePicker } = await import('./ZonePicker.vue')
+    const w = mount(ZonePicker, { props: { tz: 'Europe/Paris', hour12: false }, attachTo: document.body })
+    await w.get('[data-testid=zone-change]').trigger('click')
+    await w.vm.$nextTick()
+    await w.vm.$nextTick()
+    // The row itself has the focus at once: the key is not lost while the searchable list is fetched.
+    const row = document.activeElement as HTMLElement
+    expect(row.getAttribute('tabindex')).toBe('-1')
+    expect(w.find('[data-testid=zone-line]').exists()).toBe(false)
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await w.vm.$nextTick()
+    expect(w.get('[data-testid=zone-line]').text()).toContain('Paris')
+    expect(w.emitted('update:tz')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('keys pressed before the list is on screen reach the search box', async () => {
+    const { default: ZonePicker } = await import('./ZonePicker.vue')
+    const w = mount(ZonePicker, { props: { tz: 'Europe/Paris', hour12: false }, attachTo: document.body })
+    await w.get('[data-testid=zone-change]').trigger('click')
+    await w.vm.$nextTick()
+    await w.vm.$nextTick()
+    const row = document.activeElement as HTMLElement
+    for (const key of ['K', 'o', 'x', 'Backspace', 'l']) row.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await vi.waitFor(() => expect(w.find('input').exists()).toBe(true), { timeout: 3000 })
+    await vi.waitFor(() => expect((w.find('input').element as HTMLInputElement).value).toBe('Kol'), { timeout: 3000 })
+    expect(document.activeElement).toBe(w.find('input').element)
+    w.unmount()
+  })
+})

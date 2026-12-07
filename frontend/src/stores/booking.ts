@@ -321,8 +321,15 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
   async function init(): Promise<void> {
     const mine = ++initSeq
     s.state = 'loading'
+    // P-08: ask for the slots while the page details are still on their way, instead of one call after the other.
+    // The month is the one the page will almost always start on (a prefilled month, else this month); the call is
+    // shared with `loadMonth(start)` below. When the page starts on another month (the notice period runs past
+    // the end of this month) this one call was not needed, and nothing else changes.
+    const early = parsePrefill(search, []).month || new Date().toISOString().slice(0, 7)
+    const pageCall = api.get<any>('public.get_public_page', { event_ref: s.eventRef, preview: s.preview })
+    if (MONTH_RE.test(early)) void loadMonth(early)
     try {
-      const page = await api.get<any>('public.get_public_page', { event_ref: s.eventRef, preview: s.preview })
+      const page = await pageCall
       if (mine !== initSeq) return
       const ev = page?.event
       const who = page?.host || page?.team

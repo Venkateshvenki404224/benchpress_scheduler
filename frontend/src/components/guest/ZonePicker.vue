@@ -1,12 +1,17 @@
 <script setup lang="ts">
 // One row: globe, "Asia/Kolkata (IST)", Change, and a small 12/24 hour toggle (reka-ui ToggleGroup). Change swaps the
 // row for a searchable list (UiCombobox). Both only change what is shown; no server call.
-import { computed, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
-import { UiCombobox, type UiComboOption } from '@/components/ui'
+import type { UiComboOption } from '@/components/ui'
 import { __ } from '@/i18n'
 import { zoneAbbr, zoneText } from '@/stores/booking'
 import { canonicalZone, LEGACY_ZONES, ZONE_WORDS } from '@/lib/zones'
+
+// P-08: the searchable list is fetched when the visitor reaches for Change (pointer over it, focus, touch), not with
+// the booking page: most visitors never open it.
+const loadCombobox = () => import('@/components/ui/UiCombobox.vue')
+const UiCombobox = defineAsyncComponent(loadCombobox)
 
 const props = defineProps<{ tz: string; hour12: boolean }>()
 const emit = defineEmits<{ 'update:tz': [string]; 'update:hour12': [boolean] }>()
@@ -50,10 +55,40 @@ const filter = (o: UiComboOption, q: string) => {
 
 const current = computed(() => zoneText(props.tz))
 
+// Keys pressed after Change and before the list is on screen are kept and handed to the search box, so a visitor
+// who starts typing at once loses nothing.
+let typed = ''
+function early(e: KeyboardEvent) {
+  if (e.target !== box.value || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.key === 'Backspace') typed = typed.slice(0, -1)
+  else if (e.key.length === 1) typed += e.key
+  else return
+  e.preventDefault()
+}
 async function open() {
+  typed = ''
   editing.value = true
   await nextTick()
-  box.value?.querySelector('input')?.focus()
+  // Focus at once: the search box when the list is already here, else the row, so Escape closes it and typing is
+  // kept while the list is on its way.
+  const now = box.value?.querySelector('input')
+  if (now) return now.focus()
+  box.value?.focus()
+  await loadCombobox().catch(() => null)
+  for (let i = 0; i < 40 && editing.value; i++) {
+    await nextTick()
+    const input = box.value?.querySelector('input')
+    if (input) {
+      input.focus()
+      if (typed) {
+        input.value = typed
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        typed = ''
+      }
+      return
+    }
+    await new Promise((r) => setTimeout(r, 25))
+  }
 }
 async function close() {
   editing.value = false
@@ -77,7 +112,7 @@ function onFormat(v: unknown) {
       <p class="min-w-0 flex-1 basis-[11rem] break-words text-ink-muted" :title="current" data-testid="zone-line">
         <span class="sr-only">{{ __('Times shown in') }} </span>{{ current }}
       </p>
-      <button ref="changeBtn" type="button" class="btn btn-link -mx-1 min-h-11 shrink-0 px-1 text-sm lg:min-h-8" data-testid="zone-change" @click="open">
+      <button ref="changeBtn" type="button" class="btn btn-link -mx-1 min-h-11 shrink-0 px-1 text-sm lg:min-h-8" data-testid="zone-change" @pointerenter="loadCombobox" @focus="loadCombobox" @touchstart.passive="loadCombobox" @click="open">
         {{ __('Change') }}
       </button>
       <ToggleGroupRoot
@@ -98,7 +133,7 @@ function onFormat(v: unknown) {
         >
       </ToggleGroupRoot>
     </div>
-    <div v-else ref="box" class="flex items-start gap-2" @keydown.esc.stop="close">
+    <div v-else ref="box" tabindex="-1" class="flex items-start gap-2 outline-none" @keydown.esc.stop="close" @keydown="early">
       <div class="min-w-0 flex-1">
         <UiCombobox
           :model-value="canonicalZone(tz)"

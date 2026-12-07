@@ -2,8 +2,8 @@
 // Step 3: name, email, the event type's questions, consent and the Confirm button. Inline validation: a field is
 // checked when the visitor leaves it, and every field when Confirm is pressed (the first wrong one takes focus).
 // The values live in the booking store, so they survive 'That time was just taken', Back and a failed send.
-import { computed, nextTick, ref, watch } from 'vue'
-import { UiCheckbox, UiInput, UiRadioGroup, UiSelect } from '@/components/ui'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { UiCheckbox, UiInput, UiRadioGroup } from '@/components/ui'
 import { boot } from '@/boot'
 import { __ } from '@/i18n'
 import { connection } from '@/stores/ui'
@@ -11,6 +11,9 @@ import type { BookingStore } from '@/stores/booking'
 import { safeUrl } from './guestKit'
 import CaptchaCheck from './CaptchaCheck.vue'
 import { zoneText } from '@/stores/booking'
+
+// P-08: only an event type with a dropdown question needs the select; it is fetched when such a question is shown.
+const UiSelect = defineAsyncComponent(() => import('@/components/ui/UiSelect.vue'))
 
 const props = defineProps<{ store: BookingStore }>()
 const emit = defineEmits<{ submit: []; back: [] }>()

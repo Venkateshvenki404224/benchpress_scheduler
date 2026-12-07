@@ -333,7 +333,27 @@ def list_event_types(scope: str = "mine"):
 		limit=500,
 	)
 	labels = _owner_labels(rows)
-	return [_event_row(r, labels) for r in rows]
+	upcoming = upcoming_by_event([r.name for r in rows])
+	return [{**_event_row(r, labels), "upcoming": upcoming.get(r.name, 0)} for r in rows]
+
+
+def upcoming_by_event(names: list[str]) -> dict[str, int]:
+	"""Pending or confirmed bookings that have not ended, per event type (R-08)."""
+	if not names:
+		return {}
+	from frappe.query_builder.functions import Count
+
+	B = frappe.qb.DocType(BOOKING)
+	rows = (
+		frappe.qb.from_(B)
+		.select(B.event_type, Count(B.name))
+		.where(B.event_type.isin(list(names)))
+		.where(B.status.isin(list(FUTURE_STATUSES)))
+		.where(B.end_utc > utcnow())
+		.groupby(B.event_type)
+		.run()
+	)
+	return {name: int(n) for name, n in rows}
 
 
 def _event_full(doc) -> dict:
@@ -445,11 +465,13 @@ def duplicate_event_type(name: str):
 
 @frappe.whitelist(methods=["POST"])
 def set_event_type_active(name: str, active: bool):
+	"""Turn an event type on or off. Off stops new bookings; `upcoming` in the answer counts the bookings still to come,
+	which stay valid: invitees can still reschedule or cancel them (R-08)."""
 	require_role()
 	doc = _load_event(name, "write")
 	doc.is_active = _flag(active)
 	doc.save()
-	return _event_full(doc)
+	return {**_event_full(doc), "upcoming": upcoming_by_event([doc.name]).get(doc.name, 0)}
 
 
 @frappe.whitelist(methods=["POST"])

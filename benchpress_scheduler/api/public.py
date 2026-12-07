@@ -172,7 +172,12 @@ def _owner_of(ev):
 		if ev.host
 		else None
 	)
-	return ("host", row) if row and row.is_active else None
+	return ("host", row) if row and row.is_active and _signed_in(row.user) else None
+
+
+def _signed_in(user) -> bool:
+	"""R-07: a host whose Frappe user is disabled has left; their pages answer "not found" like a switched-off host."""
+	return bool(user and frappe.db.get_value("User", user, "enabled"))
 
 
 def _can_preview(ev, owner) -> bool:
@@ -258,8 +263,8 @@ def get_public_page(event_ref: str, preview: int = 0):
 	_check_event_ref(event_ref)
 	parts = event_ref.split("/")
 	if parts[0] == "h" and len(parts) == 2:
-		row = frappe.db.get_value(HOST, {"slug": parts[1], "is_active": 1}, ["name", "display_name", "photo", "bio"], as_dict=True)
-		if not row:
+		row = frappe.db.get_value(HOST, {"slug": parts[1], "is_active": 1}, ["name", "display_name", "photo", "bio", "user"], as_dict=True)
+		if not row or not _signed_in(row.user):
 			_not_found()
 		events = frappe.get_all(  # guest page by design (plan §8): only active, non-secret types of this host
 			EVENT,
@@ -327,19 +332,23 @@ def get_slots(event_ref: str, month: str, reschedule_token: str = "", preview: i
 	_check_event_ref(event_ref)
 	if not isinstance(month, str) or not _MONTH.match(month):
 		invalid(frappe._("Month must look like 2026-12."), ["month"])
-	if reschedule_token:
-		_token_gate("public.get_slots", reschedule_token, 60)
-	ev, _owner = _resolve_event(event_ref, preview=bool(preview) and not reschedule_token)
-	if not ev.is_active:
-		# Only reachable through _resolve_event's preview path (signed-in owner or admin). The flag is flipped on this
-		# in-memory copy so the owner sees the times; the document is never saved and create_booking stays closed.
-		ev.is_active = 1
 	exclude = None
 	if reschedule_token:
+		_token_gate("public.get_slots", reschedule_token, 60)
+		# R-08: a booking can be moved even after its event type or host was switched off, so the event comes from
+		# the booking, not from the public page (which answers "not found" for those)
 		own = engine.get_by_token(reschedule_token)
-		if not own or own.event_type != ev.name:
+		ev = frappe.get_doc(EVENT, own.event_type) if own else None
+		if not ev or ev.route_key != event_ref:
 			_unknown_token("public.get_slots", reschedule_token, 60)
 		exclude = own.name
+	else:
+		ev, _owner = _resolve_event(event_ref, preview=bool(preview))
+		if not ev.is_active:
+			# Only reachable through _resolve_event's preview path (signed-in owner or admin). The flag is flipped on
+			# this in-memory copy so the owner sees the times; the document is never saved and create_booking stays
+			# closed.
+			ev.is_active = 1
 	first, last = _window(ev)
 	if not first <= month <= _next_month(last):
 		invalid(frappe._("That month is outside the booking window."), ["month"])

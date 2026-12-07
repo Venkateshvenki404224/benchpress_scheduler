@@ -11,6 +11,7 @@ from frappe.utils import validate_email_address
 
 from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE, email_ready, invalid, require_role, sched_error
 from benchpress_scheduler.engine import validation as v
+from benchpress_scheduler.engine.slots import signed_in_users
 from benchpress_scheduler.integrations.base import log_error_redacted
 
 SETTINGS = "Scheduler Settings"
@@ -221,7 +222,12 @@ def save_branding(branding: dict):
 # -- hosts ----------------------------------------------------------------------------------------------
 
 
-def _host_dict(row, teams: list[str] | None = None) -> dict:
+def _host_dict(row, teams: list[str] | None = None, upcoming: dict | None = None, enabled: set | None = None) -> dict:
+	"""`upcoming`: bookings still to come per host (R-08); `enabled`: users whose sign-in is on (R-07)."""
+	if upcoming is None:
+		upcoming = upcoming_by_host([row.name])
+	if enabled is None:
+		enabled = signed_in_users([row.user])
 	return {
 		"name": row.name,
 		"user": row.user,
@@ -229,8 +235,33 @@ def _host_dict(row, teams: list[str] | None = None) -> dict:
 		"slug": row.slug,
 		"timezone": row.timezone,
 		"is_active": 1 if row.is_active else 0,
+		"user_enabled": 1 if row.user in enabled else 0,
+		"upcoming": int(upcoming.get(row.name, 0)),
 		"teams": teams or [],
 	}
+
+
+def upcoming_by_host(host_names: list[str]) -> dict[str, int]:
+	"""Pending or confirmed bookings that have not ended, per host. They stay valid when the host is switched off."""
+	if not host_names:
+		return {}
+	from frappe.query_builder.functions import Count
+
+	from benchpress_scheduler.engine.validation import utcnow
+
+	B, H = frappe.qb.DocType("Scheduler Booking"), frappe.qb.DocType("Scheduler Booking Host")
+	rows = (
+		frappe.qb.from_(H)
+		.join(B)
+		.on((H.parent == B.name) & (H.parenttype == "Scheduler Booking"))
+		.select(H.host, Count(B.name).distinct())
+		.where(H.host.isin(list(host_names)))
+		.where(B.status.isin(["Pending", "Confirmed"]))
+		.where(B.end_utc > utcnow())
+		.groupby(H.host)
+		.run()
+	)
+	return {host: int(n) for host, n in rows}
 
 
 def _teams_of(host_names: list[str]) -> dict[str, list[str]]:
@@ -264,7 +295,9 @@ def list_hosts():
 		limit=1000,
 	)
 	teams = _teams_of([r.name for r in rows])
-	return [_host_dict(r, teams.get(r.name)) for r in rows]
+	upcoming = upcoming_by_host([r.name for r in rows])
+	enabled = signed_in_users([r.user for r in rows])
+	return [_host_dict(r, teams.get(r.name), upcoming, enabled) for r in rows]
 
 
 def _slug_for(full_name: str) -> str:
@@ -332,6 +365,8 @@ def invite_host(email: str, full_name: str, timezone: str):
 
 @frappe.whitelist(methods=["POST"])
 def set_host_active(name: str, active: bool):
+	"""Switch a host on or off. Off stops new bookings and their pages; the answer's `upcoming` is the number of
+	bookings still to come, which stay valid: invitees can still reschedule or cancel them (R-08)."""
 	require_role(ADMIN_ROLE)
 	if not frappe.db.exists("Scheduler Host", str(name or "")):
 		sched_error("NOT_FOUND", frappe._("Not found."))

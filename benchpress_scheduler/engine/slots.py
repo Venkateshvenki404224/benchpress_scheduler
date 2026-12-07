@@ -97,6 +97,12 @@ def _event_hosts(ev) -> list[tuple[str, str]]:
 	return rows
 
 
+def signed_in_users(users) -> set:
+	"""The users of `users` that are enabled. A host whose Frappe user is disabled takes no bookings (R-07)."""
+	users = [u for u in users if u]
+	return set(frappe.get_all("User", filters={"name": ("in", users), "enabled": 1}, pluck="name")) if users else set()
+
+
 def _load_bookings(hosts, lo, hi, exclude, for_update):
 	B = frappe.qb.DocType("Scheduler Booking")
 	H = frappe.qb.DocType("Scheduler Booking Host")
@@ -139,12 +145,21 @@ class _Ctx:
 			frappe.get_all(
 				"Scheduler Host",
 				filters={"name": ("in", names)},
-				fields=["name", "is_active", "timezone", "default_schedule"],
+				fields=["name", "is_active", "timezone", "default_schedule", "user"],
 			)
 			if names
 			else []
 		)
+		enabled = signed_in_users([r.user for r in rows])
+		for r in rows:
+			r.user_enabled = r.user in enabled  # R-07: a disabled Frappe user is a host who has left
 		self.host_info = {r.name: r for r in rows}
+		# R-08: a booking being moved keeps its own hosts even when an admin switched them off since
+		self.keep = (
+			set(frappe.get_all("Scheduler Booking Host", filters={"parent": exclude, "parenttype": "Scheduler Booking"}, pluck="host"))
+			if exclude
+			else set()
+		)
 		self.schedules: dict[str, dict] = {}
 		for name in names:
 			info = self.host_info.get(name)
@@ -168,7 +183,9 @@ class _Ctx:
 
 	def schedule_of(self, host: str):
 		info = self.host_info.get(host)
-		if not info or not info.is_active:
+		if not info or not info.user_enabled:
+			return None
+		if not info.is_active and host not in self.keep:
 			return None
 		return self.schedules.get(self.ev.schedule or info.default_schedule)
 
@@ -251,10 +268,13 @@ def compute_slots(
 
 	`hosts` lists the hosts free for that slot (one for one-on-one and group, all for collective,
 	the fixed hosts plus the free rotating ones for round robin).
+
+	`exclude_booking` means "slots to move this booking to": the event type may be turned off and the booking's own
+	hosts may be switched off (R-08). A host whose Frappe user is disabled never gets a slot (R-07).
 	"""
 	ev = frappe.get_doc("Scheduler Event Type", event_type) if isinstance(event_type, str) else event_type
-	if not ev.is_active:
-		return []
+	if not ev.is_active and not exclude_booking:
+		return []  # R-08: an event type turned off takes no new bookings, but its bookings can still be moved
 	range_start, range_end = _tz.naive_utc(range_start), _tz.naive_utc(range_end)
 	ctx = _Ctx(ev, range_start, range_end, exclude_booking, _tz.naive_utc(now) if now else utcnow(), for_update, use_external)
 	if not ctx.hosts:

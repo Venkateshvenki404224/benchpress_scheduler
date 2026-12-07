@@ -11,12 +11,37 @@ from benchpress_scheduler.engine.validation import (
 	is_privileged,
 	parse_time,
 	plain,
+	plural,
 )
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MAX_HOURS_ROWS = 70
 MAX_OVERRIDE_ROWS = 200
 MAX_OVERRIDE_DAYS = 366
+
+
+def event_types_on_default(host: str) -> list[str]:
+	"""Active event types that book `host` on the host's default schedule (they name no schedule of their own)."""
+	ET, EH = frappe.qb.DocType("Scheduler Event Type"), frappe.qb.DocType("Scheduler Event Host")
+	own = (
+		frappe.qb.from_(ET)
+		.select(ET.name)
+		.where(ET.host == host)
+		.where(ET.is_active == 1)
+		.where(ET.schedule.isnull() | (ET.schedule == ""))
+		.run(pluck=True)
+	)
+	member = (
+		frappe.qb.from_(ET)
+		.join(EH)
+		.on((EH.parent == ET.name) & (EH.parenttype == "Scheduler Event Type"))
+		.select(ET.name)
+		.where(EH.host == host)
+		.where(ET.is_active == 1)
+		.where(ET.schedule.isnull() | (ET.schedule == ""))
+		.run(pluck=True)
+	)
+	return sorted(set(own) | set(member))
 
 
 class SchedulerSchedule(Document):
@@ -45,6 +70,7 @@ class SchedulerSchedule(Document):
 
 	def on_trash(self):
 		"""Hand the default over before the link check of the host row (plan §2.3)."""
+		self._refuse_last_in_use()
 		if frappe.db.get_value("Scheduler Host", self.host, "default_schedule") != self.name:
 			return
 		replacement = frappe.db.get_value(
@@ -56,6 +82,21 @@ class SchedulerSchedule(Document):
 		frappe.db.set_value("Scheduler Host", self.host, "default_schedule", replacement, update_modified=False)
 		if replacement:
 			frappe.db.set_value("Scheduler Schedule", replacement, "is_default", 1, update_modified=False)
+
+	def _refuse_last_in_use(self):
+		"""R-08: the host's only schedule cannot go while an active event type books on it; every booking link of that
+		type would show no times, with no warning anywhere."""
+		if frappe.db.exists("Scheduler Schedule", {"host": self.host, "name": ("!=", self.name)}):
+			return
+		count = len(event_types_on_default(self.host))
+		if count:
+			bad(
+				plural(
+					count,
+					"This is the only schedule, and {0} active event type uses it. Without it, nobody can book that event type. Add another schedule first, or turn the event type off.",
+					"This is the only schedule, and {0} active event types use it. Without it, nobody can book those event types. Add another schedule first, or turn the event types off.",
+				)
+			)
 
 	def _protect_fields(self):
 		if is_privileged():

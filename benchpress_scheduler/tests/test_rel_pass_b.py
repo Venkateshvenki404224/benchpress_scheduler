@@ -9,15 +9,22 @@ default, and CI's), released together by a barrier, as in test_eng_booking.
 import json
 import threading
 import time
+import types
+from datetime import timedelta
 from unittest import mock
 
 import frappe
 
 from benchpress_scheduler.api import admin as admin_api
 from benchpress_scheduler.api import host as host_api
+from benchpress_scheduler.api import public
+from benchpress_scheduler.engine import booking as eng
+from benchpress_scheduler.engine import slots as slot_eng
+from benchpress_scheduler.engine import tasks as engine_tasks
 from benchpress_scheduler.integrations import google, zoho_calendar, zoho_crm
 from benchpress_scheduler.jobs import outbox, runner, tasks
 from benchpress_scheduler.notify import delivery, ics
+from benchpress_scheduler.tests import test_eng_booking as eb
 from benchpress_scheduler.tests import test_int_google as g
 from benchpress_scheduler.tests import test_int_mail as m
 from benchpress_scheduler.tests import test_int_zoho_calendar as zc
@@ -496,3 +503,92 @@ class TestR06R14Warnings(g.GoogleCase):
 			self.assertIn("scheduler_off", host_api.get_dashboard()["warnings"])
 			self.as_user(g.HOST_USER)
 			self.assertNotIn("scheduler_off", host_api.get_dashboard()["warnings"])
+
+
+# --------------------------------------------------------------------------- R-07, R-08: hosts, schedules, event types
+
+
+def own_tests_only(cls):
+	"""eb.BookingCase carries its own tests; a subclass here runs only the tests it defines."""
+	for name in dir(cls):
+		if name.startswith("test_") and name not in cls.__dict__:
+			setattr(cls, name, None)
+	return cls
+
+
+@own_tests_only
+class TestR07R08Lifecycle(eb.BookingCase):
+	def book(self, ev, start=None, **kw):
+		return eng.create(ev.name, start or eb.T10, now=eb.NOW, **eb.args(**kw))
+
+	def set_user_enabled(self, user, value):
+		frappe.db.set_value("User", user, "enabled", value)
+		frappe.db.commit()  # nosemgrep
+
+	def test_a_host_whose_user_is_disabled_offers_no_slots_and_takes_no_booking(self):
+		ev = self.event()
+		self.assertTrue(slot_eng.compute_slots(ev, eb.TUE, eb.TUE + timedelta(days=1), now=eb.NOW))
+		self.set_user_enabled(self.host.user, 0)
+		self.addCleanup(self.set_user_enabled, self.host.user, 1)
+		self.assertEqual(slot_eng.compute_slots(ev, eb.TUE, eb.TUE + timedelta(days=1), now=eb.NOW), [])
+		frappe.local.response = frappe._dict()
+		with self.assertRaises(frappe.ValidationError):
+			self.book(ev)
+		self.assertEqual(eb.code_of(None), "SLOT_TAKEN")
+		with self.assertRaises(frappe.DoesNotExistError):
+			public.get_public_page(event_ref=ev.route_key)
+		with self.assertRaises(frappe.DoesNotExistError):
+			public.get_public_page(event_ref="h/" + self.host.slug)
+		row = next(r for r in admin_api.list_hosts() if r["name"] == self.host.name)
+		self.assertEqual((row["is_active"], row["user_enabled"]), (1, 0))
+
+	def test_the_only_schedule_cannot_be_deleted_while_an_active_event_type_uses_it(self):
+		host = eb.make_host("t13only")
+		sched = eb.make_schedule(host.name)
+		ev = eb.make_event(host=host.name)
+		frappe.db.commit()  # nosemgrep
+		with self.assertRaises(frappe.ValidationError) as ctx:
+			frappe.delete_doc("Scheduler Schedule", sched.name)
+		self.assertIn("This is the only schedule, and 1 active event type uses it.", str(ctx.exception))
+		frappe.db.rollback()
+		self.assertTrue(frappe.db.exists("Scheduler Schedule", sched.name))
+		second = eb.make_schedule(host.name)  # with a second schedule the first can go
+		frappe.delete_doc("Scheduler Schedule", sched.name)
+		frappe.db.set_value("Scheduler Event Type", ev.name, "is_active", 0)  # and the last one once nothing uses it
+		frappe.delete_doc("Scheduler Schedule", second.name)
+		frappe.db.commit()  # nosemgrep
+
+	def test_a_switched_off_host_keeps_their_upcoming_bookings_movable(self):
+		ev = self.event()
+		res = self.book(ev)
+		frappe.db.commit()  # nosemgrep
+		off = admin_api.set_host_active(self.host.name, False)
+		self.addCleanup(lambda: (admin_api.set_host_active(self.host.name, True), frappe.db.commit()))
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual((off["is_active"], off["upcoming"]), (0, 1))
+		with self.assertRaises(frappe.ValidationError):
+			self.book(ev, start=eb.TUE.replace(hour=11), i=2)  # no new bookings
+		moved = eng.reschedule_by_token(res.manage_token, eb.TUE.replace(hour=14), eb.key(), now=eb.NOW)
+		self.assertEqual(moved.booking.start_utc, eb.TUE.replace(hour=14))
+		eng.cancel_by_token(moved.manage_token, now=eb.NOW)
+		self.assertEqual(frappe.db.get_value("Scheduler Booking", res.booking.name, "status"), "Cancelled")
+
+	def test_an_event_type_turned_off_keeps_its_bookings_movable(self):
+		ev = self.event()
+		res = self.book(ev)
+		frappe.db.commit()  # nosemgrep
+		off = host_api.set_event_type_active(ev.name, False)
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual((off["is_active"], off["upcoming"]), (0, 1))
+		listed = next(r for r in host_api.list_event_types(scope="all") if r["name"] == ev.name)
+		self.assertEqual(listed["upcoming"], 1)
+		with self.assertRaises(frappe.DoesNotExistError):
+			public.get_slots(event_ref=ev.route_key, month="2027-01")  # the page itself is gone
+		frappe.local.request = types.SimpleNamespace(method="POST", content_length=100, path="/api/method/x", get_data=lambda cache=True: b"")
+		frappe.local.request_ip = "10.9.8.7"
+		frappe.local.form_dict = frappe._dict(event_ref=ev.route_key)
+		self.addCleanup(lambda: setattr(frappe.local, "request", None))
+		slots = public.get_slots(event_ref=ev.route_key, month="2027-01", reschedule_token=res.manage_token)["slots"]
+		self.assertTrue(slots)
+		moved = eng.reschedule_by_token(res.manage_token, eb.TUE.replace(hour=14), eb.key(), now=eb.NOW)
+		self.assertEqual(moved.booking.status, "Confirmed")

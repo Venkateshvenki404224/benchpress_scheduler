@@ -189,7 +189,7 @@ class TestAdminApi(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		listed = {h["user"]: h for h in self.call("admin", "list_hosts")}
 		self.assertIn(INVITE, listed)
-		self.assertEqual(set(listed[INVITE]), {"name", "user", "display_name", "slug", "timezone", "is_active", "teams"})
+		self.assertEqual(set(listed[INVITE]), {"name", "user", "display_name", "slug", "timezone", "is_active", "teams", "user_enabled", "upcoming"})
 
 	def test_invite_host_has_no_argument_that_adds_a_role(self):
 		import inspect

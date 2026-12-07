@@ -84,10 +84,10 @@ def sync_mail_jobs(now=None) -> dict:
 			out["sent"] += 1
 		elif r.queue_status == "Error":
 			why = _error_line(r.error)
-			_failed(r.name, "The mail server did not take this mail." + (f" {why}" if why else ""))
+			_failed(r.name, "The email server did not take this email." + (f" {why}" if why else ""))
 			out["failed"] += 1
 		elif not r.queue:
-			_failed(r.name, "The mail was removed from the queue before it was sent.")
+			_failed(r.name, "The email was removed from the queue before it was sent.")
 			out["failed"] += 1
 	for r in _rows(("Failed",), since=now - RESENT_WINDOW):
 		if r.queue_status in ("Sent", "Partially Sent"):

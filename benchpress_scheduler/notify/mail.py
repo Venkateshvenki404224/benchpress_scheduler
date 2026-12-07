@@ -482,4 +482,4 @@ def run_job(job):
 	# R-05: Sent only once the Email Queue row is sent; notify/delivery.py follows it
 	from benchpress_scheduler.notify.delivery import queue_ref
 
-	return {"status": "Sending", "reason": "waiting for the mail server", "response_excerpt": queue_ref(queue.name)}
+	return {"status": "Sending", "reason": "waiting for the email server", "response_excerpt": queue_ref(queue.name)}

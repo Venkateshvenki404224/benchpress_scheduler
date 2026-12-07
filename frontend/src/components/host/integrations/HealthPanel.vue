@@ -64,7 +64,7 @@ const checks = computed<Check[]>(() => {
       detail: h.mail_failed_7d
         ? __('The Activity log shows why. Once the email account works, retry them there.')
         : h.mail_waiting
-          ? __('They are with the mail server but not sent yet. Check that background jobs run and the mail server answers.')
+          ? __('They are with the email server but not sent yet. Check that background jobs run and the email server answers.')
           : '',
     },
     {

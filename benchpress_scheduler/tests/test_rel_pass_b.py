@@ -332,7 +332,7 @@ class TestR05MailDelivery(m.MailCase):
 		delivery.sync_mail_jobs()
 		row = frappe.db.get_value("Scheduler Job", job, ["status", "reason"], as_dict=True)
 		self.assertEqual(row.status, "Failed")
-		self.assertEqual(row.reason, "mail_failed: The mail server did not take this mail. SMTPRecipientsRefused: 550 Mailbox unavailable")
+		self.assertEqual(row.reason, "mail_failed: The email server did not take this email. SMTPRecipientsRefused: 550 Mailbox unavailable")
 		health = admin_api.get_health()
 		self.assertEqual(health["mail_failed_7d"], before + 1)
 		self.assertIn("mail_failed", host_api.get_dashboard()["warnings"])  # Administrator: every booking
@@ -363,7 +363,7 @@ class TestR05MailDelivery(m.MailCase):
 		frappe.db.commit()  # nosemgrep
 		delivery.sync_mail_jobs()
 		row = frappe.db.get_value("Scheduler Job", job, ["status", "reason"], as_dict=True)
-		self.assertEqual((row.status, row.reason), ("Failed", "mail_failed: The mail was removed from the queue before it was sent."))
+		self.assertEqual((row.status, row.reason), ("Failed", "mail_failed: The email was removed from the queue before it was sent."))
 
 	def test_the_sweep_follows_the_queue(self):
 		doc = self.booking(invitee_email="relb.invitee@example.com")

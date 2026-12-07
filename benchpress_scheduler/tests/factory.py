@@ -21,6 +21,7 @@ Personas (who is who):
     nobody    signed-in user with no role at all
 """
 
+import time
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest import mock
@@ -282,3 +283,16 @@ def leftovers() -> dict[str, int]:
 		"bookings": len(_bookings()),
 		"jobs": len(_names("Scheduler Job", {"host": ("in", hosts or [_NONE])})),
 	}
+
+
+def retry_on_deadlock(fn, tries=10):
+	"""Run a cleanup again from a fresh transaction when it collides with a background worker updating the same
+	job rows (a deadlock, or "record has changed" under the snapshot isolation MariaDB 11.8 uses by default)."""
+	for i in range(tries):
+		try:
+			return fn()
+		except frappe.QueryDeadlockError:
+			frappe.db.rollback()
+			if i == tries - 1:
+				raise
+			time.sleep(0.5)

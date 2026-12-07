@@ -29,6 +29,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.tests import factory
 from benchpress_scheduler.tests.test_eng_slots import make_event, make_host, make_schedule
 
 PORT = int(os.environ.get("SCHED_QA_PORT", "8039"))
@@ -164,6 +165,10 @@ class Fx:
 
 	@classmethod
 	def wipe(cls):
+		factory.retry_on_deadlock(cls._wipe)
+
+	@classmethod
+	def _wipe(cls):
 		frappe.db.rollback()
 		hosts = frappe.get_all("Scheduler Host", filters={"slug": ("like", f"t12-{PREFIX}%")}, pluck="name")
 		if hosts:
@@ -193,12 +198,14 @@ class Fx:
 		for u in frappe.get_all("User", filters={"email": ("like", f"t12.{PREFIX}%")}, pluck="name"):
 			frappe.delete_doc("User", u, force=True, ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep
-		from benchpress_scheduler.tests import factory
-
 		factory.purge_mail("t12.")
 
 	@classmethod
 	def purge_bookings(cls):
+		factory.retry_on_deadlock(cls._purge_bookings)
+
+	@classmethod
+	def _purge_bookings(cls):
 		frappe.db.rollback()
 		hosts = frappe.get_all("Scheduler Host", filters={"slug": ("like", f"t12-{PREFIX}%")}, pluck="name")
 		if hosts:

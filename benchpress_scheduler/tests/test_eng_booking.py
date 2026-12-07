@@ -19,6 +19,7 @@ from benchpress_scheduler.engine import booking as eng
 from benchpress_scheduler.engine import slots as slot_eng
 from benchpress_scheduler.engine import tokens
 from benchpress_scheduler.jobs import outbox
+from benchpress_scheduler.tests import factory
 from benchpress_scheduler.tests.test_eng_slots import make_event, make_host, make_schedule, make_user
 
 NOW = datetime(2027, 1, 4, 8, 0)  # Monday 08:00 UTC
@@ -82,6 +83,10 @@ class BookingCase(IntegrationTestCase):
 	@classmethod
 	def purge_bookings(cls):
 		"""Committed bookings of the fixture hosts would block the next test's slots."""
+		factory.retry_on_deadlock(cls._purge_bookings)
+
+	@classmethod
+	def _purge_bookings(cls):
 		frappe.db.rollback()
 		hosts = frappe.get_all("Scheduler Host", filters={"slug": ("like", "t12-t13%")}, pluck="name")
 		names = frappe.get_all("Scheduler Booking Host", filters={"host": ("in", hosts or ["~none~"])}, pluck="parent")

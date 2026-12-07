@@ -11,7 +11,8 @@ from benchpress_scheduler.integrations.base import log_error_redacted
 from benchpress_scheduler.jobs import outbox, runner
 
 SWEEP_LIMIT = 200
-PURGE_LIMIT = 1000
+PURGE_LIMIT = 1000  # rows per batch; the purge repeats batches until nothing old is left (R-11)
+PURGE_MAX_BATCHES = 500
 
 
 def sweep() -> list[str]:
@@ -71,8 +72,8 @@ def _rescue_stale(now) -> None:
 
 
 def purge() -> int:
-	"""Daily: remove finished jobs older than the log retention, and drop the hand-off token of a Failed
-	mail job once the booking's manage link has expired. Never raises."""
+	"""Daily: remove finished jobs older than the log retention, in batches of 1000 until none is left, and drop the
+	hand-off token of a Failed mail job once the booking's manage link has expired. Never raises."""
 	try:
 		return _purge()
 	except Exception:
@@ -91,14 +92,21 @@ def _purge() -> int:
 	):
 		if expires and expires < now:
 			runner._drop_handoff(name)
-	names = frappe.get_all(
-		"Scheduler Job",
-		filters={"status": ["in", ["Sent", "Skipped", "Dead", "Failed"]], "modified": ["<", cutoff]},
-		pluck="name",
-		limit=PURGE_LIMIT,
-	)
-	if names:
+	frappe.db.commit()  # nosemgrep: the hand-off clean-up above stands on its own
+	removed = 0
+	for _batch in range(PURGE_MAX_BATCHES):
+		names = frappe.get_all(
+			"Scheduler Job",
+			filters={"status": ["in", ["Sent", "Skipped", "Dead", "Failed"]], "modified": ["<", cutoff]},
+			pluck="name",
+			limit=PURGE_LIMIT,
+		)
+		if not names:
+			break
 		frappe.db.delete("__Auth", {"doctype": "Scheduler Job", "name": ["in", names]})
 		frappe.db.delete("Scheduler Job", {"name": ["in", names]})
-	frappe.db.commit()
-	return len(names)
+		frappe.db.commit()  # nosemgrep: one batch at a time keeps the locks short
+		removed += len(names)
+		if len(names) < PURGE_LIMIT:
+			break
+	return removed

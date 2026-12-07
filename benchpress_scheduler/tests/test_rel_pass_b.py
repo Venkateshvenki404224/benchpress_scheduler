@@ -609,3 +609,31 @@ class TestR10Reminders(eb.BookingCase):
 		self.assertEqual(frappe.get_doc("Scheduler Booking", res.booking.name).reminders, [])
 		due = [r for r in engine_tasks._due_reminders(later, 1000) if r.parent == res.booking.name]
 		self.assertEqual(due, [])
+
+
+# --------------------------------------------------------------------------- R-11: purge keeps up, reminder scan index
+
+
+class TestR11Purge(m.MailCase):
+	def test_the_purge_removes_every_old_job_not_only_one_batch(self):
+		doc = self.booking()
+		old = frappe.utils.add_days(frappe.utils.now_datetime(), -400)
+		names = []
+		for i in range(5):
+			job = frappe.get_doc(
+				{"doctype": "Scheduler Job", "kind": "webhook", "provider": "Webhook", "action": "created", "status": "Sent",
+				 "booking": doc.name, "booking_uid": doc.booking_uid, "idempotency_key": f"relb-purge-{i}-{frappe.generate_hash(length=6)}"}
+			).insert(ignore_permissions=True)
+			frappe.db.set_value("Scheduler Job", job.name, "modified", old, update_modified=False)
+			names.append(job.name)
+		frappe.db.commit()  # nosemgrep
+		with mock.patch.object(tasks, "PURGE_LIMIT", 2):
+			tasks.purge()
+		self.assertEqual(frappe.db.count("Scheduler Job", {"name": ("in", names)}), 0)
+
+	def test_the_reminder_scan_has_an_index(self):
+		rows = frappe.db.sql("show index from `tabScheduler Booking Reminder`", as_dict=True)
+		by_name = {}
+		for r in rows:
+			by_name.setdefault(r.Key_name, []).append((r.Seq_in_index, r.Column_name))
+		self.assertIn(["sent_at_utc", "due_at_utc"], [[c for _s, c in sorted(cols)] for cols in by_name.values()])

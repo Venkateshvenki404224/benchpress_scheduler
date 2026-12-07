@@ -100,6 +100,8 @@ COMPOSITE_INDEXES = (
 	("Scheduler Booking", ["event_type", "start_utc"]),
 	("Scheduler Booking", ["event_type", "created_at_utc"]),
 	("Scheduler Job", ["status", "next_try_at_utc"]),
+	("Scheduler Job", ["status", "modified"]),  # R-11: the daily purge
+	("Scheduler Booking Reminder", ["sent_at_utc", "due_at_utc"]),  # R-11: the 5-minute reminder scan
 )
 
 

@@ -101,7 +101,7 @@ def _demo_scope() -> dict:
 	bookings = set(_ids("Scheduler Booking", or_filters=bk_or))
 	if hosts:
 		bookings |= set(frappe.get_all("Scheduler Booking Host", filters={"host": ("in", hosts)}, pluck="parent"))
-	webhooks = _ids("Scheduler Webhook", {"url": D.WEBHOOK_URL})
+	webhooks = _ids("Scheduler Webhook", {"url": ("in", D.WEBHOOK_URLS)})
 	jobs_or = []
 	if bookings:
 		jobs_or.append(["booking", "in", list(bookings)])
@@ -372,17 +372,24 @@ def _make_events(hosts: dict, team: str) -> dict[str, str]:
 
 
 def _make_webhook() -> None:
+	"""In developer mode: an active subscription to the local example receiver. Elsewhere http and
+	local addresses are refused, so the row points at a placeholder and is loaded switched off: real
+	bookings made on a demo site are never posted anywhere until an admin enters their own receiver."""
+	local = bool(frappe.conf.get("developer_mode"))
 	secret = secrets.token_urlsafe(32)
 	frappe.get_doc(
 		{
 			"doctype": "Scheduler Webhook",
-			"url": D.WEBHOOK_URL,
+			"url": D.WEBHOOK_URL if local else D.WEBHOOK_PLACEHOLDER_URL,
 			"scope": "Workspace",
-			"is_active": 1,
+			"is_active": 1 if local else 0,
+			"paused_reason": None if local else "Demo placeholder. Enter your own receiver's https address, then switch it on.",
 			"secret": secret,
 			"events": [{"event": e} for e in ("booking.created", "booking.rescheduled", "booking.cancelled")],
 		}
 	).insert(ignore_permissions=True)
+	if not local:
+		return
 	fd = os.open(D.WEBHOOK_SECRET_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 	with os.fdopen(fd, "w") as fh:
 		fh.write(secret)

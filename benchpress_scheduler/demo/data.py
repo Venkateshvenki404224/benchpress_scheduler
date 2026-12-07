@@ -24,7 +24,10 @@ AVATARS = {
 FOOTER = "Demo data. Invented people and companies."
 OUTBOX_ACCOUNT = "Demo outbox"
 OUTBOX_EMAIL = f"demo.outbox@{DOMAIN}"
-WEBHOOK_URL = "http://127.0.0.1:8099/hook"
+WEBHOOK_URL = "http://127.0.0.1:8099/hook"  # examples/webhook_receiver.py; http is only accepted in developer mode
+# Without developer mode: a placeholder that never resolves (RFC 2606), loaded switched off.
+WEBHOOK_PLACEHOLDER_URL = "https://hooks.example.invalid/benchpress"
+WEBHOOK_URLS = (WEBHOOK_URL, WEBHOOK_PLACEHOLDER_URL)
 WEBHOOK_SECRET_FILE = "/tmp/sched-demo-webhook.secret"
 SITE_CONFIG_KEYS = ("mute_emails", "scheduler_demo_mode")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")

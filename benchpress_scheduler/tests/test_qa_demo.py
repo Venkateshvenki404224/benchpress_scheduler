@@ -33,7 +33,7 @@ def _counts():
 		"events": frappe.db.count("Scheduler Event Type", {"is_demo": 1}),
 		"bookings": frappe.db.count("Scheduler Booking", {"is_demo": 1}),
 		"schedules": frappe.db.count("Scheduler Schedule", {"is_demo": 1}),
-		"webhooks": frappe.db.count("Scheduler Webhook", {"url": D.WEBHOOK_URL}),
+		"webhooks": frappe.db.count("Scheduler Webhook", {"url": ("in", D.WEBHOOK_URLS)}),
 		"users": frappe.db.count("User", {"name": ("in", D.USER_EMAILS)}),
 		"accounts": frappe.db.count("Email Account", {"name": D.OUTBOX_ACCOUNT}),
 	}
@@ -253,6 +253,23 @@ class TestQaDemo(IntegrationTestCase):
 		with open(D.WEBHOOK_SECRET_FILE) as fh:
 			self.assertEqual(oct(os.stat(D.WEBHOOK_SECRET_FILE).st_mode & 0o777), "0o600")
 			self.assertNotEqual(fh.read().strip(), PWD)
+
+	def test_loads_without_developer_mode(self):
+		"""A production-like demo site (scheduler_allow_demo, developer mode off) loads the whole set; the webhook
+		row is a switched-off placeholder that is never contacted, since http and local addresses are refused there."""
+		with mock.patch.dict(frappe.local.conf, {"developer_mode": 0, "scheduler_allow_demo": 1}):
+			self._run()
+			counts = _counts()
+		self.assertEqual(
+			counts,
+			{"hosts": 4, "teams": 1, "events": 5, "bookings": 8 + D.HISTORY_TOTAL, "schedules": 4, "webhooks": 1, "users": 4, "accounts": 1},
+		)
+		wh = frappe.get_doc("Scheduler Webhook", {"url": ("in", D.WEBHOOK_URLS)})
+		self.assertEqual((wh.url, wh.is_active, len(wh.events)), (D.WEBHOOK_PLACEHOLDER_URL, 0, 3))
+		self.assertTrue(wh.paused_reason)
+		self.assertEqual(frappe.db.count("Scheduler Job", {"webhook": wh.name}), 0)
+		self._run()  # back in developer mode: the local receiver replaces the placeholder
+		self.assertEqual(frappe.get_all("Scheduler Webhook", filters={"url": ("in", D.WEBHOOK_URLS)}, pluck="url"), [D.WEBHOOK_URL])
 
 	def test_guard(self):
 		self._run()

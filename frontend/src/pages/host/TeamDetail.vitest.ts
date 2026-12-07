@@ -46,7 +46,7 @@ describe('Team detail editor', () => {
     post.mockReset().mockImplementation((_u: string, body: any) => Promise.resolve({ ...team, title: body.team.title }))
   })
   afterEach(() => {
-    document.body.innerHTML = ''
+    document.body.replaceChildren()
   })
 
   it('a team manager sees the members read-only, a plain note, and saves without members', async () => {

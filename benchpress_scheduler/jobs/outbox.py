@@ -11,6 +11,7 @@ created                 mail (invitee, each host), meeting (Google Meet / Zoho M
                         calendar (each host), crm, webhook (each matching subscription)
 rescheduled, cancelled  mail, calendar, crm, webhook; cancelled also deletes a provider meeting
 pending                 mail only (nothing leaves the building before the host accepts)
+rescheduled (Pending)   mail only, for the same reason (R-02): the request moved, nothing outside knows of it
 reminder                mail for ``recipient`` (Invitee, Host or Both)
 ======================  ======================================================================
 
@@ -115,7 +116,7 @@ def plan(booking, event: str, manage_token: str | None = None, *, recipient: str
 	if to_hosts:
 		for h in hosts:
 			add(_insert(f"{base}:mail:host:{h}{suffix}", "mail", "Email", event, bk, host=h, payload={"recipient": "host"}))
-	if event in ("pending", "reminder"):
+	if event in ("pending", "reminder") or (event == "rescheduled" and bk.get("status") == "Pending"):
 		return _after_commit(created)
 
 	# meeting, calendar, crm, webhook

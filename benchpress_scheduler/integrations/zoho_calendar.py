@@ -27,7 +27,7 @@ from urllib.parse import quote
 import frappe
 
 from benchpress_scheduler.engine import booking as engine
-from benchpress_scheduler.integrations import state, zoho_dc, zoho_oauth
+from benchpress_scheduler.integrations import locks, state, zoho_dc, zoho_oauth
 from benchpress_scheduler.integrations.base import ProviderError
 
 CONNECTION = "Scheduler Connection"
@@ -269,8 +269,16 @@ def _connection_doc(host: str):
 
 
 def run_job(job) -> dict:
-	"""Handler for ``calendar`` jobs of a host whose calendar is Zoho."""
+	"""Handler for ``calendar`` jobs of a host whose calendar is Zoho. One job per booking and host at a time (R-04):
+	the lock comes first, then the booking and its stored event id are read from a fresh snapshot."""
 	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
+		return {"status": "Skipped", "reason": "the booking no longer exists"}
+	with locks.booking_lock(job.booking, f"calendar:{job.host}"):
+		return _run_locked(job)
+
+
+def _run_locked(job) -> dict:
+	if not frappe.db.exists(BOOKING, job.booking):
 		return {"status": "Skipped", "reason": "the booking no longer exists"}
 	booking = frappe.get_doc(BOOKING, job.booking)
 	conn = _connection_doc(job.host)
@@ -301,9 +309,9 @@ def run_job(job) -> dict:
 	if action in ("created", "rescheduled"):
 		if event_id:
 			return {"status": "Skipped", "reason": "already in Zoho Calendar", "response_code": 200}
-		# Lock the host row so two workers never insert twice, and keep the id even if a later step fails.
-		frappe.db.get_value("Scheduler Booking Host", {"parent": booking.name, "parenttype": BOOKING, "host": job.host}, "name", for_update=True)
+		# booking_lock holds every other job of this booking and host back; keep the id even if a later step fails.
 		info = adapter.create_event(conn, booking, job.host)
+		frappe.db.commit()  # nosemgrep  (a fresh snapshot for the write; the provider call took time)
 		engine.set_calendar_event(booking, job.host, "Zoho", info["event_id"])
 		frappe.db.commit()  # nosemgrep
 		return {"status": "Sent", "response_code": 201, "response_excerpt": "Event created"}

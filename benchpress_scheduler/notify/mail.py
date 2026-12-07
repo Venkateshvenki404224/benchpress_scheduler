@@ -39,6 +39,15 @@ KIND_BY_ACTION = {
 	"reminder": "reminder",
 }
 INVITATION_KINDS = ("confirmation", "rescheduled")
+# R-01: the booking status a mail still makes sense for when its job runs. A late or retried "Confirmed" mail of a
+# cancelled booking would put the meeting back in the invitee's calendar. "request_received" carries the only manage
+# link of a request, so it still goes when the host accepted before the job ran.
+SEND_WHEN = {
+	"confirmation": ("Confirmed",),
+	"rescheduled": ("Confirmed", "Pending"),
+	"request_received": ("Pending", "Confirmed"),
+	"reminder": ("Confirmed",),
+}
 # SEC-04: booking mail a guest can trigger to any address they type. At most this many per address in 24 hours; past
 # it the job is Skipped with the reason, the booking itself stands.
 GUEST_TRIGGERED_KINDS = ("confirmation", "request_received", "rescheduled")
@@ -250,7 +259,8 @@ def build_context(booking, kind: str, audience: str, *, host: dict | None, manag
 		"when_text": when_text(booking.start_utc, booking.end_utc, tz_name, hour12),
 		"host_names": ", ".join(clean_text(h["display_name"], 80) for h in hosts if h["display_name"]),
 		"short_date": short_date(booking.start_utc, tz_name),
-		"ics_attached": (not is_host) and kind in INVITATION_KINDS + ("cancelled",),
+		"ics_attached": (not is_host) and attaches_ics(kind, booking),
+		"pending": booking.status == "Pending",
 		"kind": kind,
 	}
 	if is_host:
@@ -276,6 +286,14 @@ def build_context(booking, kind: str, audience: str, *, host: dict | None, manag
 	return ctx
 
 
+def attaches_ics(kind: str, booking) -> bool:
+	"""The invitee's mail carries the calendar invitation only for a confirmed meeting, or to cancel one. A Pending
+	request that moved gets mail only (R-02): no invitation and no join link until the host accepts."""
+	if kind == "cancelled":
+		return True
+	return kind in INVITATION_KINDS and booking.status == "Confirmed"
+
+
 def subject_for(kind: str, audience: str, ctx: dict) -> str:
 	title = ctx["booking"]["event_title"]
 	date = ctx["short_date"]
@@ -289,7 +307,8 @@ def subject_for(kind: str, audience: str, ctx: dict) -> str:
 	elif kind == "request_received":
 		text = f"Please answer: {who} asked for {title}" if host else f"Request received: {title} on {date}"
 	elif kind == "rescheduled":
-		text = f"Moved: {who} changed {title} to {date}" if host else f"Moved: {title} is now {date}"
+		moved = "Request moved" if ctx.get("pending") else "Moved"
+		text = f"{moved}: {who} changed {title} to {date}" if host else f"{moved}: {title} is now {date}"
 	elif kind == "cancelled":
 		text = f"Cancelled: {who}, {title}, {date}" if host else f"Cancelled: {title} on {date}"
 	else:
@@ -396,11 +415,12 @@ def run_job(job):
 	audience = "host" if payload.get("recipient") == "host" else "invitee"
 	now = utcnow()
 
-	if kind == "reminder":
-		if booking.status != "Confirmed":
-			return _skip("booking is not confirmed")
-		if booking.start_utc <= now:
-			return _skip("the meeting has already started")
+	if kind in SEND_WHEN and booking.status not in SEND_WHEN[kind]:
+		if kind == "request_received":
+			return _skip("the request was answered or withdrawn")
+		return _skip("booking is not confirmed")
+	if kind == "reminder" and booking.start_utc <= now:
+		return _skip("the meeting has already started")
 
 	host = None
 	hosts = _hosts(booking)
@@ -433,7 +453,7 @@ def run_job(job):
 		sender, reply_to = _system_sender(), None
 
 	attachments = None
-	if audience == "invitee" and kind in INVITATION_KINDS + ("cancelled",):
+	if audience == "invitee" and attaches_ics(kind, booking):
 		attachments = [
 			{
 				"fname": "invite.ics",

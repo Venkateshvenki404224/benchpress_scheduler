@@ -192,6 +192,12 @@ def _parts(booking):
 	}
 
 
+def _drop_join_link(p: dict, doc) -> None:
+	if doc.join_url and p["location"] == doc.join_url:
+		p["location"] = ""
+	p["description"] = p["url"] = ""
+
+
 def for_invitee(booking, *, cancel: bool = False, now=None) -> str:
 	"""The mailed invitation: METHOD:REQUEST (or CANCEL) with the organiser and this booking's invitee only.
 
@@ -199,6 +205,8 @@ def for_invitee(booking, *, cancel: bool = False, now=None) -> str:
 	and themselves, never the other attendees. No manage link."""
 	p = _parts(booking)
 	doc = p["doc"]
+	if doc.status != "Confirmed":  # R-02: the join link is not the invitee's until the host accepts
+		_drop_join_link(p, doc)
 	return build(
 		method="CANCEL" if cancel else "REQUEST",
 		uid=p["uid"],
@@ -224,9 +232,7 @@ def for_browser(booking, *, now=None) -> str:
 	p = _parts(booking)
 	doc = p["doc"]
 	if doc.status != "Confirmed":  # the join link is not the invitee's until the booking is confirmed
-		if p["location"] == doc.join_url:
-			p["location"] = ""
-		p["description"] = p["url"] = ""
+		_drop_join_link(p, doc)
 	return build(
 		method="PUBLISH",
 		uid=p["uid"],

@@ -26,7 +26,8 @@ environment does not autoescape. Never pass HTML in any variable and never add `
 | `when_text` | str | Start to end in the recipient's zone, with the zone name. |
 | `host_names` | str | "Demo Host One, Demo Host Two". |
 | `short_date` | str | "Tue 8 Dec". Used by `request_received` and `cancelled`. |
-| `ics_attached` | bool | Adds the "invite is attached" lines (invitee copy). |
+| `ics_attached` | bool | Adds the "invite is attached" lines (invitee copy). False for a Pending request. |
+| `pending` | bool | The booking is a request the host has not accepted yet: `rescheduled` says "Your request has moved". |
 
 ## Per audience
 

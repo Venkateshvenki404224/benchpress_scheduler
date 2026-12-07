@@ -27,7 +27,7 @@ import json
 import frappe
 
 from benchpress_scheduler.engine import booking as engine
-from benchpress_scheduler.integrations import state, zoho_oauth
+from benchpress_scheduler.integrations import locks, state, zoho_oauth
 from benchpress_scheduler.integrations.base import ProviderError, redact_text
 
 SETTINGS = "Scheduler Integration Settings"
@@ -284,6 +284,7 @@ def _event_record(booking, who: dict, description: str) -> dict:
 
 
 def _store(booking, key: str, value: str) -> None:
+	frappe.db.commit()  # nosemgrep  (a fresh snapshot: the provider call took time, the booking row may have moved on)
 	engine.set_external(booking, key, value)
 	frappe.db.commit()  # nosemgrep  (keep the id even if a later step fails and the runner rolls back)
 	booking.external = json.dumps({**_external(booking), key: value})
@@ -351,6 +352,13 @@ def run_job(job) -> dict:
 		raise ProviderError("needs_reauth", False, "Zoho needs to be connected again.")
 	if not job.booking or not frappe.db.exists("Scheduler Booking", job.booking):
 		return {"status": "Skipped", "reason": "the booking no longer exists"}
+	# R-04: one CRM job per booking at a time. The booking and its stored ids are read after the lock, from a fresh
+	# snapshot, so a second job sees the Event the first one made instead of inserting another.
+	with locks.booking_lock(job.booking, "crm"):
+		return _run_locked(job, conn)
+
+
+def _run_locked(job, conn) -> dict:
 	booking = frappe.get_doc("Scheduler Booking", job.booking)
 	settings = _settings()
 	zoho = ZohoCrm(conn["name"])
@@ -359,6 +367,9 @@ def run_job(job) -> dict:
 
 	if action == "cancelled":
 		return _cancel(zoho, booking, settings, ext)
+	if action in ("created", "rescheduled") and booking.status != "Confirmed":
+		# R-03: a late or retried job of a booking that was cancelled (or is still a request) sends nothing
+		return {"status": "Skipped", "reason": "booking is not confirmed"}
 	if action == "rescheduled" and ext.get("zoho_event_id"):
 		return _update(zoho, booking, settings, ext)
 	if action in ("created", "rescheduled"):

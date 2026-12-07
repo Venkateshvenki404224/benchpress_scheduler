@@ -7,6 +7,9 @@
 {%- elif kind == 'request_received' -%}
 {%- set heading = 'A booking needs your answer' if is_host else 'Request received' -%}
 {%- set intro = (invitee.name ~ ' asked to book ' ~ booking.event_title ~ ' on ' ~ short_date ~ '.') if is_host else ('Thanks, ' ~ (invitee_first_name or '') ~ '. ' ~ host_names ~ ' will confirm this time. You will get an email when they do.') -%}
+{%- elif kind == 'rescheduled' and pending -%}
+{%- set heading = 'A request was moved' if is_host else 'Your request has moved' -%}
+{%- set intro = (invitee.name ~ ' moved this request. It still needs your answer.') if is_host else ('Your request to ' ~ host_names ~ ' has a new time. They still need to accept it. You will get an email when they do.') -%}
 {%- elif kind == 'rescheduled' -%}
 {%- set heading = 'A booking was moved' if is_host else 'Your meeting has moved' -%}
 {%- set intro = (invitee.name ~ ' (or you) moved this booking.') if is_host else ('Your meeting with ' ~ host_names ~ ' has a new time.' ~ (' The updated invite is attached.' if ics_attached else '')) -%}
@@ -21,7 +24,7 @@
 
 {{ intro }}
 
-{% if kind == 'request_received' %}Status: Waiting for confirmation
+{% if kind == 'request_received' or (kind == 'rescheduled' and pending) %}Status: Waiting for confirmation
 {% elif kind == 'cancelled' %}Status: Cancelled
 {% endif -%}
 What: {{ booking.event_title }}

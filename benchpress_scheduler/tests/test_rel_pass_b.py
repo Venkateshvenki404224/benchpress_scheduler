@@ -1,0 +1,281 @@
+"""Pass B, reliability (docs: prod-readiness 11 and 22). One class per finding; each test failed on the code before its fix.
+
+Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_rel_pass_b
+
+The race tests use real threads, each with its own database connection and snapshot isolation on (the MariaDB 11.8
+default, and CI's), released together by a barrier, as in test_eng_booking.
+"""
+
+import threading
+import time
+from unittest import mock
+
+import frappe
+
+from benchpress_scheduler.integrations import google, zoho_calendar, zoho_crm
+from benchpress_scheduler.jobs import outbox, runner
+from benchpress_scheduler.notify import ics
+from benchpress_scheduler.tests import test_int_google as g
+from benchpress_scheduler.tests import test_int_mail as m
+from benchpress_scheduler.tests import test_int_zoho_calendar as zc
+from benchpress_scheduler.tests import test_int_zoho_crm as crm
+
+TOKEN = "TOKEN-relb-0123456789abcdefghijklmnopqrstuvwx"
+
+
+def race(names, results=None):
+	"""Run `runner.run_job` for every job name at the same moment, one thread and one database connection each."""
+	site, sites_path = frappe.local.site, frappe.local.sites_path
+	gate = threading.Barrier(len(names))
+	results = results if results is not None else {}
+
+	def target(name):
+		try:
+			frappe.init(site=site, sites_path=sites_path)
+			frappe.connect()
+			frappe.set_user("Administrator")
+			frappe.flags.in_test = True
+			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
+			# a first read opens the snapshot early, as a worker does when it loads the job
+			frappe.db.get_value("Scheduler Job", name, "status")
+			gate.wait(10)
+			results[name] = runner.run_job(name)
+		finally:
+			frappe.destroy()
+
+	threads = [threading.Thread(target=target, args=(n,)) for n in names]
+	for t in threads:
+		t.start()
+	for t in threads:
+		t.join(60)
+	return results
+
+
+def no_outgoing_mail():
+	"""The site has no outgoing account, whatever the demo or the site config holds."""
+	from frappe.email.doctype.email_account.email_account import EmailAccount
+
+	frappe.local.outgoing_email_account = {}
+	return mock.patch.object(EmailAccount, "find_outgoing", return_value=None)
+
+
+def job_rows(names):
+	return {n: frappe.db.get_value("Scheduler Job", n, ["status", "reason"], as_dict=True) for n in names}
+
+
+# --------------------------------------------------------------------------- R-01, R-02: mail checks the booking
+
+
+class TestR01R02MailFollowsTheBooking(m.MailCase):
+	def mail_jobs(self, names):
+		return [n for n in names if frappe.db.get_value("Scheduler Job", n, "kind") == "mail"]
+
+	def set_status(self, doc, status, bump=True):
+		values = {"status": status}
+		if bump:
+			values["sequence"] = int(doc.sequence or 0) + 1
+		frappe.db.set_value("Scheduler Booking", doc.name, values)
+		frappe.db.commit()  # nosemgrep
+
+	def test_a_confirmation_that_runs_after_the_cancel_sends_nothing(self):
+		self.default_account()
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		created = self.mail_jobs(outbox.plan(doc.name, "created", TOKEN))
+		frappe.db.commit()  # nosemgrep
+		self.set_status(doc, "Cancelled")
+		cancelled = self.mail_jobs(outbox.plan(doc.name, "cancelled"))
+		frappe.db.commit()  # nosemgrep
+		for n in cancelled + created:  # the worker was behind: the cancel mail went first
+			runner.run_job(n)
+		rows = job_rows(created)
+		self.assertEqual({r.status for r in rows.values()}, {"Skipped"}, rows)
+		self.assertEqual({r.reason for r in rows.values()}, {"booking is not confirmed"})
+		subjects = [q.subject for q in self.queued(doc)]
+		self.assertTrue(subjects and all(s.startswith("Cancelled") for s in subjects), subjects)
+
+	def test_a_retried_confirmation_of_a_cancelled_booking_sends_nothing(self):
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		self.expect_fail = True
+		with no_outgoing_mail():
+			names = self.send(doc, "created", TOKEN)  # no outgoing account yet: Failed
+		self.assertEqual({frappe.db.get_value("Scheduler Job", n, "status") for n in names}, {"Failed"})
+		self.set_status(doc, "Cancelled")
+		self.default_account()
+		for n in names:
+			outbox.retry(n)
+		frappe.db.commit()  # nosemgrep
+		for n in names:
+			runner.run_job(n)
+		self.assertEqual({r.status for r in job_rows(names).values()}, {"Skipped"})
+		self.assertEqual(self.queued(doc), [])
+
+	def test_a_reschedule_mail_of_a_cancelled_booking_sends_nothing(self):
+		self.default_account()
+		doc = self.booking(invitee_email="relb.invitee@example.com")
+		moved = self.mail_jobs(outbox.plan(doc.name, "rescheduled", TOKEN))
+		frappe.db.commit()  # nosemgrep
+		self.set_status(doc, "Cancelled")
+		for n in moved:
+			runner.run_job(n)
+		self.assertEqual({r.status for r in job_rows(moved).values()}, {"Skipped"})
+
+	def test_the_request_mail_still_goes_after_a_quick_accept_but_not_after_a_decline(self):
+		self.default_account()
+		accepted = self.booking(status="Pending", invitee_email="relb.accepted@example.com")
+		declined = self.booking(status="Pending", invitee_email="relb.declined@example.com")
+		jobs = {}
+		for doc in (accepted, declined):
+			jobs[doc.name] = self.mail_jobs(outbox.plan(doc.name, "pending", TOKEN))
+		frappe.db.commit()  # nosemgrep
+		self.set_status(accepted, "Confirmed", bump=False)  # the request mail carries the only manage link
+		self.set_status(declined, "Declined")
+		for names in jobs.values():
+			for n in names:
+				runner.run_job(n)
+		self.assertEqual({r.status for r in job_rows(jobs[accepted.name]).values()}, {"Sent"})
+		self.assertEqual({r.status for r in job_rows(jobs[declined.name]).values()}, {"Skipped"})
+
+	def test_a_moved_request_plans_mail_only(self):
+		doc = self.booking(status="Pending", location_type="Jitsi", join_url="https://meet.jit.si/relb-room")
+		names = outbox.plan(doc.name, "rescheduled", TOKEN)
+		frappe.db.commit()  # nosemgrep
+		kinds = sorted(frappe.db.get_value("Scheduler Job", n, "kind") for n in names)
+		self.assertEqual(kinds, ["mail", "mail"])
+
+	def test_the_moved_request_mail_has_no_invitation_and_no_join_link(self):
+		self.default_account()
+		doc = self.booking(status="Pending", location_type="Jitsi", join_url="https://meet.jit.si/relb-room",
+			invitee_email="relb.invitee@example.com")
+		self.send(doc, "rescheduled", TOKEN)
+		invitee = self.by_to(self.queued(doc), "relb.invitee@example.com")
+		self.assertEqual(invitee.ics, "")
+		self.assertNotIn("meet.jit.si", invitee.html + invitee.text)
+		self.assertTrue(invitee.subject.startswith("Request moved:"), invitee.subject)
+		self.assertIn("still need to accept", invitee.text)
+		self.assertIn("Waiting for confirmation", invitee.text)
+
+	def test_the_mailed_invitation_of_an_unconfirmed_booking_has_no_join_link(self):
+		doc = self.booking(status="Pending", location_type="Jitsi", join_url="https://meet.jit.si/relb-room")
+		self.assertNotIn("meet.jit.si", ics.for_invitee(doc))
+		frappe.db.set_value("Scheduler Booking", doc.name, "status", "Confirmed")
+		self.assertIn("meet.jit.si", ics.for_invitee(frappe.get_doc("Scheduler Booking", doc.name)))
+
+
+# --------------------------------------------------------------------------- R-03, R-04: Zoho CRM
+
+
+class TestR03R04Crm(crm.CrmCase):
+	def fake_crm(self, delay=0.0):
+		calls = []
+		counter = [0]
+
+		def insert(_self, module, records, trigger=None):
+			calls.append(("insert", module))
+			counter[0] += 1
+			time.sleep(delay)
+			return [{"details": {"id": f"EVT{counter[0]}"}}]
+
+		def upsert(_self, module, records, duplicate_fields, trigger=None):
+			calls.append(("upsert", module))
+			return [{"details": {"id": "LEAD1"}}]
+
+		def update(_self, module, record_id, record, trigger=None):
+			calls.append(("update", module, record_id))
+			return [{"details": {"id": record_id}}]
+
+		patches = [
+			mock.patch.object(zoho_crm.ZohoCrm, "insert", insert),
+			mock.patch.object(zoho_crm.ZohoCrm, "upsert", upsert),
+			mock.patch.object(zoho_crm.ZohoCrm, "update", update),
+			mock.patch.object(zoho_crm.ZohoCrm, "require_fields", lambda *a, **k: None),
+			mock.patch.object(zoho_crm.ZohoCrm, "find_contact_row", lambda *a, **k: None),
+		]
+		for p in patches:
+			p.start()
+			self.addCleanup(p.stop)
+		return calls
+
+	def confirm_again(self):
+		frappe.db.set_value("Scheduler Booking", self.booking.name, "status", "Confirmed")
+		frappe.db.commit()  # nosemgrep
+
+	def test_a_created_job_that_runs_after_the_cancel_creates_nothing(self):
+		calls = self.fake_crm()
+		frappe.db.set_value("Scheduler Booking", self.booking.name, "status", "Cancelled")
+		frappe.db.commit()  # nosemgrep
+		self.addCleanup(self.confirm_again)
+		_, cancel = self.run_crm("cancelled")
+		_, create = self.run_crm("created")
+		self.assertEqual(cancel.status, "Skipped")
+		self.assertEqual((create.status, create.reason), ("Skipped", "booking is not confirmed"))
+		self.assertEqual(calls, [])
+		self.assertEqual(self.external(), {})
+
+	def test_two_jobs_of_one_booking_at_once_make_one_crm_event(self):
+		calls = self.fake_crm(delay=1.0)
+		names = [self.make_job("crm", provider="Zoho", action=a) for a in ("created", "rescheduled")]
+		race(names)
+		rows = job_rows(names)
+		self.assertEqual([c for c in calls if c[0] == "insert"], [("insert", "Events")], (calls, rows))
+		self.assertLessEqual({r.status for r in rows.values()}, {"Sent", "Skipped"}, rows)
+		self.assertIn("Sent", {r.status for r in rows.values()}, rows)
+		self.assertEqual(self.external()["zoho_event_id"], "EVT1")
+
+
+# --------------------------------------------------------------------------- R-04: Zoho Calendar
+
+
+class TestR04ZohoCalendar(zc.CalendarCase):
+	def test_two_jobs_of_one_booking_at_once_make_one_calendar_event(self):
+		created, updated = [], []
+
+		def create_event(_self, conn, booking, host="", *, conference=""):
+			created.append(booking.name)
+			time.sleep(1.0)
+			return {"event_id": f"cal1|EV{len(created)}"}
+
+		def update_event(_self, conn, external_id, booking, host=""):
+			updated.append(external_id)
+
+		with mock.patch.object(zoho_calendar.ZohoCalendar, "create_event", create_event), mock.patch.object(
+			zoho_calendar.ZohoCalendar, "update_event", update_event
+		):
+			names = [self.make_job("calendar", provider="Zoho", action=a) for a in ("created", "rescheduled")]
+			race(names)
+		rows = job_rows(names)
+		self.assertEqual(len(created), 1, (created, rows))
+		self.assertEqual({r.status for r in rows.values()} - {"Skipped"}, {"Sent"}, rows)
+		self.assertEqual(self.host_row().calendar_event_id, "cal1|EV1")
+		self.assertIn(updated, ([], ["cal1|EV1"]))  # the second job saw the first one's event
+
+
+# --------------------------------------------------------------------------- R-13: Google, calendar and Meet together
+
+
+class TestR13Google(g.GoogleCase):
+	def test_the_calendar_job_and_the_meeting_job_at_once_make_one_event(self):
+		self.conn = self.connect()
+		self.set_meet()
+		created = []
+
+		def create_event(_self, conn, booking, host, *, meet=False):
+			created.append(meet)
+			time.sleep(1.0)
+			return {"event_id": "relbevent1", "meet_state": "success", "meet_url": g.MEET_URL}
+
+		def get_event(_self, conn, event_id):
+			return {"event_id": event_id, "meet_state": "success", "meet_url": g.MEET_URL}
+
+		with mock.patch.object(google.GoogleCalendar, "create_event", create_event), mock.patch.object(
+			google.GoogleCalendar, "get_event", get_event
+		):
+			names = [
+				self.make_job("calendar", provider="Google", action="created"),
+				self.make_job("meeting", provider="Google", action="created"),
+			]
+			race(names)
+		rows = job_rows(names)
+		self.assertEqual(len(created), 1, (created, rows))
+		self.assertLessEqual({r.status for r in rows.values()}, {"Sent", "Skipped"}, rows)
+		self.assertEqual(rows[names[1]].status, "Sent", rows)
+		self.assertEqual(frappe.db.get_value("Scheduler Booking", self.booking.name, "join_url"), g.MEET_URL)

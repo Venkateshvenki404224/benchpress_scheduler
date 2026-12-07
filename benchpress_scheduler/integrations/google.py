@@ -33,7 +33,7 @@ from frappe.utils.password import get_decrypted_password
 
 from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine.validation import utcnow
-from benchpress_scheduler.integrations import busy, state
+from benchpress_scheduler.integrations import busy, locks, state
 from benchpress_scheduler.integrations.base import ProviderError, error_for_response, redact_text
 
 CONNECTION = "Scheduler Connection"
@@ -677,19 +677,21 @@ def _wake_mails(booking_name: str) -> None:
 
 
 def ensure_event(conn, booking, host: str, *, meet: bool) -> dict:
-	"""The host's Google event for this booking, created once. The booking-host row is locked while it is made, so
-	the calendar job and the meeting job never insert twice."""
-	row_name = frappe.db.get_value(
-		"Scheduler Booking Host", {"parent": booking.name, "parenttype": BOOKING, "host": host}, "name", for_update=True
+	"""The host's Google event for this booking, created once. The caller holds ``locks.booking_lock`` for the booking
+	and host (``calendar_scope``), so the calendar job and the meeting job never run here together, and the stored id
+	read below comes from a snapshot taken after the lock (R-13)."""
+	existing = frappe.db.get_value(
+		"Scheduler Booking Host", {"parent": booking.name, "parenttype": BOOKING, "host": host},
+		["calendar_event_id", "calendar_provider"], as_dict=True,
 	)
-	existing = frappe.db.get_value("Scheduler Booking Host", row_name, ["calendar_event_id", "calendar_provider"], as_dict=True) if row_name else None
 	adapter = GoogleCalendar()
 	if existing and existing.calendar_event_id and existing.calendar_provider == "Google":
 		info = {**adapter.get_event(conn, existing.calendar_event_id), "created": False}
 	else:
 		info = {**adapter.create_event(conn, booking, host, meet=meet), "created": True}
+		frappe.db.commit()  # nosemgrep  (a fresh snapshot for the write; the provider call took time)
 		engine.set_calendar_event(booking, host, "Google", info["event_id"])
-	frappe.db.commit()  # nosemgrep  (keeps the id even if a later step fails, and releases the row lock)
+	frappe.db.commit()  # nosemgrep  (keeps the id even if a later step fails)
 	if info.get("label"):
 		mark_verified(conn.name, info["label"])
 	return info
@@ -741,8 +743,19 @@ def _held_session_events(booking) -> list:
 	return out
 
 
+def calendar_scope(host: str) -> str:
+	return f"calendar:{host}"
+
+
 def run_calendar_job(job) -> dict:
-	"""Handler for ``calendar`` jobs of a host with a Google connection."""
+	"""Handler for ``calendar`` jobs of a host with a Google connection. Runs under the booking and host lock (R-04)."""
+	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
+		return {"status": "Skipped", "reason": "the booking no longer exists"}
+	with locks.booking_lock(job.booking, calendar_scope(job.host)):
+		return _run_calendar_locked(job)
+
+
+def _run_calendar_locked(job) -> dict:
 	booking, conn = _load(job)
 	if booking is None:
 		return {"status": "Skipped", "reason": "the booking no longer exists"}
@@ -807,7 +820,15 @@ def _poll(conn, event_id: str) -> dict:
 
 
 def run_meeting_job(job) -> dict:
-	"""Handler for ``meeting`` jobs with provider Google: make the event with a Meet request, read the link."""
+	"""Handler for ``meeting`` jobs with provider Google: make the event with a Meet request, read the link. It shares
+	the calendar job's lock, so the two never create the organiser's event twice (R-13)."""
+	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
+		return {"status": "Skipped", "reason": "the booking no longer exists"}
+	with locks.booking_lock(job.booking, calendar_scope(job.host)):
+		return _run_meeting_locked(job)
+
+
+def _run_meeting_locked(job) -> dict:
 	booking, conn = _load(job)
 	if booking is None:
 		return {"status": "Skipped", "reason": "the booking no longer exists"}

@@ -11,7 +11,7 @@
     bench --site scheduler.localhost set-config scheduler_allow_local_webhooks 1 # webhooks to 127.0.0.1 (demo, tests)
     ```
 
-    Then open `http://scheduler.localhost:8000`, sign in as Administrator, finish the setup wizard, and go to `/scheduler`.
+    Then open `http://scheduler.localhost:8000/login`, sign in as Administrator and go to `/scheduler`. The app does not need Frappe's setup wizard; Desk offers it to Administrator, and you can skip it.
 
 3. Change the frontend: in `apps/benchpress_scheduler/frontend` run `yarn` once, then `yarn build` after each change. It rebuilds `benchpress_scheduler/public/frontend`, `www/scheduler.html` (the host shell) and `www/book.html` (the guest shell). Commit the build output. The Vite dev server (`yarn dev`) is not wired to Frappe in this setup (no API proxy), so check changes through the bench at port 8000.
 4. Run the tests on a test site, not on a site with real bookings:

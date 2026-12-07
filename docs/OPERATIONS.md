@@ -1,5 +1,85 @@
 # Running it in production
 
+This page is for the person who runs the server. It has a checklist to go through before the first real booking,
+then how to watch the app, back it up and upgrade it, and at the end the reference notes on how each part behaves.
+
+## Production checklist
+
+Replace `your-site.example.com` with the site's name and `https://book.example.com` with the address people open.
+
+| # | Check | How |
+|---|---|---|
+| 1 | **The public address is set (`host_name`).** Emails are written by background jobs, which have no browser request to take the address from. Without `host_name` every link in a confirmation, reminder or reschedule email starts with `http://<site name>` (plain http, and with the bench port `:8000` on a development bench), and the Google and Zoho redirect addresses are built the same wrong way. | `bench --site your-site.example.com set-config host_name https://book.example.com`. The Health panel (Integrations) shows the address in use and warns when `host_name` is missing. |
+| 2 | **Outgoing email works.** | Desk, Email Account, tick "Default Outgoing", send a test. Without it no confirmation or reminder is sent and the dashboard says "Email is not set up". |
+| 3 | **Background workers run under a process manager.** Mail, webhooks, calendar writes and reminders are background jobs on the `short` queue (2 minutes each at most); the scheduled tasks use Frappe's own queues. | `bench setup supervisor` (or systemd) and at least 2 workers: `background_workers: 2` in `common_site_config.json`. A job holds its worker while it waits for a slow provider. |
+| 4 | **The scheduler is on.** A new site starts with it off. | `bench --site your-site.example.com enable-scheduler`, and `scheduler_tick_interval: 60` in `common_site_config.json`. |
+| 5 | **Backups run, and they include the site config.** | See [Backups and restore](#backups-and-restore). `site_config.json` holds `encryption_key`; without it every stored secret is lost. |
+| 6 | **The proxy is set up.** https, `X-Forwarded-For` overwritten (not appended), `X-Forwarded-Proto` passed, gzip or brotli for JS, CSS and SVG, and a long cache time for `/assets` (file names carry a hash). | See "Proxy and client IP" and "Security headers" below. |
+| 7 | **Developer and test switches are off.** | `developer_mode` 0, `allow_tests` not set, `scheduler_allow_demo`, `scheduler_demo_mode` and `scheduler_allow_local_webhooks` not set, `mute_emails` not set (loading demo data turns it on for the whole site). Check with `bench show-config`. |
+| 8 | **The first admin exists.** | Give one user the **Scheduler Admin** role (Desk, User, Roles). They sign in at `/login` and land on `/scheduler`. The workspace time zone starts as the site's time zone (Asia/Kolkata when the site has none); the admin sets it under Workspace. |
+| 9 | **To embed booking pages on a website, that website is listed.** | Workspace, **Allowed websites**. Empty means no other site can frame a booking page. |
+
+**MariaDB snapshot isolation.** MariaDB 11.8 turns `innodb_snapshot_isolation` on by default. The app is written for
+it: every booking is made in a fresh transaction after the host lock is taken, and a lock conflict is answered as
+"that time was just taken", so you do not need to turn it off. It also works with it off.
+
+## Monitoring
+
+- **Health panel** (host app, Integrations, admins only). Five checks: outgoing email, background jobs (the
+  scheduler), booking emails that failed in the last 7 days or have waited more than an hour, hosts who must connect
+  their calendar again, and the address used in emailed links (`host_name`). The same data is in
+  `benchpress_scheduler.api.admin.get_health`: `email_ready`, `scheduler_enabled`, `mail_failed_7d`, `mail_waiting`,
+  `calendars_to_reconnect`, `queued_jobs`, `failed_jobs_24h`, `host_name_set`, `link_base_url`.
+- **Activity log** (host app, Integrations, Activity log). One row per effect of a booking: each email, calendar
+  write, meeting link, CRM record and webhook. Statuses: Queued, Running, Sending (email handed to the mail server),
+  Sent, Skipped (with the reason, for example "not connected"), Retrying, Failed, Dead (gave up). An admin can retry
+  a Failed, Dead or Skipped row. Rows older than **Log retention** (Scheduler Settings, 90 days) are removed daily.
+- **Error Log** (Desk, System Managers). The app writes errors with secrets removed. Titles to look for:
+  "Scheduler job failed" and "Scheduler job runner failed" (a booking effect), "Scheduler: sweep failed",
+  "Scheduler: 5-minute task step ... failed", "Scheduler: purge failed" (the scheduled tasks), "Scheduler: a booking
+  could not be expired or completed", "Scheduler: reminder failed", "Scheduler: external busy lookup failed" (a
+  calendar provider did not answer), "Google OAuth callback failed", "Zoho OAuth callback failed", and "Guest API
+  failure" (an unexpected error on a public call; the guest saw a plain message). With developer mode off, Frappe
+  logs only server errors, not every "not found".
+- **The bench.** `bench doctor` shows the workers and the queue lengths; `logs/worker.error.log` and
+  `logs/web.error.log` hold what never reached the Error Log.
+
+## Backups and restore
+
+- `bench --site your-site.example.com backup --with-files` writes the database and the uploaded files (logos,
+  photos). Every booking, connection and log row is in the database.
+- **Keep the site config with the backup.** `sites/your-site.example.com/site_config.json` holds
+  `encryption_key`, which Frappe uses for every Password field: the Google and Zoho client secrets and tokens,
+  webhook secrets, the Turnstile secret, the email account password. A database restored without that key cannot
+  read any of them, and every connection has to be made again. `bench backup` writes a copy next to the database
+  file (`...-site_config_backup.json`): move it off the server together with the backup, and guard it like a
+  password (it also holds the database password).
+- Restore with `bench --site your-site.example.com restore <database file> --with-public-files <file> --with-private-files <file>`,
+  put `encryption_key` back in `site_config.json`, then run `bench --site your-site.example.com migrate`.
+- Try a restore on a spare site before you need one.
+
+## Upgrading
+
+1. Read the [changelog](../CHANGELOG.md) for the version you are going to; its "Upgrade notes" say what changes.
+2. Back up: `bench --site your-site.example.com backup --with-files`, and keep `site_config.json`.
+3. Get the new code, one of:
+   - `bench update --apps benchpress_scheduler` (pulls, migrates every site and restarts), or
+   - by hand: `bench get-app https://github.com/Venkateshvenki404224/benchpress_scheduler --branch main --overwrite`
+     (or a release tag, for example `--branch v0.2.0`), then `bench --site your-site.example.com migrate`.
+4. Restart: `bench restart` (supervisor or systemd), so the web and worker processes load the new code.
+5. Check: `bench version` shows the new version, the Health panel is "All good", and a test booking arrives.
+
+No build step is needed: the built frontend ships with the app. `migrate` runs the app's patches (listed in
+`benchpress_scheduler/patches.txt`) and adds any missing database index; it is safe to run twice.
+
+## Uninstalling
+
+`bench --site your-site.example.com uninstall-app benchpress_scheduler` removes every booking, event type,
+connection and log row of the app, its two roles (Scheduler Admin, Scheduler Host) and its scheduled jobs. Users
+stay, without those roles. Take a backup first if you may want the data back.
+
+## How it behaves
+
 - **Proxy and client IP.** Rate limits are counted per client IP, which Frappe reads from the first `X-Forwarded-For`
   value. Your reverse proxy must overwrite `X-Forwarded-For` with the address it saw, not append to what the client
   sent. If it appends, a visitor can forge the header and escape the per-IP limits.
@@ -67,4 +147,9 @@
   copy of every queued mail in Email Queue for weeks; the app removes the token from that copy of a booking mail
   within 5 minutes of it being sent (the scheduler must be enabled). A mail that failed keeps its link for 3 days, so
   a System Manager can still retry it from Desk, then loses it too. Mails not sent yet keep the link until they go out.
-- **Backups.** Back up the site as usual (`bench backup`). Booking, connection and log data live in the site database.
+- **Reports are cached for a minute.** A report result is kept for 60 seconds per user and set of filters, and
+  dropped the moment any booking, event type, host or team is saved, so a change shows at once. Only the passing of
+  time (a meeting that ended a few seconds ago) can be up to a minute behind.
+- **Expiry and completion catch up after an outage.** Every 5 minutes, unanswered requests past their time become
+  Expired and finished meetings become Completed, in batches, for up to 45 seconds a run. After the scheduler was
+  off for a while the backlog drains over the next runs.

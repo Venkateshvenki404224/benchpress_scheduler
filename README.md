@@ -125,7 +125,8 @@ All screenshots show invented demo data.
 | [First week as the admin](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin) | The order to set a workspace up: brand, defaults, people, hours |
 | [Integrations](docs/INTEGRATIONS.md) | Google and Zoho setup, redirect addresses and scopes |
 | [Webhooks](docs/WEBHOOKS.md) · [Embedding](docs/EMBED.md) | Payloads, signatures, retries; the embed snippet |
-| [Running in production](docs/OPERATIONS.md) | Mail, workers, proxies, rate limits, backups |
+| [Running in production](docs/OPERATIONS.md) | The production checklist, monitoring, backups, upgrading, rate limits |
+| [Changelog](CHANGELOG.md) | What changed in each version, with upgrade notes |
 | [Development](docs/DEVELOPMENT.md) · [Demo data](docs/DEMO-DATA.md) | Local setup, tests, architecture, roles; the invented demo workspace |
 
 ## Installation
@@ -140,17 +141,18 @@ bench --site your-site.example.com migrate
 
 Then:
 
-1. Finish Frappe's setup wizard on the site, if it is new.
-2. As a System Manager, give the first admin the **Scheduler Admin** role (Desk, User, Roles). They sign in at `/login` and land on `/scheduler`.
-3. The admin invites hosts from **People**, sets up **Workspace** and **Branding**, and follows the [user guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin).
+1. As a System Manager, give the first admin the **Scheduler Admin** role (Desk, User, Roles). They sign in at `/login` and land on `/scheduler`.
+2. The admin invites hosts from **People**, sets up **Workspace** and **Branding**, and follows the [user guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin).
 
-Before going live, set up outgoing mail, at least two workers and the scheduler: see [Running in production](docs/OPERATIONS.md). The built frontend ships with the app, so no build step is needed. To try it with an invented demo workspace, see [Demo data](docs/DEMO-DATA.md).
+Before going live, set the site's public address (`host_name`), outgoing mail, at least two workers and the scheduler: [Running in production](docs/OPERATIONS.md) has the checklist, and how to back up and upgrade. The built frontend ships with the app, so no build step is needed. Changes between versions are in the [changelog](CHANGELOG.md). To try it with an invented demo workspace, see [Demo data](docs/DEMO-DATA.md).
 
 ### Compatibility
 
 | Benchpress Scheduler | Frappe | Python | MariaDB | Node (build only) |
 | :-- | :-- | :-- | :-- | :-- |
 | `main` | version-16 | 3.14 | 11.8 | 24 |
+| `0.2.0` | version-16 | 3.14 | 11.8 | 24 |
+| `0.1.0` | version-16 | 3.14 | 11.8 | 24 |
 
 ## Integrations
 

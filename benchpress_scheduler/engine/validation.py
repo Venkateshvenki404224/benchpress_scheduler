@@ -46,9 +46,15 @@ def is_privileged(user: str | None = None) -> bool:
 	return bool(set(frappe.get_roles(user)) & set(ADMIN_ROLES))
 
 
+def strip_markup(value) -> str:
+	"""Tags removed, then every remaining `<` and `>` (an unclosed tag such as `<img src=x onerror=...` has no `>`
+	for the tag pattern to match). Stored text then carries no markup at all, whatever a later view does (SEC-06)."""
+	return _TAG_RE.sub("", str(value or "")).replace("<", "").replace(">", "")
+
+
 def plain(value, max_len: int, label: str, required: bool = False, multiline: bool = False) -> str:
-	"""Plain text: tags and control characters removed, whitespace trimmed, length checked."""
-	text = _CTRL_RE.sub("", _TAG_RE.sub("", str(value or "")))
+	"""Plain text: tags, angle brackets and control characters removed, whitespace trimmed, length checked."""
+	text = _CTRL_RE.sub("", strip_markup(value))
 	text = text.replace("\r\n", "\n").replace("\r", "\n")
 	if not multiline:
 		text = " ".join(text.split())

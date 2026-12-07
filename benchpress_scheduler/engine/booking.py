@@ -41,7 +41,7 @@ from benchpress_scheduler.engine import slots as _slots
 from benchpress_scheduler.engine import tokens as _tokens
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.limits import ACTIVE, window_last_date
-from benchpress_scheduler.engine.validation import plain, utcnow
+from benchpress_scheduler.engine.validation import plain, strip_markup, utcnow
 from benchpress_scheduler.integrations import jitsi
 from benchpress_scheduler.jobs import outbox
 
@@ -103,8 +103,8 @@ def resolve_event_ref(event_ref: str):
 
 
 def _clean_name(value) -> str:
-	text = " ".join(re.sub(r"<[^>]*>", "", str(value or "")).replace("\r", " ").replace("\n", " ").split())
-	return text
+	"""Tags and every stray `<` or `>` removed (validation.strip_markup), line breaks to spaces, runs collapsed."""
+	return " ".join(strip_markup(value).replace("\r", " ").replace("\n", " ").split())
 
 
 def _clean_email(value) -> str:

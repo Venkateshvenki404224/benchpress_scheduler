@@ -39,7 +39,7 @@ export const router = createRouter({
     { path: '/people', component: () => import('./pages/host/People.vue'), meta: { section: 'people', title: 'People', admin: true } },
     { path: '/integrations', component: () => import('./pages/host/Integrations.vue'), meta: { section: 'integrations', title: 'Integrations' } },
     // fe2 (T-35)
-    { path: '/integrations/log', component: () => import('./pages/host/IntegrationLog.vue'), meta: { section: 'integrations', title: 'Integration log', admin: true } },
+    { path: '/integrations/log', component: () => import('./pages/host/IntegrationLog.vue'), meta: { section: 'integrations', title: 'Activity log', admin: true } },
     { path: '/settings', component: () => import('./pages/host/Settings.vue'), meta: { section: 'settings', title: 'Settings' } },
     // fe2 (T-36)
     { path: '/branding', component: () => import('./pages/host/Branding.vue'), meta: { section: 'branding', title: 'Branding', admin: true } },

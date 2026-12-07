@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Integration log (admin). Every outside effect is a Scheduler Job row: filter by provider and status, retry a failure.
+// Activity log (admin). Every outside effect is a Scheduler Job row: filter by provider and status, retry a failure.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { __ } from '@/i18n'
@@ -93,7 +93,7 @@ async function retry(r: JobRow) {
 </script>
 
 <template>
-  <PageHeader :title="__('Integration log')" :subtitle="__('Every email, calendar, meeting, CRM and webhook step')" :back="{ label: __('Integrations'), to: '/integrations', testid: 'log-back' }">
+  <PageHeader :title="__('Activity log')" :subtitle="__('Every email, calendar, meeting, CRM and webhook step')" :back="{ label: __('Integrations'), to: '/integrations', testid: 'log-back' }">
     <template #actions>
       <button type="button" class="btn btn-outline max-lg:min-h-11" data-testid="log-refresh" :disabled="loading" @click="load"><span class="lucide-refresh-cw size-4" aria-hidden="true"></span>{{ __('Refresh') }}</button>
     </template>

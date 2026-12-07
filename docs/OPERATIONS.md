@@ -35,4 +35,8 @@
   saving changes are handled, and the booking page shows the invitee's zone and lets them change it.
 - **Secrets.** Client secrets, tokens and webhook secrets are kept in Password fields. Do not put them in site config
   files or commit them.
+- **Manage links in stored mail.** The invitee's mail carries the secret reschedule and cancel link. Frappe keeps a
+  copy of every queued mail in Email Queue for weeks; the app removes the token from that copy of a booking mail
+  within 5 minutes of it being sent (the scheduler must be enabled). A mail that failed keeps its link for 3 days, so
+  a System Manager can still retry it from Desk, then loses it too. Mails not sent yet keep the link until they go out.
 - **Backups.** Back up the site as usual (`bench backup`). Booking, connection and log data live in the site database.

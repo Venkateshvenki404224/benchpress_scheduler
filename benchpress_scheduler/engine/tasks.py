@@ -19,16 +19,24 @@ BATCH = 200
 
 
 def every_five_minutes(now: datetime | None = None) -> dict:
-	"""Expire Pending requests, send due reminders, mark finished meetings Completed. Returns the counts."""
+	"""Expire Pending requests, send due reminders, mark finished meetings Completed, remove manage links from sent
+	booking mail kept in Email Queue (SEC-05). Returns the counts."""
 	now = now or utcnow()
-	out = {"expired": 0, "reminders": 0, "completed": 0}
-	for key, step in (("expired", expire_pending), ("reminders", send_reminders), ("completed", complete_finished)):
+	out = {"expired": 0, "reminders": 0, "completed": 0, "redacted": 0}
+	steps = (("expired", expire_pending), ("reminders", send_reminders), ("completed", complete_finished), ("redacted", redact_mail))
+	for key, step in steps:
 		try:
 			out[key] = step(now)
 		except Exception as exc:
 			frappe.db.rollback()
 			log_error_redacted(f"Scheduler: 5-minute task step {key} failed", exc)
 	return out
+
+
+def redact_mail(now: datetime) -> int:
+	from benchpress_scheduler.notify.redact import redact_sent_booking_mail
+
+	return redact_sent_booking_mail()
 
 
 def expire_pending(now: datetime) -> int:

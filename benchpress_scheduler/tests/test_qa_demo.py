@@ -403,7 +403,7 @@ class TestQaDemo(IntegrationTestCase):
 	def test_reset_is_post_only_and_admin_only(self):
 		self._run()
 		self.assertIn(load.reset, frappe.whitelisted)
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[load.reset], ["POST"])
+		self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[load.reset]), ["POST"])
 		for user in ("Guest", D.USERS["host1"][0], D.USERS["host3"][0]):
 			_as(user)
 			with self.assertRaises(frappe.PermissionError):

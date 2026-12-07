@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Integration log (admin). Every outside effect is a Scheduler Job row: filter by provider and status, retry a failure.
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { __ } from '@/i18n'
 import { UiEmptyState, UiSelect } from '@/components/ui'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -11,8 +12,12 @@ import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 
 const PAGE_SIZE = 20
+// Sending: a booking email handed to the mail server and not confirmed sent yet (R-05)
+const STATUSES = ['Sent', 'Sending', 'Skipped', 'Failed', 'Retrying', 'Queued', 'Running', 'Dead']
+const route = useRoute()
 const provider = ref('')
-const status = ref('')
+// The dashboard's "booking emails were not delivered" warning opens the log on the failed rows (?status=Failed).
+const status = ref(STATUSES.includes(String(route.query.status || '')) ? String(route.query.status) : '')
 const booking = ref('')
 const page = ref(1)
 const rows = ref<JobRow[]>([])
@@ -30,7 +35,7 @@ const providerOptions = computed(() => [
 ])
 const statusOptions = computed(() => [
   { value: '', label: __('All statuses') },
-  ...['Sent', 'Skipped', 'Failed', 'Retrying', 'Queued', 'Running', 'Dead'].map((s) => ({ value: s, label: s })),
+  ...STATUSES.map((s) => ({ value: s, label: s })),
 ])
 const filtered = computed(() => !!(provider.value || status.value || booking.value.trim()))
 const hasNext = computed(() => page.value * PAGE_SIZE < total.value)

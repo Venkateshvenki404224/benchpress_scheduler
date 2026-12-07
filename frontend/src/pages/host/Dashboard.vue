@@ -9,6 +9,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import OnboardingChecklist from '@/components/host/OnboardingChecklist.vue'
 import BookingMiniList, { type BookingRow } from '@/components/host/BookingMiniList.vue'
+import DashboardWarnings, { type DashboardAlerts } from '@/components/host/DashboardWarnings.vue'
 import { __, plural } from '@/i18n'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
@@ -30,6 +31,7 @@ interface DashboardData {
   counts: { d7: number; d30: number }
   event_types: EventTypeLite[]
   warnings: string[]
+  alerts?: DashboardAlerts
 }
 
 // The tiles count meetings held (the Reports "Meetings held" rule). The 7 day tile opens Reports on the same days:
@@ -44,9 +46,12 @@ const last7 = (() => {
 const dash = createResource<DashboardData>({ url: 'host.get_dashboard', method: 'GET', auto: true })
 const data = computed(() => dash.data)
 const loading = computed(() => dash.loading && !dash.data)
-// One banner at a time. A demo site captures mail on purpose, so the demo note replaces the email alarm.
-const emailWarning = computed(() => !!data.value?.warnings?.includes('email_not_set_up') && !session.demoMode)
-const hasBanner = computed(() => emailWarning.value || session.demoMode)
+// Warnings (components/host/DashboardWarnings.vue) quiet the checklist's "all set" note. A demo site captures mail on
+// purpose, so the demo note replaces the email alarm.
+const hasBanner = computed(() => {
+  const w = (data.value?.warnings || []).filter((k) => !(k === 'email_not_set_up' && session.demoMode) && !(k === 'scheduler_off' && !session.isAdmin))
+  return w.length > 0 || session.demoMode
+})
 
 const fullUrl = (path: string) => (/^https?:\/\//.test(path) ? path : window.location.origin + path)
 
@@ -124,32 +129,7 @@ async function confirmDecline() {
   <div v-else-if="data" class="grid grid-cols-1 gap-4" data-testid="dashboard">
     <OnboardingChecklist :items="data.checklist" :quiet="hasBanner" @copy-link="copyFirst" />
 
-    <div v-if="emailWarning || session.demoMode" class="grid gap-2">
-      <div
-        v-if="emailWarning"
-        role="alert"
-        class="flex items-start gap-3 rounded-md border border-bc-danger-line bg-bc-danger-bg p-4 text-sm text-bc-danger-ink"
-        data-testid="email-banner"
-      >
-        <span class="lucide-mail-warning mt-0.5 size-4 shrink-0" aria-hidden="true"></span>
-        <div>
-          <p class="font-bold">{{ __('Email is not set up') }}</p>
-          <p>
-            {{ __('Confirmations and reminders cannot be sent until an admin adds an outgoing email account.') }}
-            <template v-if="!session.isAdmin">{{ ' ' }}{{ __('Ask the person who manages this site.') }}</template>
-          </p>
-        </div>
-      </div>
-      <div
-        v-if="session.demoMode"
-        role="status"
-        class="flex items-center gap-3 rounded-md border border-bc-info-line bg-bc-info-bg px-4 py-2.5 text-sm text-bc-info-ink"
-        data-testid="demo-note"
-      >
-        <span class="lucide-info size-4 shrink-0" aria-hidden="true"></span>
-        {{ __('Demo mode: emails are captured, not sent.') }}
-      </div>
-    </div>
+    <DashboardWarnings :warnings="data.warnings || []" :alerts="data.alerts" :admin="!!session.isAdmin" :demo="!!session.demoMode" />
 
     <!-- Tiles first below 1024 px, right column at 1366 px. -->
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">

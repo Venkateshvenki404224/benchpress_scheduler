@@ -17,6 +17,7 @@ export interface EventTypeRowData {
   color: string
   is_active: number | boolean
   owner_label: string
+  upcoming?: number // bookings still to come; they stay valid when the type is turned off (R-08)
 }
 const props = defineProps<{ row: EventTypeRowData; showOwner?: boolean; busy?: boolean }>()
 const emit = defineEmits<{ copy: []; toggle: [boolean]; edit: []; duplicate: []; preview: []; remove: [] }>()

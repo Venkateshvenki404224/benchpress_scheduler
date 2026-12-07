@@ -7,12 +7,24 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import StateMessage from '@/components/common/StateMessage.vue'
 import { UiBadge, UiButton, UiCombobox, UiDialog, UiInput, UiPanel, UiSwitch } from '@/components/ui'
 import { api, ApiError } from '@/api'
-import { __ } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { browserZone, canonicalZone, zoneOptions } from '@/lib/zones'
 
-interface HostRow { name: string; user: string; display_name: string; slug: string; timezone: string; is_active: number | boolean; teams?: any[] }
+// user_enabled 0: their user account is disabled, so they take no bookings (R-07). upcoming: their bookings still to
+// come; switching them off keeps those valid (R-08).
+interface HostRow {
+  name: string
+  user: string
+  display_name: string
+  slug: string
+  timezone: string
+  is_active: number | boolean
+  user_enabled?: number | boolean
+  upcoming?: number
+  teams?: any[]
+}
 const rows = ref<HostRow[]>([])
 const loading = ref(true)
 const error = ref<any>(null)
@@ -71,12 +83,23 @@ async function invite() {
   }
 }
 
+// Switching off a host with bookings still to come asks first and says those bookings stay.
+const switchingOff = ref<HostRow | null>(null)
+function onSwitch(h: HostRow, active: boolean) {
+  if (!active && (h.upcoming || 0) > 0) switchingOff.value = h
+  else setActive(h, active)
+}
+const upcomingLine = (n: number) =>
+  plural(n, 'Their {0} upcoming booking stays: the invitee can still reschedule or cancel it.', 'Their {0} upcoming bookings stay: invitees can still reschedule or cancel them.')
+
 async function setActive(h: HostRow, active: boolean) {
   busy.value = h.name
+  switchingOff.value = null
   try {
     const r = await api.post<HostRow>('admin.set_host_active', { name: h.name, active })
-    Object.assign(h, { is_active: r?.is_active ?? (active ? 1 : 0) })
-    toast.success(active ? __('{0} is on.', [h.display_name]) : __('{0} is off. Their booking links stop working.', [h.display_name]))
+    Object.assign(h, { is_active: r?.is_active ?? (active ? 1 : 0), upcoming: r?.upcoming ?? h.upcoming })
+    const kept = !active && r?.upcoming ? ' ' + upcomingLine(r.upcoming) : ''
+    toast.success(active ? __('{0} is on.', [h.display_name]) : __('{0} is off. Their booking pages show "Page not found".', [h.display_name]) + kept)
   } catch (e) {
     toast.error(__('Not saved. {0}', [errorMessage(e)]))
   } finally {
@@ -103,7 +126,9 @@ async function setActive(h: HostRow, active: boolean) {
             <div class="flex items-center gap-2">
               <span class="truncate font-semibold text-ink">{{ h.display_name }}</span>
               <UiBadge v-if="!h.is_active" tone="warning">{{ __('Off') }}</UiBadge>
+              <UiBadge v-if="h.user_enabled === 0 || h.user_enabled === false" tone="danger" :data-testid="'signin-off-' + h.user">{{ __('Sign-in off') }}</UiBadge>
             </div>
+            <p v-if="h.user_enabled === 0 || h.user_enabled === false" class="text-xs text-ink-muted">{{ __('Their user account is disabled, so they take no bookings and their pages show "Page not found".') }}</p>
             <div class="truncate text-sm text-ink-muted">{{ h.user }} · {{ canonicalZone(h.timezone) }}</div>
           </div>
           <UiSwitch
@@ -111,11 +136,28 @@ async function setActive(h: HostRow, active: boolean) {
             :disabled="busy === h.name"
             :aria-label="__('{0} can take bookings', [h.display_name])"
             :data-testid="'active-' + h.user"
-            @update:model-value="(v: boolean) => setActive(h, v)"
+            @update:model-value="(v: boolean) => onSwitch(h, v)"
           />
         </li>
       </ul>
     </UiPanel>
+
+    <UiDialog
+      :open="!!switchingOff"
+      :title="__('Switch {0} off?', [switchingOff?.display_name || ''])"
+      size="sm"
+      tone="warning"
+      icon="lucide-user-x"
+      data-testid="switch-off-dialog"
+      @update:open="(v: boolean) => !v && (switchingOff = null)"
+    >
+      <p class="text-sm text-ink-muted">{{ __('They stop taking new bookings and their booking pages show "Page not found".') }}</p>
+      <p class="mt-2 text-sm font-semibold text-ink" data-testid="switch-off-upcoming">{{ upcomingLine(switchingOff?.upcoming || 0) }}</p>
+      <template #actions>
+        <UiButton :label="__('Keep on')" @click="switchingOff = null" />
+        <UiButton variant="primary" :label="__('Switch off')" data-testid="switch-off-confirm" @click="switchingOff && setActive(switchingOff, false)" />
+      </template>
+    </UiDialog>
 
     <UiDialog v-model:open="open" :title="__('Invite a host')" data-testid="invite-dialog">
       <form class="grid gap-4" novalidate @submit.prevent="invite">

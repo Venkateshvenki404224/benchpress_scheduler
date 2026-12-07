@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+// R-05, R-06, R-14: the dashboard warnings, who sees which, and the demo rule (the demo note replaces the email alarm).
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import DashboardWarnings from '../DashboardWarnings.vue'
+
+const show = (props: Record<string, unknown>) =>
+  mount(DashboardWarnings, { props: { warnings: [], admin: false, demo: false, ...props }, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+const ids = (w: ReturnType<typeof show>) => w.findAll('[data-testid$="-banner"], [data-testid=demo-note]').map((e) => e.attributes('data-testid'))
+
+describe('Dashboard warnings', () => {
+  it('shows nothing when nothing is wrong', () => {
+    expect(show({}).find('[data-testid=dashboard-warnings]').exists()).toBe(false)
+  })
+
+  it('tells a host their own calendar must be connected again and links to Integrations', () => {
+    const w = show({ warnings: ['calendar_needs_reconnect'], alerts: { calendar_provider: 'Google' } })
+    expect(w.get('[data-testid=calendar-banner]').text()).toContain('Connect your Google account again')
+    expect(w.get('[data-testid=calendar-banner]').text()).toContain('people can book times when you are busy')
+    expect(w.find('[data-testid=calendar-banner-open]').exists()).toBe(true)
+  })
+
+  it('counts failed booking emails; only an admin gets the Activity log link', () => {
+    const host = show({ warnings: ['mail_failed'], alerts: { mail_failed: 1 } })
+    expect(host.get('[data-testid=mail-failed-banner]').text()).toContain('1 booking email was not delivered')
+    expect(host.get('[data-testid=mail-failed-banner]').text()).toContain('Ask the person who manages this site')
+    expect(host.find('[data-testid=mail-failed-open]').exists()).toBe(false)
+    const admin = show({ warnings: ['mail_failed'], alerts: { mail_failed: 3 }, admin: true })
+    expect(admin.get('[data-testid=mail-failed-banner]').text()).toContain('3 booking emails were not delivered')
+    expect(admin.find('[data-testid=mail-failed-open]').exists()).toBe(true)
+  })
+
+  it('shows background jobs off and other hosts calendars to an admin only', () => {
+    const warnings = ['scheduler_off', 'calendars_need_reconnect']
+    const alerts = { calendars_to_reconnect: [{ display_name: 'Demo Host Two', provider: 'Zoho' }] }
+    expect(ids(show({ warnings, alerts }))).toEqual([])
+    const w = show({ warnings, alerts, admin: true })
+    expect(w.get('[data-testid=scheduler-banner]').text()).toContain('Background jobs are off')
+    expect(w.get('[data-testid=calendars-banner]').text()).toContain('1 host must connect their calendar again')
+    expect(w.get('[data-testid=calendars-banner]').text()).toContain('Demo Host Two (Zoho)')
+  })
+
+  it('demo site: the demo note replaces the email alarm, other warnings still show', () => {
+    expect(ids(show({ warnings: ['email_not_set_up'] }))).toEqual(['email-banner'])
+    expect(ids(show({ warnings: ['email_not_set_up', 'mail_failed'], alerts: { mail_failed: 2 }, demo: true }))).toEqual(['mail-failed-banner', 'demo-note'])
+  })
+
+  it('only the email alarm is an alert; the other warnings are status messages', () => {
+    const w = show({ warnings: ['email_not_set_up', 'calendar_needs_reconnect', 'mail_failed', 'scheduler_off'], alerts: { mail_failed: 1, calendar_provider: 'Zoho' }, admin: true })
+    expect(w.findAll('[role=alert]').map((e) => e.attributes('data-testid'))).toEqual(['email-banner'])
+  })
+})

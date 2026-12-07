@@ -26,6 +26,7 @@ const TONE: Record<string, string> = {
   Failed: 'bg-bc-danger-bg text-bc-danger-ink',
   Dead: 'bg-bc-danger-bg text-bc-danger-ink',
   Retrying: 'bg-bc-warning-bg text-bc-warning-ink',
+  Sending: 'bg-bc-info-bg text-bc-info-ink', // handed to the mail server, not confirmed sent yet (R-05)
   Queued: 'bg-bc-info-bg text-bc-info-ink',
   Running: 'bg-bc-info-bg text-bc-info-ink',
   Skipped: '',

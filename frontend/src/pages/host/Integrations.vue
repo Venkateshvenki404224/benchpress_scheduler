@@ -21,6 +21,7 @@ import RedirectUris from '@/components/host/integrations/RedirectUris.vue'
 import MailLine from '@/components/host/integrations/MailLine.vue'
 import CrmSettings from '@/components/host/integrations/CrmSettings.vue'
 import WebhooksPanel from '@/components/host/integrations/WebhooksPanel.vue'
+import HealthPanel from '@/components/host/integrations/HealthPanel.vue'
 import { PROVIDER_NAME, ZOHO_NOTE, plainBadge, plainLine, type Card, type CrmSettings as CrmSettingsData, type MailState } from '@/components/host/integrations/state'
 
 interface CardsData {
@@ -141,6 +142,7 @@ const canLink = (c: Card) => ['not_connected', 'needs_reauth'].includes(c.state)
   <StateMessage v-else-if="error && !data" state="error" :error="error" data-testid="integrations-error" @retry="load" />
 
   <div v-else-if="data" class="grid gap-6" data-testid="integrations">
+    <HealthPanel v-if="admin" />
     <h2 v-if="admin && ownCards.length" class="text-sm font-bold text-ink">{{ __('Workspace') }}</h2>
     <div v-if="workspaceCards.length || ownCards.length" class="grid items-start gap-4 lg:grid-cols-2">
       <template v-if="admin">

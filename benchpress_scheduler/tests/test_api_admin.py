@@ -225,7 +225,7 @@ class TestAdminApi(IntegrationTestCase):
 		res = self.call("admin", "get_health")
 		self.assertEqual(
 			set(res),
-			{"email_ready", "scheduler_enabled", "mail_failed_7d", "mail_waiting", "calendars_to_reconnect", "queued_jobs", "failed_jobs_24h", "demo_mode", "host_name_set", "link_base_url"},
+			{"email_ready", "scheduler_enabled", "mail_failed_7d", "mail_waiting", "calendars_to_reconnect", "queued_jobs", "failed_jobs_24h", "demo_mode", "host_name_set", "link_base_url", "scheduler_paused"},
 		)
 		self.assertIsInstance(res["queued_jobs"], int)
 		accounts = frappe.get_all("Email Account", filters={"enable_outgoing": 1}, pluck="name")

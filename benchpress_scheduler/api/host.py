@@ -880,15 +880,17 @@ def _warnings(host) -> dict:
 	"""Dashboard warnings, most urgent first (R-05, R-06, R-14), and the numbers behind them in ``alerts``.
 
 	Everyone: email not set up, their own calendar to reconnect, booking mail that failed (a host: their bookings
-	only). Admins also: the Frappe scheduler is off, other hosts' calendars to reconnect, all failed mail."""
+	only). Admins also: the Frappe scheduler is off or paused, other hosts' calendars to reconnect, all failed mail."""
 	from benchpress_scheduler.jobs import health
 
 	admin = is_admin()
 	warnings, alerts = [], {}
 	if not email_ready():
 		warnings.append("email_not_set_up")
-	if admin and not health.scheduler_enabled():
-		warnings.append("scheduler_off")
+	if admin:
+		state = health.scheduler_state()
+		if state != "running":
+			warnings.append("scheduler_off" if state == "off" else "scheduler_paused")
 	mine = health.calendars_to_reconnect(host) if host else []
 	if mine:
 		warnings.append("calendar_needs_reconnect")

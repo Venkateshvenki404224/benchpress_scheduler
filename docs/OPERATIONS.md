@@ -27,9 +27,11 @@ it: every booking is made in a fresh transaction after the host lock is taken, a
 
 - **Health panel** (host app, Integrations, admins only). Five checks: outgoing email, background jobs (the
   scheduler), booking emails that failed in the last 7 days or have waited more than an hour, hosts who must connect
-  their calendar again, and the address used in emailed links (`host_name`). The same data is in
-  `benchpress_scheduler.api.admin.get_health`: `email_ready`, `scheduler_enabled`, `mail_failed_7d`, `mail_waiting`,
-  `calendars_to_reconnect`, `queued_jobs`, `failed_jobs_24h`, `host_name_set`, `link_base_url`.
+  their calendar again, and the address used in emailed links (`host_name`). A Scheduler Admin reads that last
+  warning in plain words ("Ask your Benchpress contact to set the site's web address"); a System Manager also sees
+  the setting name and the command. The same data is in `benchpress_scheduler.api.admin.get_health`: `email_ready`,
+  `scheduler_enabled`, `scheduler_paused`, `mail_failed_7d`, `mail_waiting`, `calendars_to_reconnect`, `queued_jobs`,
+  `failed_jobs_24h`, `host_name_set`, `link_base_url`.
 - **Activity log** (host app, Integrations, Activity log). One row per effect of a booking: each email, calendar
   write, meeting link, CRM record and webhook. Statuses: Queued, Running, Sending (email handed to the mail server),
   Sent, Skipped (with the reason, for example "not connected"), Retrying, Failed, Dead (gave up). An admin can retry
@@ -116,10 +118,10 @@ stay, without those roles. Take a backup first if you may want the data back.
 - **Outgoing mail.** Set up a default outgoing Email Account (Desk, Email Account, "Default Outgoing"). Without it,
   confirmations and reminders cannot be sent, and the host dashboard shows a warning. Mail of bookings that are still
   to come is sent as soon as an outgoing account is saved (or within a minute), so nobody has to press Retry.
-- **Mail status.** A booking mail is handed to Frappe's Email Queue and shows as **Sending** in the integration log
+- **Mail status.** A booking mail is handed to Frappe's Email Queue and shows as **Sending** in the Activity log
   until Frappe has sent it; then it is **Sent**. If the mail server refuses it after Frappe's retries, the mail is
   **Failed** with the server's answer, the dashboard warns the admin (and the host of that booking), and the Health
-  panel on Integrations counts it (`mail_failed_7d`). An admin can press Retry in the integration log; a mail for a booking that was
+  panel on Integrations counts it (`mail_failed_7d`). An admin can press Retry in the Activity log; a mail for a booking that was
   cancelled since is skipped, never sent late. `mail_waiting` counts mail still not sent after an hour: check the
   scheduler and the mail server.
 - **Background workers and scheduler.** Mail, webhooks, calendar writes, reminders and expiry of pending requests run as
@@ -129,7 +131,9 @@ stay, without those roles. Take a backup first if you may want the data back.
   `common_site_config.json`. With the scheduler off, no reminder is sent, unanswered requests never expire (their
   times stay held), meetings are never marked Completed and lost jobs are not picked up again; the admins' dashboard
   then says "Background jobs are off", and so does the Health panel on Integrations (`scheduler_enabled: false` in
-  `admin.get_health`).
+  `admin.get_health`). A scheduler that is on but held (`pause_scheduler`, or `maintenance_mode`, which `bench
+  migrate` sets for its run) does no work either: both then say "Background jobs are paused" (`scheduler_paused:
+  true`).
 - **A host's calendar connection breaks.** When Google or Zoho stops accepting a host's connection (the host changed
   their password or removed access, an admin policy, a long idle time, or new client keys), the app cannot read that
   host's busy times or add new bookings to their calendar. **Decision: booking links stay open.** Slots are then

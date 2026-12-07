@@ -5,6 +5,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const get = vi.fn()
 vi.mock('@/api', () => ({ api: { get: (...a: any[]) => get(...a) } }))
+const role = { systemManager: false }
+vi.mock('@/stores/session', () => ({ isSystemManager: () => role.systemManager }))
 import HealthPanel from '../HealthPanel.vue'
 
 const good = {
@@ -28,7 +30,10 @@ const show = async (health: Record<string, unknown>) => {
 const ok = (w: Awaited<ReturnType<typeof show>>, key: string) => w.get(`[data-testid=health-${key}]`).attributes('data-ok')
 
 describe('Health panel', () => {
-  beforeEach(() => get.mockReset())
+  beforeEach(() => {
+    get.mockReset()
+    role.systemManager = false
+  })
 
   it('all good', async () => {
     const w = await show({})
@@ -38,13 +43,42 @@ describe('Health panel', () => {
     expect(w.get('[data-testid=health-links]').text()).toBe('Links in emails use https://book.example.com')
   })
 
-  it('warns when the site has no host_name, with the address mail would use and what to do', async () => {
+  it('a Scheduler Admin reads the missing host_name in plain words: no setting name, no command', async () => {
     const w = await show({ host_name_set: false, link_base_url: 'http://scheduler.example.com:8000' })
     expect(w.get('[data-testid=health-summary]').text()).toBe('1 problem')
     expect(ok(w, 'links')).toBe('0')
     const text = w.get('[data-testid=health-links]').text()
+    expect(text).toContain('Links in emails point to http://scheduler.example.com:8000.')
+    expect(text).toContain("Ask your Benchpress contact to set the site's web address.")
+    expect(text).not.toMatch(/host_name|bench|set-config/)
+  })
+
+  it('a System Manager also gets the setting name and the command', async () => {
+    role.systemManager = true
+    const w = await show({ host_name_set: false, link_base_url: 'http://scheduler.example.com:8000' })
+    expect(ok(w, 'links')).toBe('0')
+    const text = w.get('[data-testid=health-links]').text()
     expect(text).toContain('Links in emails use http://scheduler.example.com:8000 because the site has no host_name')
-    expect(text).toContain('set-config host_name https://book.example.com')
+    expect(text).toContain('bench --site your-site set-config host_name https://book.example.com')
+    expect(text).not.toContain('Benchpress contact')
+  })
+
+  it('background jobs that are switched on but paused are a problem, not running', async () => {
+    const w = await show({ scheduler_enabled: true, scheduler_paused: true })
+    expect(w.get('[data-testid=health-summary]').text()).toBe('1 problem')
+    expect(ok(w, 'scheduler')).toBe('0')
+    const text = w.get('[data-testid=health-scheduler]').text()
+    expect(text).toContain('Background jobs are paused')
+    expect(text).not.toContain('running')
+    expect(text).toContain('until they start again')
+  })
+
+  it('switched off wins over paused; running needs on and not paused', async () => {
+    const off = await show({ scheduler_enabled: false, scheduler_paused: false })
+    expect(off.get('[data-testid=health-scheduler]').text()).toContain('Background jobs are off')
+    const running = await show({ scheduler_enabled: true, scheduler_paused: false })
+    expect(running.get('[data-testid=health-scheduler]').text()).toBe('Background jobs are running')
+    expect(ok(running, 'scheduler')).toBe('1')
   })
 
   it('a server that does not send the link keys yet shows no warning', async () => {

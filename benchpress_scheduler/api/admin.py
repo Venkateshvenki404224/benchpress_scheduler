@@ -390,6 +390,7 @@ def get_health():
 	return {
 		"email_ready": email_ready(),
 		"scheduler_enabled": health.scheduler_enabled(),
+		"scheduler_paused": health.scheduler_paused(),
 		"mail_failed_7d": health.failed_mail(),
 		"mail_waiting": health.waiting_mail(),
 		"calendars_to_reconnect": health.calendars_to_reconnect(),

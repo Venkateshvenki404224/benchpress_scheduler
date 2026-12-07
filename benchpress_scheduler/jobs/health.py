@@ -5,7 +5,8 @@
 * mail waiting: mail handed to the Email Queue more than an hour ago and still not sent (a stopped scheduler, a slow
   or refusing mail server);
 * calendars to reconnect: hosts whose Google or Zoho calendar connection is no longer accepted;
-* the Frappe scheduler: off means no reminders, no expiry of requests, no Completed, no recovery of lost jobs;
+* the Frappe scheduler: off (switched off) or paused (``pause_scheduler`` or maintenance mode, as during an update)
+  means no reminders, no expiry of requests, no Completed, no recovery of lost jobs;
 * the address in links: mail is written by a background job, which has no browser request to take the address
   from. Without `host_name` in the site config Frappe falls back to `http://<site name>:<port>`, so every link in
   a confirmation (the booking, reschedule, cancel) would point there.
@@ -29,6 +30,21 @@ def scheduler_enabled() -> bool:
 	from frappe.utils.scheduler import is_scheduler_disabled
 
 	return not is_scheduler_disabled(verbose=False)
+
+
+def scheduler_paused() -> bool:
+	"""Switched on, but held: ``pause_scheduler`` or ``maintenance_mode`` in the site config (Frappe sets both during
+	``bench migrate``). Frappe runs no scheduled job then, just as when it is switched off."""
+	from frappe.utils.scheduler import is_scheduler_disabled, is_scheduler_inactive
+
+	return is_scheduler_inactive(verbose=False) and not is_scheduler_disabled(verbose=False)
+
+
+def scheduler_state() -> str:
+	"""``running``, ``paused`` or ``off``."""
+	if not scheduler_enabled():
+		return "off"
+	return "paused" if scheduler_paused() else "running"
 
 
 def failed_mail(host: str | None = None, now=None) -> int:

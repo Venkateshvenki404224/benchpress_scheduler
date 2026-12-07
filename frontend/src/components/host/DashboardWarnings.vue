@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Dashboard warnings (R-05, R-06, R-14), most urgent first, from host.get_dashboard `warnings` and `alerts`.
 // Everyone: email not set up, their own calendar to connect again, booking emails that failed (a host: their own
-// bookings). Admins also: background jobs off, other hosts' calendars, all failed booking emails.
+// bookings). Admins also: background jobs off or paused, other hosts' calendars, all failed booking emails.
 // A demo site captures mail on purpose, so there the demo note replaces the email alarm.
 import { computed } from 'vue'
 import { __, plural } from '@/i18n'
@@ -17,11 +17,12 @@ const props = defineProps<{ warnings: string[]; alerts?: DashboardAlerts; admin:
 const has = (key: string) => props.warnings.includes(key)
 const email = computed(() => has('email_not_set_up') && !props.demo)
 const schedulerOff = computed(() => props.admin && has('scheduler_off'))
+const schedulerPaused = computed(() => props.admin && !schedulerOff.value && has('scheduler_paused'))
 const myCalendar = computed(() => (has('calendar_needs_reconnect') ? props.alerts?.calendar_provider || __('calendar') : ''))
 const others = computed(() => (props.admin && has('calendars_need_reconnect') ? props.alerts?.calendars_to_reconnect || [] : []))
 const failed = computed(() => (has('mail_failed') ? Number(props.alerts?.mail_failed || 0) : 0))
 const othersText = computed(() => others.value.map((c) => `${c.display_name} (${c.provider})`).join(', '))
-const any = computed(() => email.value || schedulerOff.value || !!myCalendar.value || others.value.length > 0 || failed.value > 0 || props.demo)
+const any = computed(() => email.value || schedulerOff.value || schedulerPaused.value || !!myCalendar.value || others.value.length > 0 || failed.value > 0 || props.demo)
 </script>
 
 <template>
@@ -86,15 +87,19 @@ const any = computed(() => email.value || schedulerOff.value || !!myCalendar.val
     </div>
 
     <div
-      v-if="schedulerOff"
+      v-if="schedulerOff || schedulerPaused"
       role="status"
       class="flex items-start gap-3 rounded-md border border-bc-warning-line bg-bc-warning-bg p-4 text-sm text-bc-warning-ink"
       data-testid="scheduler-banner"
     >
       <span class="lucide-clock-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span>
-      <div>
+      <div v-if="schedulerOff">
         <p class="font-bold">{{ __('Background jobs are off') }}</p>
         <p>{{ __('Reminders are not sent, unanswered requests do not expire and meetings are not marked done. Ask whoever runs the server to turn on the scheduler.') }}</p>
+      </div>
+      <div v-else>
+        <p class="font-bold">{{ __('Background jobs are paused') }}</p>
+        <p>{{ __('Reminders are not sent, unanswered requests do not expire and meetings are not marked done until they start again. Ask whoever runs the server to start them again.') }}</p>
       </div>
     </div>
 

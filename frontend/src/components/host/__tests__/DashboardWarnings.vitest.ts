@@ -40,6 +40,16 @@ describe('Dashboard warnings', () => {
     expect(w.get('[data-testid=calendars-banner]').text()).toContain('Demo Host Two (Zoho)')
   })
 
+  it('background jobs that are paused: their own words, an admin only; off wins over paused', () => {
+    expect(ids(show({ warnings: ['scheduler_paused'] }))).toEqual([])
+    const w = show({ warnings: ['scheduler_paused'], admin: true })
+    expect(w.get('[data-testid=scheduler-banner]').text()).toContain('Background jobs are paused')
+    expect(w.get('[data-testid=scheduler-banner]').text()).toContain('until they start again')
+    const both = show({ warnings: ['scheduler_off', 'scheduler_paused'], admin: true })
+    expect(both.findAll('[data-testid=scheduler-banner]')).toHaveLength(1)
+    expect(both.get('[data-testid=scheduler-banner]').text()).toContain('Background jobs are off')
+  })
+
   it('demo site: the demo note replaces the email alarm, other warnings still show', () => {
     expect(ids(show({ warnings: ['email_not_set_up'] }))).toEqual(['email-banner'])
     expect(ids(show({ warnings: ['email_not_set_up', 'mail_failed'], alerts: { mail_failed: 2 }, demo: true }))).toEqual(['mail-failed-banner', 'demo-note'])

@@ -49,7 +49,7 @@ const loading = computed(() => dash.loading && !dash.data)
 // Warnings (components/host/DashboardWarnings.vue) quiet the checklist's "all set" note. A demo site captures mail on
 // purpose, so the demo note replaces the email alarm.
 const hasBanner = computed(() => {
-  const w = (data.value?.warnings || []).filter((k) => !(k === 'email_not_set_up' && session.demoMode) && !(k === 'scheduler_off' && !session.isAdmin))
+  const w = (data.value?.warnings || []).filter((k) => !(k === 'email_not_set_up' && session.demoMode) && !((k === 'scheduler_off' || k === 'scheduler_paused') && !session.isAdmin))
   return w.length > 0 || session.demoMode
 })
 

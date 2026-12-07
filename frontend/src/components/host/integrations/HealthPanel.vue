@@ -2,14 +2,17 @@
 // Site health for admins (R-05, R-06, R-14), from admin.get_health: outgoing email, background jobs (the Frappe
 // scheduler), booking emails that failed or still wait for the mail server, hosts whose calendar must be
 // connected again, and the address used in emailed links (the site's host_name). Read only; a failing check says
-// what to do.
+// what to do. A Scheduler Admin gets plain words; the setting name and the bench command are for Benchpress staff
+// (System Manager) only.
 import { computed, onMounted, ref } from 'vue'
 import { __, plural } from '@/i18n'
 import { api } from '@/api'
+import { isSystemManager } from '@/stores/session'
 
 export interface Health {
   email_ready: boolean
   scheduler_enabled: boolean
+  scheduler_paused?: boolean // switched on but held (pause_scheduler or maintenance mode): nothing runs either
   mail_failed_7d: number
   mail_waiting: number
   calendars_to_reconnect: { host?: string; display_name: string; provider: string }[]
@@ -28,6 +31,7 @@ interface Check {
 
 const health = ref<Health | null>(null)
 const failed = ref(false)
+const staff = isSystemManager()
 
 async function load() {
   failed.value = false
@@ -52,9 +56,17 @@ const checks = computed<Check[]>(() => {
     },
     {
       key: 'scheduler',
-      ok: h.scheduler_enabled,
-      title: h.scheduler_enabled ? __('Background jobs are running') : __('Background jobs are off'),
-      detail: h.scheduler_enabled ? '' : __('Reminders are not sent, unanswered requests do not expire and meetings are not marked done. Ask whoever runs the server to turn on the scheduler.'),
+      ok: h.scheduler_enabled && !h.scheduler_paused,
+      title: !h.scheduler_enabled
+        ? __('Background jobs are off')
+        : h.scheduler_paused
+          ? __('Background jobs are paused')
+          : __('Background jobs are running'),
+      detail: !h.scheduler_enabled
+        ? __('Reminders are not sent, unanswered requests do not expire and meetings are not marked done. Ask whoever runs the server to turn on the scheduler.')
+        : h.scheduler_paused
+          ? __('Reminders are not sent, unanswered requests do not expire and meetings are not marked done until they start again. Ask whoever runs the server to start them again.')
+          : '',
     },
     {
       key: 'mail',
@@ -83,13 +95,17 @@ const checks = computed<Check[]>(() => {
       ok: h.host_name_set !== false,
       title:
         h.host_name_set === false
-          ? __('Links in emails use {0} because the site has no host_name', [h.link_base_url || ''])
+          ? staff
+            ? __('Links in emails use {0} because the site has no host_name', [h.link_base_url || ''])
+            : __('Links in emails point to {0}.', [h.link_base_url || ''])
           : h.link_base_url
             ? __('Links in emails use {0}', [h.link_base_url])
             : __('Links in emails use the site address'),
       detail:
         h.host_name_set === false
-          ? __('Booking, reschedule and cancel links in emails start with this address. Ask whoever runs the server to set host_name to the address people open, for example: bench --site your-site set-config host_name https://book.example.com')
+          ? staff
+            ? __('Booking, reschedule and cancel links in emails start with this address. Ask whoever runs the server to set host_name to the address people open, for example: bench --site your-site set-config host_name https://book.example.com')
+            : __("Ask your Benchpress contact to set the site's web address.")
           : '',
     },
   ]

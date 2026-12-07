@@ -279,9 +279,22 @@ class TestQaDemo(IntegrationTestCase):
 				with self.assertRaises(frappe.PermissionError):
 					fn()
 		self.assertEqual(_counts(), before)
+		# developer mode alone no longer allows it: it is often set for the whole bench (SEC-02)
+		with mock.patch.dict(frappe.local.conf, {"developer_mode": 1, "scheduler_allow_demo": 0}):
+			for fn in (load.run, load.remove):
+				with self.assertRaises(frappe.PermissionError):
+					fn()
+		self.assertEqual(_counts(), before)
 		# allowed by the site config switch alone
 		with mock.patch.dict(frappe.local.conf, {"developer_mode": 0, "scheduler_allow_demo": 1}):
 			load._guard()
+		# from a web request the site must already be a demo site
+		with mock.patch.dict(frappe.local.conf, {"scheduler_allow_demo": 1, "scheduler_demo_mode": 0}), mock.patch.object(
+			load, "_in_web_request", return_value=True
+		):
+			with self.assertRaises(frappe.PermissionError):
+				load.reset()
+		self.assertEqual(_counts(), before)
 		# the loader source never names a site
 		for name in ("load.py", "data.py", "tools.py"):
 			with open(os.path.join(APP_DIR, "demo", name)) as fh:
@@ -382,9 +395,10 @@ class TestQaDemo(IntegrationTestCase):
 		before_sessions = frappe.db.count("Sessions", {"user": admin})
 		before_bookings = set(frappe.get_all("Scheduler Booking", pluck="name"))
 
-		_as(admin)
+		staff = self._staff()
+		_as(staff)
 		out = load.reset()
-		self.assertEqual(frappe.session.user, admin, "pressed as Demo Admin, that user stays signed in")
+		self.assertEqual(frappe.session.user, staff, "pressed as a System Manager, that user stays signed in")
 		_as("Administrator")
 		self.assertTrue(out["ok"])
 		self.assertEqual(frappe.db.count("Sessions", {"user": admin}), before_sessions)
@@ -400,30 +414,73 @@ class TestQaDemo(IntegrationTestCase):
 		load.reset(with_branding=True)
 		self.assertEqual(frappe.get_doc("Scheduler Branding").organisation_name, "Demo Co")
 
-	def test_reset_is_post_only_and_admin_only(self):
-		self._run()
-		self.assertIn(load.reset, frappe.whitelisted)
-		self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[load.reset]), ["POST"])
-		for user in ("Guest", D.USERS["host1"][0], D.USERS["host3"][0]):
-			_as(user)
-			with self.assertRaises(frappe.PermissionError):
-				load.reset()
-		_as("Administrator")
-		self.assertEqual(_counts()["bookings"], 8 + D.HISTORY_TOTAL)
-		# System Manager passes the role check
+	def _staff(self) -> str:
+		"""A System Manager with no scheduler role (Benchpress staff), removed after the test."""
 		sm = "t38.sysmgr@example.com"
 		if frappe.db.exists("User", sm):
 			frappe.delete_doc("User", sm, force=True, ignore_permissions=True)
 		frappe.get_doc(
 			{"doctype": "User", "email": sm, "first_name": "T38", "send_welcome_email": 0, "roles": [{"role": "System Manager"}]}
 		).insert(ignore_permissions=True)
-		try:
-			_as(sm)
-			self.assertTrue(load.reset()["ok"])
-		finally:
+		frappe.db.commit()  # nosemgrep
+
+		def drop():
 			_as("Administrator")
 			frappe.delete_doc("User", sm, force=True, ignore_permissions=True)
 			frappe.db.commit()  # nosemgrep
+
+		self.addCleanup(drop)
+		return sm
+
+	def test_reset_is_post_only_and_staff_only(self):
+		self._run()
+		self.assertIn(load.reset, frappe.whitelisted)
+		self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[load.reset]), ["POST"])
+		# a Scheduler Admin is the client's admin: refused like a host (SEC-02)
+		for user in ("Guest", D.USERS["host1"][0], D.USERS["host3"][0], D.USERS["admin"][0]):
+			_as(user)
+			with self.assertRaises(frappe.PermissionError):
+				load.reset()
+		_as("Administrator")
+		self.assertEqual(_counts()["bookings"], 8 + D.HISTORY_TOTAL)
+		# System Manager passes the role check
+		_as(self._staff())
+		self.assertTrue(load.reset()["ok"])
+		_as("Administrator")
+
+	def test_a_failed_load_leaves_mail_settings_and_keys_as_they_were(self):
+		"""SEC-02: the config write and the key wipe must not survive a load that fails part way."""
+		from benchpress_scheduler.integrations import google, zoho_oauth
+
+		self._run()
+		load._edit_site_config(drop_keys=D.SITE_CONFIG_KEYS)  # a site that is not muted yet
+		load._kill("Email Account", [D.OUTBOX_ACCOUNT])
+		google.save_client("FAKE-T38-CLIENT.apps.example.com", "FAKE-T38-GOOGLE-SECRET")
+		zoho_oauth.save_client("in", "1000.FAKET38", "FAKE-T38-ZOHO-SECRET")
+		frappe.db.commit()  # nosemgrep
+		with mock.patch.object(load, "_make_bookings", side_effect=RuntimeError("boom")), redirect_stdout(io.StringIO()):
+			with self.assertRaises(RuntimeError):
+				load.run()
+		with open(frappe.get_site_path("site_config.json")) as fh:
+			conf = json.load(fh)
+		for key in D.SITE_CONFIG_KEYS:  # assertFalse, not assertNotIn: a failure must not print the site config
+			self.assertFalse(key in conf, key)
+			self.assertFalse(key in frappe.local.conf, key)
+		self.assertFalse(frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT))
+		self.assertEqual(frappe.db.get_single_value("Google Settings", "client_id"), "FAKE-T38-CLIENT.apps.example.com")
+		self.assertEqual(frappe.db.get_single_value("Scheduler Integration Settings", "zoho_client_id"), "1000.FAKET38")
+		# a missing password refuses before anything changes
+		load._kill("User", [D.USERS["host3"][0]])
+		frappe.db.commit()  # nosemgrep
+		with mock.patch.dict(os.environ, {load.PASSWORD_ENV: ""}), redirect_stdout(io.StringIO()):
+			with self.assertRaises(frappe.ValidationError):
+				load.run()
+		self.assertFalse("mute_emails" in frappe.local.conf)
+		self.assertEqual(frappe.db.get_single_value("Google Settings", "client_id"), "FAKE-T38-CLIENT.apps.example.com")
+		# a good load clears the keys and mutes mail again (tearDown of the class loads the set back too)
+		self._run()
+		self.assertEqual(frappe.db.get_single_value("Google Settings", "client_id"), "")
+		self.assertEqual(frappe.local.conf.get("mute_emails"), 1)
 
 	# ----------------------------------------------------------------------------------- mail
 	def test_a_test_booking_queues_the_full_mail_and_sends_nothing(self):

@@ -134,7 +134,9 @@ class TestDemoPanel(IntegrationTestCase):
 	def test_only_staff_see_the_reset_panel(self):
 		from benchpress_scheduler.www import scheduler as page
 
-		with mock.patch.dict(frappe.conf, {"scheduler_demo_mode": 1}):
+		with mock.patch.dict(frappe.conf, {"scheduler_demo_mode": 1, "scheduler_allow_demo": 0}):
+			self.assertFalse(page.demo_allowed("staff@example.com", {"System Manager"}))  # the reset would refuse (SEC-02)
+		with mock.patch.dict(frappe.conf, {"scheduler_demo_mode": 1, "scheduler_allow_demo": 1}):
 			self.assertFalse(page.demo_allowed("demo.admin@example.com", {"Scheduler Admin", "Scheduler Host"}))
 			self.assertFalse(page.demo_allowed("demo.host1@example.com", {"Scheduler Host"}))
 			self.assertTrue(page.demo_allowed("staff@example.com", {"System Manager"}))

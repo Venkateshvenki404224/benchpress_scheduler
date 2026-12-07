@@ -4,9 +4,12 @@
     benchl --site <site> execute benchpress_scheduler.demo.load.remove
     benchl --site <site> execute benchpress_scheduler.demo.load.reset            (kwargs: with_branding)
 
-`reset` is also the whitelisted method behind the Reset button (POST, Scheduler Admin or System Manager).
-The loader works on the site it is run on and never names another. It refuses to run unless
-`developer_mode` is on or the site config has `scheduler_allow_demo`.
+`reset` is also the whitelisted method behind the Reset button (POST, System Manager only).
+The loader works on the site it is run on and never names another. It refuses to run unless this site's config
+has `scheduler_allow_demo` (developer mode alone is not enough: it is often set for the whole bench). From a web
+request it also needs `scheduler_demo_mode`, which only a demo load sets, so a reset never runs on a real site.
+A load that fails part way puts back `mute_emails` and `scheduler_demo_mode` as they were, removes a "Demo outbox"
+account it added, and leaves the Google and Zoho keys alone (they are cleared only after a load succeeds).
 
 Bookings are made through the engine, so every rule applies; only the past rows (three Completed ones and
 about 70 more of invented history for the Reports page, see `data.history_plan`) are inserted directly. While loading, `frappe.flags.in_demo_load`
@@ -30,18 +33,37 @@ from benchpress_scheduler.engine.validation import utcnow
 
 APP = "benchpress_scheduler"
 PASSWORD_ENV = "SCHED_DEMO_PASSWORD"
-ADMIN_ROLES = ("Scheduler Admin", "System Manager")
+STAFF_ROLE = "System Manager"
 
 
 # --------------------------------------------------------------------------------------------- guards
 def _guard() -> None:
-	"""Refuse on a site without the app, or one that is not a dev or an explicitly allowed demo site."""
+	"""Refuse on a site without the app, on a site whose own config does not allow demo data, and (from a web
+	request) on a site that is not already a demo site. Developer mode does not count: it is often bench-wide."""
 	if APP not in frappe.get_installed_apps():
 		frappe.throw(frappe._("The scheduler app is not installed on this site."), frappe.PermissionError)
-	if not (frappe.conf.get("developer_mode") or frappe.conf.get("scheduler_allow_demo")):
+	if not frappe.conf.get("scheduler_allow_demo"):
 		frappe.throw(
-			frappe._("Demo data is off on this site. Turn on developer mode or set scheduler_allow_demo."),
+			frappe._("Demo data is off on this site. Set scheduler_allow_demo in this site's config to allow it."),
 			frappe.PermissionError,
+		)
+	if _in_web_request() and not frappe.conf.get("scheduler_demo_mode"):
+		frappe.throw(frappe._("Demo data can be reset only on a demo site."), frappe.PermissionError)
+
+
+def _require_staff() -> None:
+	"""System Manager (or Administrator, which `bench execute` runs as). A Scheduler Admin is the client's admin."""
+	user = frappe.session.user
+	if user != "Administrator" and STAFF_ROLE not in frappe.get_roles(user):
+		frappe.throw(frappe._("Only a System Manager can load or reset demo data."), frappe.PermissionError)
+
+
+def _preflight() -> None:
+	"""Everything that can refuse cheaply, before anything is changed: a missing demo user needs the password."""
+	if not _password() and any(not frappe.db.exists("User", e) for e in D.USER_EMAILS):
+		frappe.throw(
+			frappe._("Set the environment variable {0} before the first load.").format(PASSWORD_ENV),
+			frappe.ValidationError,
 		)
 
 
@@ -144,7 +166,8 @@ def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
 	n["schedules"] = _kill("Scheduler Schedule", s["schedules"])
 	n["hosts"] = _kill("Scheduler Host", s["hosts"])
 	n["email_queue"] = _wipe_email_queue()
-	n["provider_keys"] = _clear_provider_keys()
+	if delete_users:  # a reload clears the keys only once it has succeeded (_rebuild)
+		n["provider_keys"] = _clear_provider_keys()
 	if frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT):
 		frappe.delete_doc("Email Account", D.OUTBOX_ACCOUNT, force=True, ignore_permissions=True, delete_permanently=True)
 		n["email_account"] = 1
@@ -162,7 +185,7 @@ def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
 def _clear_provider_keys() -> int:
 	"""Put Google and Zoho back to the honest first-run state (demo script step 24): no client ID or secret,
 	Zoho data centre .com, Google Settings off. Test runs and rehearsals leave keys behind otherwise.
-	The demo reset only runs on the demo site (`_guard`), so no real keys are lost."""
+	The demo reset only runs on a site that allows demo data (`_guard`), and a load that fails never gets here."""
 	n = 0
 	zoho = frappe.get_doc("Scheduler Integration Settings")
 	if zoho.zoho_client_id or zoho.get_password("zoho_client_secret", raise_exception=False) or zoho.zoho_dc != "com":
@@ -531,6 +554,37 @@ def _load(with_branding: bool) -> dict:
 		frappe.flags.in_demo_load = False
 
 
+def _config_snapshot() -> dict:
+	with open(_site_config_path()) as fh:
+		conf = json.load(fh)
+	return {k: conf[k] for k in D.SITE_CONFIG_KEYS if k in conf}
+
+
+def _undo_site_effects(before: dict, had_outbox: bool) -> None:
+	"""After a failed load: the site config keys and the outbox account as they were before it started."""
+	frappe.db.rollback()
+	_edit_site_config(set_keys=before, drop_keys=tuple(k for k in D.SITE_CONFIG_KEYS if k not in before))
+	if not had_outbox and frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT):
+		frappe.delete_doc("Email Account", D.OUTBOX_ACCOUNT, force=True, ignore_permissions=True, delete_permanently=True)
+	frappe.db.commit()  # nosemgrep
+
+
+def _rebuild(with_branding: bool) -> dict:
+	"""Wipe and load again. Commits. On failure the site's mail settings are put back and the keys are kept."""
+	_preflight()
+	before = _config_snapshot()
+	had_outbox = bool(frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT))
+	try:
+		_wipe(delete_users=False, reset_branding=False)
+		info = _load(with_branding)
+	except Exception:
+		_undo_site_effects(before, had_outbox)
+		raise
+	_clear_provider_keys()
+	frappe.db.commit()  # nosemgrep
+	return info
+
+
 # ----------------------------------------------------------------------------------------- commands
 def _as_administrator(fn):
 	prev = frappe.session.user
@@ -552,6 +606,7 @@ def apply_identity() -> dict:
 	Idempotent. `run` and `reset` set the same fields when they load (`_load_branding`, `_upsert_user`,
 	`_make_hosts_and_schedules`). Branding is touched only while its logo is empty or one of the demo logos; names are never changed."""
 	_guard()
+	_require_staff()
 
 	def work():
 		done = {"branding": False, "users": 0, "hosts": 0}
@@ -582,10 +637,10 @@ def run(with_branding: bool = True) -> dict:
 	"""Load everything in plan 6.1. Running it again gives the same single set (it replaces the app's
 	demo rows and upserts the users)."""
 	_guard()
+	_require_staff()
 
 	def go():
-		_wipe(delete_users=False, reset_branding=False)
-		info = _load(bool(cint(with_branding)))
+		info = _rebuild(bool(cint(with_branding)))
 		info["site"] = frappe.local.site
 		return info
 
@@ -600,6 +655,7 @@ def remove() -> dict:
 	if _in_web_request():
 		frappe.throw(frappe._("Removing demo data is a command-line tool."), frappe.PermissionError)
 	_guard()
+	_require_staff()
 	n = _as_administrator(lambda: _wipe(delete_users=True, reset_branding=True))
 	print("demo data removed:", ", ".join(f"{k}={v}" for k, v in n.items() if v))
 	return n
@@ -608,14 +664,14 @@ def remove() -> dict:
 @frappe.whitelist(methods=["POST"])
 def reset(with_branding: bool = False) -> dict:
 	"""Remove the app's demo data, load it again, upsert (never delete) the demo users, clear rate limits.
-	Keeps Branding unless `with_branding`. Safe for the caller to be a demo user: nobody is signed out."""
-	frappe.only_for(ADMIN_ROLES)
+	Keeps Branding unless `with_branding`. Nobody is signed out. System Manager only (SEC-02): a Scheduler Admin
+	is the client's admin, and on a real site a reset would mute mail and clear the provider keys."""
+	frappe.only_for(STAFF_ROLE)
 	_guard()
 	from benchpress_scheduler.demo import tools
 
 	def go():
-		_wipe(delete_users=False, reset_branding=False)
-		info = _load(bool(cint(with_branding)))
+		info = _rebuild(bool(cint(with_branding)))
 		info["rate_limits_cleared"] = tools.reset_rate_limits(quiet=True)
 		return info
 

@@ -7,6 +7,8 @@
     bench get-app https://github.com/Venkateshvenki404224/benchpress_scheduler --branch main
     bench new-site scheduler.localhost --install-app benchpress_scheduler
     bench --site scheduler.localhost set-config developer_mode 1
+    bench --site scheduler.localhost set-config scheduler_allow_demo 1          # demo data and its tests
+    bench --site scheduler.localhost set-config scheduler_allow_local_webhooks 1 # webhooks to 127.0.0.1 (demo, tests)
     ```
 
     Then open `http://scheduler.localhost:8000`, sign in as Administrator, finish the setup wizard, and go to `/scheduler`.

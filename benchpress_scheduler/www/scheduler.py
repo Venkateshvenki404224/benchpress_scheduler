@@ -68,8 +68,8 @@ def _login_redirect():
 def demo_allowed(user: str, user_roles: set) -> bool:
 	"""The Reset demo data panel: Benchpress staff only (System Manager or Administrator) on a demo site.
 	A Scheduler Admin is the client's admin and never sees it. The reset API keeps its own role check."""
-	if not frappe.conf.get("scheduler_demo_mode"):
-		return False
+	if not (frappe.conf.get("scheduler_demo_mode") and frappe.conf.get("scheduler_allow_demo")):
+		return False  # the reset refuses without both (demo/load.py _guard), so the panel is not offered
 	return user == "Administrator" or "System Manager" in user_roles
 
 

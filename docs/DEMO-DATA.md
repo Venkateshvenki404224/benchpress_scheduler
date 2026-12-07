@@ -1,6 +1,6 @@
 # Demo data
 
-Demo data is invented and obviously fake: "Demo Co", `demo.host1@example.com` and similar. It exists to show the product and is off by default. It loads only when the site has `developer_mode` on, or the site config key `scheduler_allow_demo` is set. Otherwise loading and removing refuse to run.
+Demo data is invented and obviously fake: "Demo Co", `demo.host1@example.com` and similar. It exists to show the product and is off by default. It loads only when the site's own config has `scheduler_allow_demo` set; developer mode alone is not enough, because it is often switched on for the whole bench. Otherwise loading, resetting and removing refuse to run. Only a System Manager (or `bench execute`, which runs as Administrator) can load, reset or remove it; a Scheduler Admin cannot.
 
 > [!WARNING]
 > Load demo data only on a demo or test site. Loading, resetting and removing it also clear the Google and Zoho client keys and switch off Frappe's Google Settings. Loading turns on `mute_emails` for the whole site and adds a "Demo outbox" Email Account as the default outgoing account.
@@ -9,7 +9,7 @@ Load it (safe to repeat: it replaces the demo rows and never makes a second set)
 
 ```bash
 export SCHED_DEMO_PASSWORD='choose-a-password'
-bench --site your-site.example.com set-config scheduler_allow_demo 1     # if developer_mode is off
+bench --site your-site.example.com set-config scheduler_allow_demo 1
 bench --site your-site.example.com execute benchpress_scheduler.demo.load.run
 ```
 
@@ -25,7 +25,9 @@ Booking links after loading (use your own host name):
 | `/book/h/demo-host1/product-webinar` | group event with seats |
 | `/book/h/demo-host2/strategy-consult` | one-on-one, host confirms each request |
 
-Reset to the starting state (rebuilds the demo bookings relative to today): sign in as `demo.admin`, open **Workspace**, and press Reset in the demo panel. From the command line:
+If a load or reset fails part way (for example the password variable is missing), it puts `mute_emails` and `scheduler_demo_mode` back as they were, removes the "Demo outbox" account if the load added it, and leaves the Google and Zoho keys alone: they are cleared only after a load has succeeded. A missing password is caught before anything changes.
+
+Reset to the starting state (rebuilds the demo bookings relative to today): sign in as a System Manager, open **Workspace**, and press Reset in the demo panel. The panel and the Reset button work only on a site that has both `scheduler_allow_demo` and `scheduler_demo_mode` (the second is set by the first load), so a reset can never run from the browser on a real site. From the command line:
 
 ```bash
 bench --site your-site.example.com execute benchpress_scheduler.demo.load.reset

@@ -143,7 +143,10 @@ class TestApiContract(IntegrationTestCase):
 		for module, name, verbs, _who, _sig, _args in SPEC:
 			fn = _fn(module, name)
 			self.assertIn(fn, frappe.whitelisted, f"{module}.{name}")
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], list(verbs), f"{module}.{name}")
+			actual = list(frappe.allowed_http_methods_for_whitelisted_func[fn])
+			if "GET" in verbs and "GET" in actual:
+				actual = [v for v in actual if v != "QUERY"]  # newer Frappe 16 adds QUERY wherever GET is allowed
+			self.assertEqual(actual, list(verbs), f"{module}.{name}")
 
 	def test_no_undocumented_whitelisted_method_in_api_modules(self):
 		documented = {(m, n) for m, n, *_ in SPEC}

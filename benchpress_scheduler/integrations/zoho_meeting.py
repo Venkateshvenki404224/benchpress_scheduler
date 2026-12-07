@@ -156,7 +156,12 @@ def _publish_link(booking, url: str) -> None:
 
 	sent = frappe.db.exists(
 		"Scheduler Job",
-		{"booking": booking.name, "kind": "mail", "status": "Sent", "idempotency_key": ["like", f"%:{int(booking.sequence or 0)}:created:mail:invitee"]},
+		{
+			"booking": booking.name,
+			"kind": "mail",
+			"status": ["in", ["Sent", "Sending"]],  # Sending: already handed to the mail server (R-05)
+			"idempotency_key": ["like", f"%:{int(booking.sequence or 0)}:created:mail:invitee"],
+		},
 	)
 	engine.set_join_url(booking, url, "Ready")
 	if not sent:

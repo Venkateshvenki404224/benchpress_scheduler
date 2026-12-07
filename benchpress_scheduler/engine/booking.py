@@ -818,6 +818,9 @@ def _decide(name, new_status, reason, actor, now):
 		doc.status = new
 		if new == "Declined":
 			doc.cancel_reason = reason
+		if new == "Confirmed":
+			# R-10: a reminder that fell due while the request waited is dropped, not sent next to the confirmation
+			doc.set("reminders", [r for r in doc.reminders or [] if r.sent_at_utc or (r.due_at_utc and r.due_at_utc > now)])
 		_history(doc, action, "system" if new == "Expired" else actor, now, from_start=doc.start_utc, note=reason if new == "Declined" else "")
 		doc.save(ignore_permissions=True)
 		outbox.plan(doc, "created" if new == "Confirmed" else "cancelled")

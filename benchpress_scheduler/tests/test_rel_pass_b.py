@@ -592,3 +592,20 @@ class TestR07R08Lifecycle(eb.BookingCase):
 		self.assertTrue(slots)
 		moved = eng.reschedule_by_token(res.manage_token, eb.TUE.replace(hour=14), eb.key(), now=eb.NOW)
 		self.assertEqual(moved.booking.status, "Confirmed")
+
+
+# --------------------------------------------------------------------------- R-10: reminders that fell due while pending
+
+
+@own_tests_only
+class TestR10Reminders(eb.BookingCase):
+	def test_accepting_inside_the_reminder_time_sends_no_reminder(self):
+		ev = self.event(requires_confirmation=1, reminders=[{"minutes_before": 1440, "recipient": "Invitee"}])
+		res = eng.create(ev.name, eb.T10, now=eb.NOW, **eb.args())  # 26 hours ahead: the reminder is due in 2 hours
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual(len(frappe.get_doc("Scheduler Booking", res.booking.name).reminders), 1)
+		later = eb.T10 - timedelta(hours=2)  # accepted 2 hours before the meeting
+		eng.accept(res.booking.name, now=later)
+		self.assertEqual(frappe.get_doc("Scheduler Booking", res.booking.name).reminders, [])
+		due = [r for r in engine_tasks._due_reminders(later, 1000) if r.parent == res.booking.name]
+		self.assertEqual(due, [])

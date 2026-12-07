@@ -263,7 +263,13 @@ def _set_wait(seconds: int | None) -> None:
 
 def _transaction(work):
 	"""Run `work()` with a 5 s lock wait, commit explicitly, and turn a deadlock or lock timeout into
-	_Conflict. Any other error rolls back and propagates."""
+	_Conflict. Any other error rolls back and propagates.
+
+	The reads before the lock opened a transaction whose snapshot predates whatever a concurrent
+	request committed while this one waited for the lock. With snapshot isolation (the MariaDB 11.8
+	default) a locking read of such a row fails as a deadlock, so the waiter would get SLOT_TAKEN
+	instead of finding the winner or a free seat. End that transaction first: `work()` starts a fresh one."""
+	frappe.db.commit()  # nosemgrep
 	previous = _get_wait()
 	_set_wait(LOCK_WAIT_SECONDS)
 	try:

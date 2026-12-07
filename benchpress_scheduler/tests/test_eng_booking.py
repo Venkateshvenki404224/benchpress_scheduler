@@ -51,6 +51,9 @@ def run_in_thread(fn, results, idx, gate=None):
 			frappe.connect()
 			frappe.set_user("Administrator")
 			frappe.flags.in_test = True
+			# MariaDB 11.8 defaults to snapshot isolation: a locking read of a row changed after the
+			# transaction's first read fails. Turn it on here so the test holds whatever the server default is.
+			frappe.db.sql("SET SESSION innodb_snapshot_isolation = ON")
 			if gate:
 				gate.wait(10)
 			try:
@@ -407,6 +410,22 @@ class BookingCase(IntegrationTestCase):
 		self.assertEqual(sorted(o[0] for o in out), ["err", "ok"], out)
 		frappe.db.rollback()
 		self.assertEqual(len(self.active(ev)), 1)
+
+	def test_group_concurrent_n_seats_gives_exactly_n(self):
+		ev = self.event(kind="Group", seats=3)
+		gate = threading.Barrier(6)
+		res = {}
+		ts = [
+			run_in_thread(lambda a=args(i): eng.create(ev.name, T10, now=NOW, **a).booking.name, res, i, gate)
+			for i in range(6)
+		]
+		for t in ts:
+			t.join(30)
+		out = [res[i] for i in range(6)]
+		self.assertEqual(sum(1 for o in out if o[0] == "ok"), 3, out)
+		self.assertEqual(sorted(o[1] for o in out if o[0] == "err"), ["SLOT_TAKEN"] * 3, out)
+		frappe.db.rollback()
+		self.assertEqual(len(self.active(ev)), 3)
 
 	# ---------------------------------------------------------------------------------------- pending
 	def test_pending_holds_slot_accept_decline_expire(self):

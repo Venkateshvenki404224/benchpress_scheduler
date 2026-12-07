@@ -1,0 +1,128 @@
+# Changelog
+
+All notable changes to Benchpress Scheduler are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-07
+
+A production readiness release: security, reliability and performance work after a full audit, a licence change, and
+documentation for the people who use and run the app. Read the upgrade notes before you update.
+
+### Upgrade notes
+
+- **Back up first, then migrate.** `bench update --apps benchpress_scheduler`, or `bench get-app ... --overwrite`
+  followed by `bench --site your-site migrate`, then `bench restart`. No build step is needed. The steps are in
+  [Running in production](docs/OPERATIONS.md#upgrading).
+- **Migrate runs three patches.** Hosts and Scheduler Admins become Frappe *Website Users* (they never used Desk;
+  a user who also has System Manager stays a System User). Old time zone names stored on hosts, schedules and
+  bookings are renamed to the current ones (Asia/Calcutta becomes Asia/Kolkata). New database indexes are added
+  and each booking's start is copied onto its host rows. All three are safe to run more than once.
+- **Zoho: reconnect once.** The app now asks Zoho only for the operations it uses. A connection made before this
+  release keeps its wider permission until someone presses **Connect Zoho** again.
+- **Embedding: list your websites.** With **Allowed websites** (Workspace) empty, no other site can show a
+  booking page in a frame; before, any site could. Add each website that embeds your booking pages before you
+  update, or the embed shows nothing there.
+- **Set `host_name`.** Emails are written by background jobs, so links in them use the site config's `host_name`.
+  Without it they start with `http://<site name>`. Run
+  `bench --site your-site set-config host_name https://book.example.com`. The Health panel now warns when it is
+  missing.
+- **Google and Zoho client keys** can be seen and saved only by a System Manager. A Scheduler Admin still connects
+  accounts once the keys are in place.
+- **Photos and logos** must be PNG, JPG or GIF (SVG, WebP and ICO uploads are refused for Website Users).
+- **Webhooks to http or local addresses** now need developer mode *and* the site flag
+  `scheduler_allow_local_webhooks` (test sites only). Production webhooks must be https, as before.
+- **Demo data** needs `scheduler_allow_demo` in the site's own config; developer mode alone no longer allows it.
+
+### Security
+
+- Only System Managers see and save the Google and Zoho client keys and redirect addresses.
+- Hosts and Scheduler Admins are Website Users: no generic Desk API, no error tracebacks, no script-capable uploads.
+- Only an admin changes who is in a team and who manages it; a team manager edits the team's details and event
+  types.
+- Booking spam limits without a third party: a signed form stamp with a minimum fill time, 5 bookings a day per
+  email and host or team, a tighter limit for requests that skip the page, and at most 10 booking emails a day to
+  one address. An optional Cloudflare Turnstile check can be turned on in Scheduler Settings.
+- Booking a group session with an email that already holds a seat gives the same answer as a new booking, so the
+  page cannot be used to find out who is registered.
+- The secret reschedule and cancel link is removed from the stored copy of every sent booking email.
+- Security headers on every response, a script policy with a per-request nonce on the app and booking pages, and
+  HSTS over https. Booking pages can be framed only by the websites you list.
+- The embed talks only to the page that frames it, never to every window.
+- Zoho permissions are narrowed to the operations the app uses; no CRM delete.
+- Guest names and other stored plain text lose every angle bracket, not only whole tags.
+- Demo load and reset are for System Managers on a site flagged for demo data, and a failed load puts the mail
+  settings back.
+
+### Reliability
+
+- Emails, calendar writes and CRM records check the booking when they run: a late or retried job never confirms a
+  meeting that was cancelled meanwhile.
+- A booking email shows **Sending** until the mail server has taken it, then **Sent**; a refused email is
+  **Failed** with the server's answer. Email that could not go out because no account was set up is sent once one
+  is saved.
+- Two jobs of one booking that run at the same moment make one calendar event and one CRM record.
+- When a host's Google or Zoho connection breaks, the host gets one email, their dashboard and the admins'
+  dashboards say so, and bookings missed meanwhile are written to the calendar after they reconnect.
+- The dashboard warns about undelivered booking emails and, for admins, a stopped scheduler. Admins get a
+  **Health** panel on Integrations: email, background jobs, booking emails, calendar connections and the address
+  used in emailed links.
+- A host whose user account is disabled takes no bookings. Switching a host or an event type off keeps its
+  upcoming bookings, and invitees can still reschedule or cancel them; the app asks before switching off.
+- The only schedule of a host cannot be deleted while an active event type uses it.
+- A request moved to a new time before the host answered sends a "request moved" email, with no calendar invite
+  until it is accepted. Reminders that fell due while a request waited are not sent late.
+- The daily clean-up of old activity log rows works through any backlog instead of 1,000 rows a day.
+- Expiry of unanswered requests and completion of finished meetings work through a backlog in batches, so they
+  catch up after the scheduler was off.
+- Bookings work with MariaDB's snapshot isolation on (the 11.8 default).
+
+### Performance
+
+- New database indexes for the Bookings tabs and counts, the dashboard, and the background scans. At 50,000
+  bookings the Upcoming tab went from 62 ms to 14 ms and the admin dashboard from 106 ms to 55 ms.
+- The slot engine reads only a host's bookings around the month shown, not every booking they ever had.
+- Expiring a request takes about 45% fewer database statements, and marking a meeting completed about 70% fewer.
+- Report results are kept for 60 seconds per user and filters, and dropped as soon as any booking changes.
+- The booking page asks for its details and its times at the same moment and loads the time zone search and
+  dropdown questions only when they are used: about 19 KB less JavaScript (gzip) and times on screen half a second
+  sooner on a slow phone connection.
+- The time zone list is read once per process instead of on every booking.
+
+### Changed
+
+- **Licence: GNU AGPL-3.0** (was MIT). If you run a modified version on a server that others use, the AGPL asks
+  you to offer them its source code.
+- The workspace time zone of a new install is the site's time zone, or Asia/Kolkata when the site has none (it
+  was left empty).
+- Uninstalling the app also removes its two roles and its scheduled jobs.
+- Demo commands on a site that does not allow demo data answer with one clear line instead of a traceback.
+- Wording across the host app: "email" for booking emails, plain names for the dashboard warnings, and the
+  Integrations cards no longer show developer settings to a client's admin.
+
+### Documentation
+
+- A user guide with annotated screenshots for admins, hosts, team managers and customers, on the
+  [project wiki](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki).
+- [Running in production](docs/OPERATIONS.md): a production checklist, monitoring, backups (including the
+  encryption key), upgrading and uninstalling.
+- The README is split into reference pages: integrations, webhooks, embedding, development and demo data.
+- Installing no longer says to finish Frappe's setup wizard: the app does not need it.
+
+### Continuous integration
+
+- Every push and pull request runs lint, the frontend unit tests and the full server test suite on a fresh
+  Frappe v16 site.
+
+## [0.1.0] - 2026-12-04
+
+First public release.
+
+- Host app at `/scheduler`: dashboard, event types (one-on-one, round robin, collective, group seats), availability
+  with date overrides, bookings, Reports with CSV export, teams, people, branding with light and dark themes.
+- Public booking pages at `/book` with add-to-calendar, a manage link, and inline, pop-up and floating embeds.
+- Integrations: Google Calendar, Meet and Gmail; Zoho CRM, Calendar and Meeting; Jitsi; signed webhooks; an
+  activity log.
+
+[0.2.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/releases/tag/v0.1.0

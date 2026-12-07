@@ -52,6 +52,9 @@ API = "https://www.googleapis.com/calendar/v3"
 SCOPE_EVENTS = "https://www.googleapis.com/auth/calendar.events"
 SCOPE_FREEBUSY = "https://www.googleapis.com/auth/calendar.freebusy"
 SCOPES = (SCOPE_EVENTS, SCOPE_FREEBUSY)
+# SEC-10: kept. Mail goes out through Frappe's Email Account over SMTP (smtp.gmail.com) with XOAUTH2, and Google
+# documents "The scope for IMAP, POP, and SMTP access is https://mail.google.com/"
+# (https://developers.google.com/workspace/gmail/imap/xoauth2-protocol). gmail.send only covers the Gmail API.
 GMAIL_SCOPE = "https://mail.google.com/"
 
 STATE_TTL_SECONDS = 600

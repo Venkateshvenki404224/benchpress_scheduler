@@ -63,18 +63,30 @@ location Google Meet and check the event and link, then connect Gmail and send a
 
 | Scope | Connection | Why |
 |-------|-----------|-----|
-| `ZohoCRM.modules.leads.ALL` | workspace | Create the booking as a Lead. |
-| `ZohoCRM.modules.contacts.ALL` | workspace | Find or create the Contact for the invitee. |
-| `ZohoCRM.modules.accounts.ALL` | workspace | Find or create the Account (mode "Contact and Account"). Added 4 Dec 2026. |
+| `ZohoCRM.modules.leads.CREATE`, `.UPDATE` | workspace | Save the booking as a Lead (upsert by Email). |
+| `ZohoCRM.modules.contacts.READ`, `.CREATE`, `.UPDATE` | workspace | Find the Contact for the invitee, create it (upsert), link it to its Account. |
+| `ZohoCRM.modules.accounts.READ`, `.CREATE` | workspace | Find or create the Account (mode "Contact and Account"). Added 4 Dec 2026. |
 | `ZohoSearch.securesearch.READ` | workspace | Required by Search Records (without it Zoho answers OAUTH_SCOPE_MISMATCH 401). Added 4 Dec 2026. |
-| `ZohoCRM.modules.events.ALL` | workspace | Log the booking as a CRM Event. |
+| `ZohoCRM.modules.events.CREATE`, `.UPDATE` | workspace | Log the booking as a CRM Event and update it on reschedule or cancel. |
 | `ZohoCRM.settings.fields.READ` | workspace | Read field definitions so the mapping only uses fields that exist. |
 | `ZohoCRM.settings.modules.READ` | workspace | Check that the Leads, Contacts and Events modules are available. |
 | `ZohoCRM.users.READ` | workspace | Read the owner list to assign the record. |
-| `ZohoCalendar.calendar.ALL` | host | List the host's calendars and choose the default one. |
-| `ZohoCalendar.event.ALL` | host | Create, update and delete the booking event. |
-| `ZohoCalendar.freebusy.ALL` | host | Read busy time for slot availability. |
+| `ZohoCalendar.calendar.READ` | host | List the host's calendars and choose the default one. |
+| `ZohoCalendar.event.ALL` | host | Create, read, update and delete the booking event (all four are used). |
+| `ZohoCalendar.freebusy.READ` | host | Read busy time for slot availability. |
 | `ZohoMeeting.meeting.ALL` | host | Create and delete Zoho Meeting links. |
+
+**Why these scopes (7 Dec 2026).** No CRM scope allows DELETE or ALL: a stolen workspace token can add and edit CRM
+records but not delete them. Each narrower scope is the one Zoho documents for the call the app makes: Search Records
+lists `ZohoCRM.modules.{module}.READ`, Insert Records `CREATE`, Update Records `UPDATE`, and Upsert Records `ALL`,
+`WRITE` or `CREATE` (we ask for `CREATE` plus `UPDATE`, because an upsert can update the record it finds). Zoho
+Calendar documents `calendar.READ` for listing calendars and `freebusy.READ` for busy time; the event calls use every
+operation, so `event.ALL` stays. `ZohoMeeting.meeting.ALL` stays because Zoho does not document which narrower scope
+its delete-session and `user.json` calls need. Gmail keeps `https://mail.google.com/`: mail goes out through Frappe's
+Email Account over SMTP with XOAUTH2, and Google documents that IMAP, POP and SMTP access needs that scope
+(https://developers.google.com/workspace/gmail/imap/xoauth2-protocol); `gmail.send` covers only the Gmail API.
+Connections made before this change keep their wider grant until someone presses "Connect Zoho" again; do that once
+to narrow them. The narrower CRM and Calendar scopes are unconfirmed against a live Zoho account (see the list below).
 
 **Existing workspace connections must be signed in again** (press "Connect Zoho" on the workspace card) to get the two scopes added on 4 Dec 2026; until then the Contact search and the Account calls fail with a scope error.
 
@@ -103,6 +115,7 @@ The adapter calls CRM API v7 (`/crm/v7`, set in `benchpress_scheduler/integratio
 
 Unconfirmed until a live check with a real Zoho account, where the docs are silent or unclear:
 
+- That Zoho accepts the per-operation CRM scopes (`READ`, `CREATE`, `UPDATE`) for these calls as its pages say. If a call answers `OAUTH_SCOPE_MISMATCH`, add that module's missing operation, not `ALL`.
 - The docs page for insert shows no `Account_Name` lookup example on Contacts; `{"id": ...}` follows the generic lookup rule. The adapter checks `Account_Name` exists in `settings/fields?module=Contacts` first.
 - Whether `Account_Name` works as an Accounts `duplicate_check_fields` entry. We do not rely on it: we search, then insert.
 - The documented Events mandatory list includes `Remind_At`; the adapter does not send it (as before). If Zoho refuses the Event for that, add a reminder (unconfirmed).

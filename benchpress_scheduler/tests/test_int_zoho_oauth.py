@@ -211,7 +211,22 @@ class TestBeginOauth(ZohoCase):
 		self.assertEqual(q["prompt"], "consent")
 		self.assertEqual(q["response_type"], "code")
 		self.assertEqual(q["client_id"], CLIENT_ID)
-		self.assertIn("ZohoCRM.modules.events.ALL", q["scope"])
+		scopes = q["scope"].split(",")
+		self.assertIn("ZohoCRM.modules.events.CREATE", scopes)
+		# SEC-10: no CRM scope can delete or do everything to a module
+		crm = [x for x in scopes if x.startswith("ZohoCRM.modules.")]
+		self.assertEqual([x for x in crm if x.endswith((".ALL", ".DELETE", ".WRITE"))], [])
+		self.assertEqual(
+			sorted(crm),
+			sorted(
+				[
+					"ZohoCRM.modules.accounts.CREATE", "ZohoCRM.modules.accounts.READ",
+					"ZohoCRM.modules.contacts.CREATE", "ZohoCRM.modules.contacts.READ", "ZohoCRM.modules.contacts.UPDATE",
+					"ZohoCRM.modules.events.CREATE", "ZohoCRM.modules.events.UPDATE",
+					"ZohoCRM.modules.leads.CREATE", "ZohoCRM.modules.leads.UPDATE",
+				]
+			),
+		)
 		self.assertTrue(q["redirect_uri"].endswith("/api/method/benchpress_scheduler.api.oauth.zoho_callback"))
 		self.assertRegex(q["state"], r"^[A-Za-z0-9_\-]{43}$")  # token_urlsafe(32) is 43 characters
 		self.assertNotIn(CLIENT_SECRET_VALUE, url)

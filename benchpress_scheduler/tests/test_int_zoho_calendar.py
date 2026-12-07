@@ -252,5 +252,8 @@ class TestLiveCheckAndCard(CalendarCase):
 		self.set_client()
 		url = zoho_oauth.authorize_url("host", "x" * 43)
 		scopes = parse_qs(urlsplit(url).query)["scope"][0].split(",")
-		for scope in ("ZohoCalendar.event.ALL", "ZohoCalendar.freebusy.ALL", "ZohoMeeting.meeting.ALL"):
+		for scope in ("ZohoCalendar.calendar.READ", "ZohoCalendar.event.ALL", "ZohoCalendar.freebusy.READ", "ZohoMeeting.meeting.ALL"):
 			self.assertIn(scope, scopes)
+		# SEC-10: calendars and busy time are read only
+		self.assertNotIn("ZohoCalendar.calendar.ALL", scopes)
+		self.assertNotIn("ZohoCalendar.freebusy.ALL", scopes)

@@ -37,21 +37,28 @@ CALLBACK_METHOD = "benchpress_scheduler.api.oauth.zoho_callback"
 DCS = ("com", "in", "eu")  # offered in the settings (plan 2.2)
 
 # Workspace connection = CRM. Host connection = Calendar and Meeting (T-24 confirms these live).
+# SEC-10: each module gets only the operations the code uses, where Zoho documents that narrower scope; no CRM scope
+# allows DELETE. Sources and the scopes kept wide are listed in docs/INTEGRATIONS.md ("Why these scopes").
 CRM_SCOPES = (
-	"ZohoCRM.modules.leads.ALL",
-	"ZohoCRM.modules.contacts.ALL",
-	"ZohoCRM.modules.accounts.ALL",
+	"ZohoCRM.modules.leads.CREATE",  # upsert by Email (the upsert page lists ALL, WRITE or CREATE)
+	"ZohoCRM.modules.leads.UPDATE",  # upsert may update the Lead it finds
+	"ZohoCRM.modules.contacts.READ",  # search by email
+	"ZohoCRM.modules.contacts.CREATE",  # upsert by Email
+	"ZohoCRM.modules.contacts.UPDATE",  # link an existing Contact to its Account
+	"ZohoCRM.modules.accounts.READ",  # search by name
+	"ZohoCRM.modules.accounts.CREATE",  # insert
 	"ZohoSearch.securesearch.READ",
-	"ZohoCRM.modules.events.ALL",
+	"ZohoCRM.modules.events.CREATE",  # insert the booking's Event
+	"ZohoCRM.modules.events.UPDATE",  # reschedule or mark it cancelled
 	"ZohoCRM.settings.fields.READ",
 	"ZohoCRM.settings.modules.READ",
 	"ZohoCRM.users.READ",
 )
 HOST_SCOPES = (
-	"ZohoCalendar.calendar.ALL",
-	"ZohoCalendar.event.ALL",
-	"ZohoCalendar.freebusy.ALL",
-	"ZohoMeeting.meeting.ALL",
+	"ZohoCalendar.calendar.READ",  # list the host's calendars
+	"ZohoCalendar.event.ALL",  # create, read, update and delete the booking's event: every operation is used
+	"ZohoCalendar.freebusy.READ",  # busy time
+	"ZohoMeeting.meeting.ALL",  # kept wide: Zoho does not document which scope its delete-session and user.json calls need
 )
 _STATE_RE = re.compile(r"^[A-Za-z0-9_\-]{43}$")  # token_urlsafe(32)
 REFRESH_MARGIN = timedelta(seconds=90)

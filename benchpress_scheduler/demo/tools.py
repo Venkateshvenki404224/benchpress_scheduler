@@ -1,4 +1,4 @@
-"""QA helper functions, run through `benchl --site <site> execute ...`.
+"""QA helper functions, run through `bench --site <site> execute ...`.
 
 Not whitelisted: these are callable only from the bench CLI, never over HTTP.
 """

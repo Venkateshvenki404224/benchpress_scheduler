@@ -2,7 +2,7 @@
 
 These tests run the real loader on the test site and put the site back the way they found it
 (loaded stays loaded, removed stays removed). They need SCHED_DEMO_PASSWORD in the environment
-(`env/benchl` passes it in) and skip without it, because the loader refuses to create users then.
+(the local bench wrapper passes it in) and skip without it, because the loader refuses to create users then.
 """
 
 import io

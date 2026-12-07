@@ -1,8 +1,8 @@
 """T-38: load, remove and reset the demo data (plan section 6).
 
-    benchl --site <site> execute benchpress_scheduler.demo.load.run
-    benchl --site <site> execute benchpress_scheduler.demo.load.remove
-    benchl --site <site> execute benchpress_scheduler.demo.load.reset            (kwargs: with_branding)
+    bench --site <site> execute benchpress_scheduler.demo.load.run
+    bench --site <site> execute benchpress_scheduler.demo.load.remove
+    bench --site <site> execute benchpress_scheduler.demo.load.reset            (kwargs: with_branding)
 
 `reset` is also the whitelisted method behind the Reset button (POST, System Manager only).
 The loader works on the site it is run on and never names another. It refuses to run unless this site's config
@@ -604,7 +604,7 @@ def _as_administrator(fn):
 def apply_identity() -> dict:
 	"""Set the demo logo, mark and avatars on the demo records that already exist (no reset, no other change).
 
-	    benchl --site <site> execute benchpress_scheduler.demo.load.apply_identity
+	    bench --site <site> execute benchpress_scheduler.demo.load.apply_identity
 
 	Idempotent. `run` and `reset` set the same fields when they load (`_load_branding`, `_upsert_user`,
 	`_make_hosts_and_schedules`). Branding is touched only while its logo is empty or one of the demo logos; names are never changed."""

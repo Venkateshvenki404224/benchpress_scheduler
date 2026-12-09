@@ -2,9 +2,11 @@
 
 ``run_job(job)`` is the handler of every ``kind == "mail"`` Scheduler Job. One job is one message to one
 person: the invitee, or one host. It renders ``notify/templates/<kind>.html`` in the recipient's time zone,
-attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled), and queues it with
-``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer). The job then
-waits as ``Sending`` until the Email Queue row is sent or fails (``notify/delivery.py``).
+attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled), and hands it to
+``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer). The Email Queue
+row is written in the job's transaction and sent by ``_send_after_commit`` as soon as the job commits, not at
+Frappe's next queue flush (every 4 minutes by default). The job reads ``Sending`` until that row is sent or fails
+(``notify/delivery.py``); a mail the server does not take at once stays in the queue for Frappe's own retries.
 
 Sender rule: an enabled outgoing Email Account whose address is the host's gives ``From`` = host. Otherwise
 ``From`` is the default account's address with the host's display name, and ``Reply-To`` is the host. With
@@ -26,7 +28,7 @@ from frappe.utils import get_url
 
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.validation import plural, utcnow
-from benchpress_scheduler.integrations.base import ProviderError
+from benchpress_scheduler.integrations.base import ProviderError, log_error_redacted
 from benchpress_scheduler.notify import ics
 from benchpress_scheduler.notify.brand import mail_brand
 
@@ -233,6 +235,31 @@ def _old_when(booking, tz_name, hour12) -> str:
 			length = booking.end_utc - booking.start_utc
 			return when_text(h.from_start_utc, h.from_start_utc + length, tz_name, hour12)
 	return ""
+
+
+# Send each booking mail as soon as its job commits. Tests that follow a mail the server has not answered yet turn
+# it off: under tests Frappe marks a queue row Sent the moment it is "sent", without a mail server.
+SEND_AT_ONCE = True
+
+
+def _send_after_commit(queue_name: str, job_name: str) -> None:
+	"""Send one queued booking mail now, then copy the answer onto its job (after-commit hook of the job).
+
+	One hook, in this order, on purpose: ``EmailQueue.send`` commits when it starts, and a separate status hook would
+	run on that commit, before the mail left. A mail the server did not take stays in the queue for Frappe's retries
+	and the minute sweep; nothing here raises."""
+	from benchpress_scheduler.notify.delivery import sync_mail_job
+
+	try:
+		frappe.get_doc("Email Queue", queue_name).send()
+	except Exception:
+		frappe.db.rollback()
+		log_error_redacted("Scheduler: sending a booking mail at once failed")  # Frappe's queue flush retries it
+	try:
+		sync_mail_job(job_name)
+	except Exception:
+		frappe.db.rollback()
+		log_error_redacted("Scheduler: mail status update failed")  # the minute sweep sets it instead
 
 
 def build_context(booking, kind: str, audience: str, *, host: dict | None, manage_token: str, now=None) -> dict:
@@ -479,6 +506,9 @@ def run_job(job):
 	)
 	if not queue:
 		raise ProviderError("not_queued", False, "The mail could not be queued.")
+	if SEND_AT_ONCE:
+		# Sent right after this job commits (a rollback drops it with the queue row), then the job reads Sent
+		frappe.db.after_commit.add(lambda q=queue.name, name=job.name: _send_after_commit(q, name))
 	# R-05: Sent only once the Email Queue row is sent; notify/delivery.py follows it
 	from benchpress_scheduler.notify.delivery import queue_ref
 

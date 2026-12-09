@@ -94,6 +94,12 @@ class JobCase(IntegrationTestCase):
 		patcher = mock.patch.object(frappe, "enqueue", side_effect=lambda *a, **k: self.enqueued.append(k.get("name")))
 		patcher.start()
 		self.addCleanup(patcher.stop)
+		# a mail job here waits as Sending, as with a mail server that has not answered yet (test_int_mail.TestSendAtOnce)
+		from benchpress_scheduler.notify import mail as _mail
+
+		send_patch = mock.patch.object(_mail, "SEND_AT_ONCE", False)
+		send_patch.start()
+		self.addCleanup(send_patch.stop)
 		self.addCleanup(self.reset)
 
 	def reset(self):

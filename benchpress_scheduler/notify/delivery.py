@@ -1,8 +1,11 @@
 """Whether booking mail really left the site (R-05), and mail held back because email was not set up (R-09).
 
-A mail job hands its message to Frappe's Email Queue and waits there as ``Sending``. Frappe sends the queue in the
-background and, after its retry limit, marks a row ``Error`` (only Desk shows that). ``sync_mail_jobs`` copies the
-queue's answer back onto the job every minute:
+A mail job hands its message to Frappe's Email Queue and waits there as ``Sending``. The mail is sent as soon as
+the job commits (``notify/mail.py``, ``_send_after_commit``), and ``sync_mail_job`` then copies the answer onto that
+job.
+A mail the server did not take on that first try stays in the queue: Frappe retries it in the background and, after
+its retry limit, marks the row ``Error`` (only Desk shows that). ``sync_mail_jobs`` copies the queue's answer back
+onto the waiting jobs every minute:
 
 * queue row Sent: the job is Sent and its hand-off token is dropped;
 * queue row Error: the job is Failed with the mail server's reason, keeps its token so Retry sends the link again,
@@ -44,7 +47,7 @@ def _error_line(text: str) -> str:
 	return redact_text(lines[-1] if lines else "")[:200]
 
 
-def _rows(statuses: tuple, since=None) -> list:
+def _rows(statuses: tuple, since=None, job: str | None = None) -> list:
 	J, Q = frappe.qb.DocType(JOB), frappe.qb.DocType("Email Queue")
 	from frappe.query_builder.functions import Concat
 
@@ -60,6 +63,8 @@ def _rows(statuses: tuple, since=None) -> list:
 	)
 	if since is not None:
 		query = query.where(J.modified >= since).where(J.reason.like(FAILED_CODE + ":%"))
+	if job is not None:
+		query = query.where(J.name == job)
 	return query.run(as_dict=True)
 
 
@@ -74,21 +79,36 @@ def _failed(name: str, why: str) -> None:
 	frappe.db.set_value(JOB, name, {"status": "Failed", "reason": f"{FAILED_CODE}: {why}"[:500], "next_try_at_utc": None})
 
 
+def _apply(r, out: dict) -> None:
+	"""Copy one waiting job's queue answer onto the job (a Sending row of ``_rows``)."""
+	if r.queue_status in ("Sent", "Partially Sent"):
+		_sent(r.name)
+		out["sent"] += 1
+	elif r.queue_status == "Error":
+		why = _error_line(r.error)
+		_failed(r.name, "The email server did not take this email." + (f" {why}" if why else ""))
+		out["failed"] += 1
+	elif not r.queue:
+		_failed(r.name, "The email was removed from the queue before it was sent.")
+		out["failed"] += 1
+
+
+def sync_mail_job(name: str) -> dict:
+	"""``sync_mail_jobs`` for one job, run right after its mail was sent (``notify/mail.py`` sends at once), so the
+	Activity log reads Sent without waiting for the minute sweep. A row still waiting is left to the sweep. Commits."""
+	out = {"sent": 0, "failed": 0}
+	for r in _rows(("Sending",), job=name):
+		_apply(r, out)
+	frappe.db.commit()  # nosemgrep: runs after the job's own commit, from an after-commit hook
+	return out
+
+
 def sync_mail_jobs(now=None) -> dict:
 	"""Copy the Email Queue's answer onto waiting mail jobs. Returns the counts. Commits."""
 	now = now or utcnow()
 	out = {"sent": 0, "failed": 0}
 	for r in _rows(("Sending",)):
-		if r.queue_status in ("Sent", "Partially Sent"):
-			_sent(r.name)
-			out["sent"] += 1
-		elif r.queue_status == "Error":
-			why = _error_line(r.error)
-			_failed(r.name, "The email server did not take this email." + (f" {why}" if why else ""))
-			out["failed"] += 1
-		elif not r.queue:
-			_failed(r.name, "The email was removed from the queue before it was sent.")
-			out["failed"] += 1
+		_apply(r, out)
 	for r in _rows(("Failed",), since=now - RESENT_WINDOW):
 		if r.queue_status in ("Sent", "Partially Sent"):
 			_sent(r.name)

@@ -6,6 +6,14 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Booking emails are sent at once.** Confirmations, requests, reschedules, cancellations and reminders used to wait
+  in Frappe's Email Queue for its next flush (every 4 minutes by default), so they arrived up to about 4 minutes after
+  the booking. They are now sent as soon as their background job ends, and the Activity log reads **Sent** right away.
+  A mail the server does not take at once stays in the queue and is retried in the background as before. The
+  "Connect your account again" email is sent at once too. No setting to change.
+
 ### Added
 
 - **Integrations, Google and Zoho keys (Benchpress staff):** setup links above the key form. Google: turn on the

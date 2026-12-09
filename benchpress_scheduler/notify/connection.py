@@ -106,7 +106,7 @@ def _mail_host(name: str, now) -> bool:
 		add_unsubscribe_link=0,
 		wrapper=mail.WRAPPER,
 		add_css=False,
-		delayed=True,
+		now=True,  # sent right after the commit below, not at Frappe's next queue flush
 	)
 	frappe.db.commit()  # nosemgrep: the mark and the queued mail land together
 	return True

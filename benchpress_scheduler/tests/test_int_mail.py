@@ -105,6 +105,10 @@ class MailCase(IntegrationTestCase):
 		self.enqueue_patch = mock.patch.object(frappe, "enqueue")
 		self.enqueue_patch.start()
 		self.addCleanup(self.enqueue_patch.stop)
+		# these tests follow a mail the server has not answered yet; TestSendAtOnce covers the immediate send
+		send_patch = mock.patch.object(mail, "SEND_AT_ONCE", False)
+		send_patch.start()
+		self.addCleanup(send_patch.stop)
 
 	def reset(self):
 		frappe.db.rollback()
@@ -487,6 +491,57 @@ class TestBackground(MailCase):
 		statuses = {frappe.db.get_value("Scheduler Job", n, "status") for n in names}
 		self.assertTrue(statuses and statuses <= {"Sending", "Sent"}, statuses)
 		self.assertEqual(len(self.queued(doc)), 2)
+
+
+class TestSendAtOnce(MailCase):
+	"""Booking mail leaves as soon as its job commits, not at Frappe's next queue flush, and the job reads Sent."""
+
+	def setUp(self):
+		super().setUp()
+		patcher = mock.patch.object(mail, "SEND_AT_ONCE", True)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+
+	def test_the_mail_is_handed_over_with_now(self):
+		self.default_account()
+		doc = self.booking(invitee_email="demo.invitee@example.com")
+		with mock.patch.object(frappe, "sendmail", wraps=frappe.sendmail) as sendmail:
+			self.send(doc, "created", TOKEN)
+		self.assertTrue(sendmail.call_args_list)
+		for call in sendmail.call_args_list:
+			self.assertIs(call.kwargs.get("now"), True)
+			self.assertNotIn("delayed", call.kwargs)
+
+	def test_the_queue_row_and_the_job_are_sent_when_the_job_ends(self):
+		from benchpress_scheduler.notify import delivery
+
+		self.default_account()
+		doc = self.booking(invitee_email="demo.invitee@example.com")
+		with mock.patch.object(delivery, "sync_mail_jobs", side_effect=AssertionError("the minute sweep is not needed")):
+			names = self.send(doc, "created", TOKEN)
+		self.assertTrue(names)
+		for n in names:
+			row = frappe.db.get_value("Scheduler Job", n, ["status", "reason", "response_excerpt"], as_dict=True)
+			self.assertEqual((row.status, row.reason), ("Sent", "sent"), n)
+			queue = row.response_excerpt.removeprefix(delivery.QUEUE_PREFIX)
+			self.assertEqual(frappe.db.get_value("Email Queue", queue, "status"), "Sent")
+			self.assertEqual(frappe.db.count("__Auth", {"doctype": "Scheduler Job", "name": n}), 0)  # token dropped
+
+	def test_a_rolled_back_job_sends_nothing(self):
+		self.default_account()
+		doc = self.booking(invitee_email="demo.invitee@example.com")
+		before = frappe.db.count("Email Queue", {"reference_name": doc.name})
+		names = outbox.plan(doc.name, "created", TOKEN)
+		frappe.db.commit()  # nosemgrep
+		job = next(n for n in names if frappe.db.get_value("Scheduler Job", n, "kind") == "mail")
+		frappe.db.rollback()
+		from benchpress_scheduler.notify import delivery
+
+		# fails after frappe.sendmail queued the row and its send: the rollback must drop both
+		with mock.patch.object(delivery, "queue_ref", side_effect=RuntimeError("boom after sendmail")):
+			runner.run_job(job)
+		self.assertEqual(frappe.db.get_value("Scheduler Job", job, "status"), "Failed")
+		self.assertEqual(frappe.db.count("Email Queue", {"reference_name": doc.name}), before)
 
 
 class TestRecipientLimit(MailCase):

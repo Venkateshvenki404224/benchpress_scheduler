@@ -4,6 +4,17 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Dashboard, first sign-in as an admin:** an admin with no host profile (for example the site's Administrator)
+  saw no **Get ready in four steps** list and no word why. They now get a note, "You do not take bookings with this
+  account", with **Open People** to invite the hosts (or themselves), and **Dismiss**.
+- **Dashboard and Health, "Email is not set up":** the warning no longer says "until an admin adds" an account, which a
+  workspace admin cannot do in the app. A workspace admin now reads "Write to your Benchpress contact"; Benchpress
+  staff (System Manager) get an **Add email account** button that opens Desk's new Email Account form.
+
 ## [0.2.1] - 2026-12-08
 
 Small fixes found while writing the user guide. No migration step: update the app and restart.

@@ -502,15 +502,13 @@ class TestSendAtOnce(MailCase):
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
-	def test_the_mail_is_handed_over_with_now(self):
+	def test_nothing_waits_for_the_queue_flush(self):
 		self.default_account()
 		doc = self.booking(invitee_email="demo.invitee@example.com")
-		with mock.patch.object(frappe, "sendmail", wraps=frappe.sendmail) as sendmail:
-			self.send(doc, "created", TOKEN)
-		self.assertTrue(sendmail.call_args_list)
-		for call in sendmail.call_args_list:
-			self.assertIs(call.kwargs.get("now"), True)
-			self.assertNotIn("delayed", call.kwargs)
+		with mock.patch("frappe.email.queue.flush", side_effect=AssertionError("the queue flush is not needed")):
+			names = self.send(doc, "created", TOKEN)
+		self.assertTrue(names)
+		self.assertEqual({q["status"] for q in frappe.get_all("Email Queue", filters={"reference_name": doc.name}, fields=["status"])}, {"Sent"})
 
 	def test_the_queue_row_and_the_job_are_sent_when_the_job_ends(self):
 		from benchpress_scheduler.notify import delivery

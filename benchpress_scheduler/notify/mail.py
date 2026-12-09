@@ -3,9 +3,9 @@
 ``run_job(job)`` is the handler of every ``kind == "mail"`` Scheduler Job. One job is one message to one
 person: the invitee, or one host. It renders ``notify/templates/<kind>.html`` in the recipient's time zone,
 attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled), and hands it to
-``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer) with ``now=True``:
-the Email Queue row is written in the job's transaction and sent as soon as the job commits, not at Frappe's next
-queue flush (every 4 minutes by default). The job reads ``Sending`` until that row is sent or fails
+``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer). The Email Queue
+row is written in the job's transaction and sent by ``_send_after_commit`` as soon as the job commits, not at
+Frappe's next queue flush (every 4 minutes by default). The job reads ``Sending`` until that row is sent or fails
 (``notify/delivery.py``); a mail the server does not take at once stays in the queue for Frappe's own retries.
 
 Sender rule: an enabled outgoing Email Account whose address is the host's gives ``From`` = host. Otherwise
@@ -242,12 +242,23 @@ def _old_when(booking, tz_name, hour12) -> str:
 SEND_AT_ONCE = True
 
 
-def _sync_after_send(name: str) -> None:
+def _send_after_commit(queue_name: str, job_name: str) -> None:
+	"""Send one queued booking mail now, then copy the answer onto its job (after-commit hook of the job).
+
+	One hook, in this order, on purpose: ``EmailQueue.send`` commits when it starts, and a separate status hook would
+	run on that commit, before the mail left. A mail the server did not take stays in the queue for Frappe's retries
+	and the minute sweep; nothing here raises."""
 	from benchpress_scheduler.notify.delivery import sync_mail_job
 
 	try:
-		sync_mail_job(name)
+		frappe.get_doc("Email Queue", queue_name).send()
 	except Exception:
+		frappe.db.rollback()
+		log_error_redacted("Scheduler: sending a booking mail at once failed")  # Frappe's queue flush retries it
+	try:
+		sync_mail_job(job_name)
+	except Exception:
+		frappe.db.rollback()
 		log_error_redacted("Scheduler: mail status update failed")  # the minute sweep sets it instead
 
 
@@ -491,13 +502,13 @@ def run_job(job):
 		add_unsubscribe_link=0,
 		wrapper=WRAPPER,
 		add_css=False,
-		now=SEND_AT_ONCE,  # sent right after this job commits; a rollback drops it with the queue row
+		delayed=True,
 	)
 	if not queue:
 		raise ProviderError("not_queued", False, "The mail could not be queued.")
 	if SEND_AT_ONCE:
-		# Registered after the send, so it runs after it: the job reads Sent at once, not at the minute sweep
-		frappe.db.after_commit.add(lambda name=job.name: _sync_after_send(name))
+		# Sent right after this job commits (a rollback drops it with the queue row), then the job reads Sent
+		frappe.db.after_commit.add(lambda q=queue.name, name=job.name: _send_after_commit(q, name))
 	# R-05: Sent only once the Email Queue row is sent; notify/delivery.py follows it
 	from benchpress_scheduler.notify.delivery import queue_ref
 

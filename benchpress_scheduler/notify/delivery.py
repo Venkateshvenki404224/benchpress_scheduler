@@ -1,7 +1,8 @@
 """Whether booking mail really left the site (R-05), and mail held back because email was not set up (R-09).
 
 A mail job hands its message to Frappe's Email Queue and waits there as ``Sending``. The mail is sent as soon as
-the job commits (``notify/mail.py`` passes ``now=True``), and ``sync_mail_job`` then copies the answer onto that job.
+the job commits (``notify/mail.py``, ``_send_after_commit``), and ``sync_mail_job`` then copies the answer onto that
+job.
 A mail the server did not take on that first try stays in the queue: Frappe retries it in the background and, after
 its retry limit, marks the row ``Error`` (only Desk shows that). ``sync_mail_jobs`` copies the queue's answer back
 onto the waiting jobs every minute:
@@ -93,7 +94,7 @@ def _apply(r, out: dict) -> None:
 
 
 def sync_mail_job(name: str) -> dict:
-	"""``sync_mail_jobs`` for one job, run right after its mail was sent (notify/mail.py sends at once), so the
+	"""``sync_mail_jobs`` for one job, run right after its mail was sent (``notify/mail.py`` sends at once), so the
 	Activity log reads Sent without waiting for the minute sweep. A row still waiting is left to the sweep. Commits."""
 	out = {"sent": 0, "failed": 0}
 	for r in _rows(("Sending",), job=name):

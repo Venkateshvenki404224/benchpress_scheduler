@@ -214,7 +214,10 @@ class TestAdminApi(IntegrationTestCase):
 
 		owner = "t17.owner@example.com"
 		make_user(owner, ["Scheduler Admin"])
-		frappe.db.set_value("User", owner, {"first_name": "Demo", "last_name": "Owner"})
+		user = frappe.get_doc("User", owner)
+		user.update({"first_name": "Demo", "last_name": "Owner"})
+		user.save(ignore_permissions=True)  # full_name is set on save, not by a set_value of the parts
+		frappe.local.fullnames = {}
 		zone = frappe.db.get_single_value("Scheduler Settings", "default_timezone") or "UTC"
 		frappe.set_user(owner)
 		try:

@@ -8,6 +8,7 @@ import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { ZOHO_DCS, type Card } from './state'
+import SetupLinks from './SetupLinks.vue'
 
 const props = defineProps<{ card: Card }>()
 const emit = defineEmits<{ saved: [Card] }>()
@@ -46,6 +47,7 @@ async function save() {
 
 <template>
   <form class="grid gap-3" autocomplete="off" :data-testid="'client-form-' + card.provider" @submit.prevent="save">
+    <SetupLinks v-if="card.provider === 'google' || card.provider === 'zoho'" :provider="card.provider" :dc="String(dc)" />
     <UiSelect v-if="isZoho" v-model="dc" :label="__('Data centre')" :options="dcOptions" :help="__('Use the region of the Zoho account your customer signs in with.')" data-testid="zoho-dc" />
     <div>
       <label class="form-label" :for="'cid-' + card.provider">{{ __('Client ID') }}</label>

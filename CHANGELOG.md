@@ -6,6 +6,13 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Integrations, Google and Zoho keys (Benchpress staff):** setup links above the key form. Google: turn on the
+  Calendar and Gmail APIs, the OAuth consent screen, and create the OAuth client in Google Cloud. Zoho: the Zoho API
+  Console of the chosen data centre (.com, .in or .eu). Both link to the setup guide (docs/INTEGRATIONS.md). Each
+  opens in a new tab.
+
 ### Fixed
 
 - **Dashboard, first sign-in as an admin:** an admin with no host profile (for example the site's Administrator)

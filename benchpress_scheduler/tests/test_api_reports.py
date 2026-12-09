@@ -187,8 +187,15 @@ class TestApiReports(IntegrationTestCase):
 	def test_period_presets_and_errors(self):
 		as_user(self.w.emails["admin"])
 		now = self.now.replace(year=2026, month=3, day=15, hour=12)
+		# "This month" is the whole calendar month (days to come included), compared with the whole month before
 		p = api.resolve_period("this_month", now=now)
-		self.assertEqual((p["first"].isoformat(), p["last"].isoformat()), ("2026-03-01", "2026-03-15"))
+		self.assertEqual((p["first"].isoformat(), p["last"].isoformat(), p["days"]), ("2026-03-01", "2026-03-31", 31))
+		self.assertEqual((p["prev_first"].isoformat(), p["prev_last"].isoformat()), ("2026-02-01", "2026-02-28"))
+		p = api.resolve_period("this_month", now=now.replace(month=12, day=9))
+		self.assertEqual((p["first"].isoformat(), p["last"].isoformat()), ("2026-12-01", "2026-12-31"))
+		self.assertEqual((p["prev_first"].isoformat(), p["prev_last"].isoformat()), ("2026-11-01", "2026-11-30"))
+		p = api.resolve_period("this_month", now=now.replace(month=2, day=28))
+		self.assertEqual((p["last"].isoformat(), p["prev_first"].isoformat(), p["prev_last"].isoformat()), ("2026-02-28", "2026-01-01", "2026-01-31"))
 		p = api.resolve_period("last_month", now=now)
 		self.assertEqual((p["first"].isoformat(), p["last"].isoformat(), p["days"]), ("2026-02-01", "2026-02-28", 28))
 		self.assertEqual(p["prev_last"].isoformat(), "2026-01-31")

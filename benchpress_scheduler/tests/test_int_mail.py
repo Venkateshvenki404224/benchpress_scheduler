@@ -665,13 +665,11 @@ class TestStoredCopy(MailCase):
 	def test_a_token_split_by_a_soft_line_break_is_found(self):
 		from email.mime.text import MIMEText
 
-		from frappe.email.email_body import get_utf8_charset
-
 		from benchpress_scheduler.notify import redact
 
 		token = "A" * 43
 		html = '<a href="https://a-rather-long-host-name.example.com/book/r#' + token + '">Reschedule</a> ' * 3
-		raw = MIMEText(html, "html", get_utf8_charset()).as_string()
+		raw = MIMEText(html, "html", redact.utf8_charset()).as_string()
 		self.assertNotIn("/book/r#" + token, raw)  # split by quoted-printable soft breaks
 		self.assertTrue(redact.has_manage_link(raw))
 		clean = redact.redact_message(raw)

@@ -51,13 +51,18 @@ def _local_day(value, label: str) -> date:
 
 
 def resolve_period(preset: str, date_from: str = "", date_to: str = "", now: datetime | None = None) -> dict:
-	"""The period as local days (inclusive) and as UTC bounds [lo, hi), plus the previous period of equal length.
-	"This month" and "This year" run to today, so the comparison with the previous period is like with like."""
+	"""The period as local days (inclusive) and as UTC bounds [lo, hi), plus the previous period.
+
+	"This month" is the whole calendar month, today and the days still to come included, so a booking made for later
+	this month counts at once (meetings held only ever count meetings that have ended); its previous period is the
+	whole previous month. Every other preset is compared with the period of equal length just before it. "This year"
+	runs to today."""
 	now = now or utcnow()
 	zone = _viewer_zone()
 	today = _tz.local_date(now, zone)
 	if preset == "this_month":
-		first, last = today.replace(day=1), today
+		first = today.replace(day=1)
+		last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
 	elif preset == "last_month":
 		last = today.replace(day=1) - timedelta(days=1)
 		first = last.replace(day=1)
@@ -76,7 +81,7 @@ def resolve_period(preset: str, date_from: str = "", date_to: str = "", now: dat
 	days = (last - first).days + 1
 	if days > MAX_DAYS:
 		invalid(frappe._("Choose a period of two years or less."), ["date_to"])
-	prev_first = first - timedelta(days=days)
+	prev_first = (first - timedelta(days=1)).replace(day=1) if preset == "this_month" else first - timedelta(days=days)
 	return {
 		"zone": zone,
 		"now": now,

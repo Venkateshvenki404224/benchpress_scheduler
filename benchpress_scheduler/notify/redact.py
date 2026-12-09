@@ -19,6 +19,7 @@ import email
 import re
 from datetime import timedelta
 from email import policy
+from email.charset import QP, Charset
 
 import frappe
 from frappe.utils import get_datetime, now_datetime
@@ -33,12 +34,19 @@ BATCH = 500
 WATERMARK_KEY = "benchpress_scheduler:redact_mail_mark"
 
 
+def utf8_charset() -> Charset:
+	"""UTF-8 with quoted-printable bodies, as Frappe writes its mail. Built here: Frappe 16.55 removed
+	``frappe.email.email_body.get_utf8_charset``, and importing it failed this whole task on such a site."""
+	charset = Charset("utf-8")
+	charset.header_encoding = QP
+	charset.body_encoding = QP
+	return charset
+
+
 def redact_message(raw: str) -> str:
 	"""`raw` with every manage link token removed from its text parts. Returns `raw` itself when there is none."""
 	if not raw:
 		return raw
-	from frappe.email.email_body import get_utf8_charset
-
 	msg = email.message_from_string(raw)
 	changed = False
 	for part in msg.walk():
@@ -52,7 +60,7 @@ def redact_message(raw: str) -> str:
 		if clean == text:
 			continue
 		del part["Content-Transfer-Encoding"]
-		part.set_payload(clean, charset=get_utf8_charset())
+		part.set_payload(clean, charset=utf8_charset())
 		changed = True
 	return msg.as_string(policy=policy.SMTP) if changed else raw
 

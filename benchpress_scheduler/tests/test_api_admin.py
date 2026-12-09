@@ -209,6 +209,39 @@ class TestAdminApi(IntegrationTestCase):
 		self.assertIn("email", self.fields_of("admin", "invite_host", email=self.w.emails["host_a"], full_name="Dup", timezone="UTC"))
 		self.assertFalse(frappe.db.exists("User", "t17.x@example.com"))
 
+	def test_make_me_host_gives_an_admin_a_host_profile_once(self):
+		from benchpress_scheduler.tests.test_doctypes import make_user
+
+		owner = "t17.owner@example.com"
+		make_user(owner, ["Scheduler Admin"])
+		user = frappe.get_doc("User", owner)
+		user.update({"first_name": "Demo", "last_name": "Owner"})
+		user.save(ignore_permissions=True)  # full_name is set on save, not by a set_value of the parts
+		frappe.local.fullnames = {}
+		zone = frappe.db.get_single_value("Scheduler Settings", "default_timezone") or "UTC"
+		frappe.set_user(owner)
+		try:
+			res = api.make_me_host()
+			self.assertEqual((res["user"], res["display_name"], res["timezone"], res["is_active"]), (owner, "Demo Owner", zone, 1))
+			self.assertTrue(res["slug"])
+			self.assertIn("Scheduler Host", frappe.get_roles(owner))
+			self.assertIn("Scheduler Admin", frappe.get_roles(owner))  # nothing taken away
+			from benchpress_scheduler.api import host
+
+			self.assertEqual(host.get_profile()["display_name"], "Demo Owner")  # Settings now loads
+			with self.assertRaises(frappe.ValidationError):
+				api.make_me_host()  # only once
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.count("Scheduler Host", {"user": owner}), 1)
+
+	def test_make_me_host_refuses_administrator_and_hosts(self):
+		before = frappe.db.count("Scheduler Host")
+		with self.assertRaises(frappe.ValidationError):
+			api.make_me_host()  # Administrator: a shared account with no real mailbox
+		self.assertEqual(self.status_of("host_a", "make_me_host"), 403)  # not an admin
+		self.assertEqual(frappe.db.count("Scheduler Host"), before)
+
 	def test_set_host_active_and_list(self):
 		hb = self.w.host_b.name
 		res = self.call("admin", "set_host_active", name=hb, active=False)

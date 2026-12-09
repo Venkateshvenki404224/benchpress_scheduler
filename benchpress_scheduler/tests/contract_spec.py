@@ -62,6 +62,7 @@ SPEC = [
 	("admin", "save_branding", ("POST",), "A", "branding: dict", {"branding": {"brand_name": "Demo Co Scheduling", "primary_color": "#4361ee"}}),
 	("admin", "list_hosts", ("GET",), "A", "", {}),
 	("admin", "invite_host", ("POST",), "A", "email: str, full_name: str, timezone: str", {"email": "demo.host2@example.com", "full_name": "Demo Host Two", "timezone": "Asia/Kolkata"}),
+	("admin", "make_me_host", ("POST",), "A", "", {}),
 	("admin", "set_host_active", ("POST",), "A", "name: str, active: bool", {"name": "HOST-DEMO-0001", "active": True}),
 	("admin", "get_health", ("GET",), "A", "", {}),
 	# --- api/integrations.py (plan §3.5)

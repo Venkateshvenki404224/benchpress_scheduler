@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // Settings (plan 4.1, T-29): my profile, time zone and time format, my calendars and my mailbox. The calendar and
 // mailbox rows show the state the API reports (never a made-up "connected"); connecting happens on Integrations.
+// An admin with no host profile (for example the site's Administrator) has nothing to edit here: instead of the
+// server's "no host profile" error they get a note, Open People, and (not for Administrator) Make me a host.
 import { computed, onMounted, ref } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StateMessage from '@/components/common/StateMessage.vue'
@@ -12,6 +14,7 @@ import { api, ApiError } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { zoneOptions } from '@/lib/zones'
+import { isAdmin, session } from '@/stores/session'
 
 interface Profile extends ProfileData {
   timezone: string
@@ -44,7 +47,27 @@ const intError = ref<unknown>(null)
 // The server stores '12 h' / '24 h'; the switch uses '12h' / '24h' (the server accepts both on save).
 const fmt = (v?: string) => ((v || '').replace(/\s/g, '') === '24h' ? '24h' : '12h')
 
+const noHost = !session.host && isAdmin()
+const canBecomeHost = noHost && session.user !== 'Administrator'
+const becoming = ref(false)
+
+async function makeMeHost() {
+  becoming.value = true
+  try {
+    await api.post('admin.make_me_host', {})
+    toast.success(__('You are now a host'))
+    window.location.reload() // the page boot carries the new host profile
+  } catch (e) {
+    toast.error(errorMessage(e))
+    becoming.value = false
+  }
+}
+
 async function load() {
+  if (noHost) {
+    loading.value = false
+    return
+  }
   loading.value = true
   loadError.value = null
   try {
@@ -113,7 +136,24 @@ const stateOf = (s: string) => STATE[s] || { label: s, variant: 'neutral' }
 <template>
   <div data-testid="page-settings">
     <PageHeader :title="__('Settings')" :subtitle="__('Your profile and preferences')" />
-    <StateMessage v-if="loading" state="loading" :rows="6" />
+    <section
+      v-if="noHost"
+      class="flex max-w-3xl flex-wrap items-start gap-3 rounded-md border border-bc-info-line bg-bc-info-bg p-4 text-sm text-bc-info-ink"
+      data-testid="settings-no-host"
+    >
+      <span class="lucide-info mt-0.5 size-4 shrink-0" aria-hidden="true"></span>
+      <div class="min-w-0 flex-1">
+        <p class="font-bold">{{ __('You do not take bookings with this account') }}</p>
+        <p>{{ __('Settings holds the profile of a person who takes bookings: their name, booking link, time zone and calendars. {0} has no host profile, so there is nothing to set here.', [session.fullName || session.user]) }}</p>
+        <p v-if="canBecomeHost">{{ __('To take bookings yourself, click Make me a host.') }}</p>
+        <p v-else>{{ __('To take bookings yourself, invite yourself from People with your own email address and sign in as that person.') }}</p>
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <UiButton v-if="canBecomeHost" variant="primary" :label="__('Make me a host')" :loading="becoming" data-testid="make-me-host" @click="makeMeHost" />
+        <RouterLink to="/people" class="btn btn-outline max-lg:min-h-11" data-testid="settings-no-host-people">{{ __('Open People') }}</RouterLink>
+      </div>
+    </section>
+    <StateMessage v-else-if="loading" state="loading" :rows="6" />
     <StateMessage v-else-if="loadError || !form" state="error" :error="loadError" @retry="load" />
     <div v-else class="grid max-w-3xl gap-4">
       <UiPanel :title="__('Profile')">

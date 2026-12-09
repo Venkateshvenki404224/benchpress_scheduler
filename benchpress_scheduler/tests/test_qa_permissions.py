@@ -3,7 +3,7 @@
 Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_qa_permissions
 
 What it proves
-  1. Role matrix: every method of plan §3 (the SPEC table of contract_spec.py, 60 rows) against guest,
+  1. Role matrix: every method of plan §3 (the SPEC table of contract_spec.py) against guest,
      host, other host, team manager, admin and System Manager (and a signed-in user with no role):
      allowed means "not 403", denied means "403 FORBIDDEN from require_role".
   2. Object matrix: with real objects from tests/factory.py, a host reaches only their own schedule,
@@ -185,7 +185,7 @@ class TestRoleMatrix(QACase):
 	"""Every method of plan §3 for guest, no-role user, host, other host, team manager, admin, System Manager."""
 
 	def test_matrix_covers_every_method_and_persona(self):
-		self.assertEqual(len(SPEC), 61)
+		self.assertEqual(len(SPEC), 62)
 		self.assertEqual(len(PERSONAS), 7)
 
 	def test_every_method_for_every_persona(self):

@@ -364,6 +364,36 @@ def invite_host(email: str, full_name: str, timezone: str):
 
 
 @frappe.whitelist(methods=["POST"])
+def make_me_host():
+	"""Give the signed-in admin a host profile of their own, so they can take bookings too (Settings, "Make me a
+	host"). Name from their user, link name made unique, time zone from the workspace default; adds the Scheduler
+	Host role. The built-in Administrator is refused: a shared account with no real mailbox must not take bookings."""
+	require_role(ADMIN_ROLE)
+	user = frappe.session.user
+	if user == "Administrator":
+		invalid(frappe._("The Administrator account cannot take bookings. Invite yourself from People with your own email address."))
+	if frappe.db.exists("Scheduler Host", {"user": user}):
+		invalid(frappe._("You already have a host profile."))
+	name = frappe.utils.get_fullname(user) or user.split("@")[0]
+	zone = frappe.db.get_single_value("Scheduler Settings", "default_timezone") or "UTC"
+	host = frappe.get_doc(
+		{
+			"doctype": "Scheduler Host",
+			"user": user,
+			"slug": _slug_for(name),
+			"display_name": v.plain(name, 140, "Full name", required=True),
+			"timezone": zone,
+			"is_active": 1,
+		}
+	).insert()
+	if HOST_ROLE not in frappe.get_roles(user):
+		doc = frappe.get_doc("User", user)
+		doc.flags.ignore_permissions = True  # a Scheduler Admin is not a System Manager (plan 8.2); only this role
+		doc.add_roles(HOST_ROLE)
+	return _host_dict(host)
+
+
+@frappe.whitelist(methods=["POST"])
 def set_host_active(name: str, active: bool):
 	"""Switch a host on or off. Off stops new bookings and their pages; the answer's `upcoming` is the number of
 	bookings still to come, which stay valid: invitees can still reschedule or cancel them (R-08)."""

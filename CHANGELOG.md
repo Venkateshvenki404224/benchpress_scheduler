@@ -8,6 +8,14 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ### Changed
 
+- **Reports, "This month":** now the whole calendar month, the days still to come included, compared with the whole
+  previous month. Before, it ran to today, so a meeting booked for later this month showed as 0 in Reports while the
+  Bookings list showed it. Meetings held and no-shows still only count meetings that have ended.
+- **Settings for an admin without a host profile:** instead of the red error "You do not have a host profile yet. Ask
+  an admin to invite you as a host." with a Try again that could never work, a note says why there is nothing to set,
+  with **Open People**. A workspace admin (not the built-in Administrator) also gets **Make me a host**
+  (`admin.make_me_host`), which adds their host profile and the Scheduler Host role.
+
 - **Booking emails are sent at once.** Confirmations, requests, reschedules, cancellations and reminders used to wait
   in Frappe's Email Queue for its next flush (every 4 minutes by default), so they arrived up to about 4 minutes after
   the booking. They are now sent as soon as their background job ends, and the Activity log reads **Sent** right away.
@@ -23,6 +31,10 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ### Fixed
 
+- **Stored booking mail kept the manage link (Frappe 16.55):** the 5-minute step that removes the invitee's
+  reschedule and cancel link from sent mail kept in the Email Queue imported a Frappe helper that 16.55 removed, and
+  failed on every run, so those copies kept a working link. It now uses the standard library, and the next run
+  cleans the copies it missed.
 - **Dashboard, first sign-in as an admin:** an admin with no host profile (for example the site's Administrator)
   saw no **Get ready in four steps** list and no word why. They now get a note, "You do not take bookings with this
   account", with **Open People** to invite the hosts (or themselves), and **Dismiss**.

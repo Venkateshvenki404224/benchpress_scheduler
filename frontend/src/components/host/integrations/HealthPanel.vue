@@ -52,7 +52,12 @@ const checks = computed<Check[]>(() => {
       key: 'email',
       ok: h.email_ready || h.demo_mode,
       title: h.demo_mode ? __('Email: demo mode, emails are captured') : h.email_ready ? __('Email is set up') : __('Email is not set up'),
-      detail: h.email_ready || h.demo_mode ? '' : __('No confirmation or reminder can be sent. Ask whoever manages this site to add an outgoing email account; the waiting emails go out once it works.'),
+      detail:
+        h.email_ready || h.demo_mode
+          ? ''
+          : staff
+            ? __('No confirmation or reminder can be sent. Add an outgoing email account in Desk (Email Account, tick Default Outgoing); the waiting emails go out once it works.')
+            : __('No confirmation or reminder can be sent. Write to your Benchpress contact; the waiting emails go out once it works.'),
     },
     {
       key: 'scheduler',

@@ -50,6 +50,18 @@ describe('Dashboard warnings', () => {
     expect(both.get('[data-testid=scheduler-banner]').text()).toContain('Background jobs are off')
   })
 
+  it('email not set up: staff get the Desk link, a client admin writes to Benchpress, a host asks the site manager', () => {
+    const host = show({ warnings: ['email_not_set_up'] })
+    expect(host.get('[data-testid=email-banner]').text()).toContain('Ask the person who manages this site')
+    expect(host.find('[data-testid=email-banner-open]').exists()).toBe(false)
+    const admin = show({ warnings: ['email_not_set_up'], admin: true })
+    expect(admin.get('[data-testid=email-banner]').text()).toContain('Write to your Benchpress contact')
+    expect(admin.find('[data-testid=email-banner-open]').exists()).toBe(false)
+    const staff = show({ warnings: ['email_not_set_up'], admin: true, staff: true })
+    expect(staff.get('[data-testid=email-banner-open]').attributes('href')).toBe('/app/email-account/new')
+    expect(staff.get('[data-testid=email-banner]').text()).toContain('Default Outgoing')
+  })
+
   it('demo site: the demo note replaces the email alarm, other warnings still show', () => {
     expect(ids(show({ warnings: ['email_not_set_up'] }))).toEqual(['email-banner'])
     expect(ids(show({ warnings: ['email_not_set_up', 'mail_failed'], alerts: { mail_failed: 2 }, demo: true }))).toEqual(['mail-failed-banner', 'demo-note'])

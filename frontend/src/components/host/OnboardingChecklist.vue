@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // First-run checklist (design notes 4.2). Shown until every step is done; then a one-line "You are all set" note
 // with Dismiss (remembered in this browser). Steps come from get_dashboard.checklist ({key, done}).
+// An admin with no host profile (for example the site's Administrator) has no steps: the server returns none. Rather
+// than an empty space, they get a note saying why, with a link to People to invite the hosts (or themselves).
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { session } from '@/stores/session'
 
-const props = defineProps<{ items: { key: string; done: boolean }[]; quiet?: boolean }>()
+const props = defineProps<{ items: { key: string; done: boolean }[]; quiet?: boolean; noHost?: boolean; admin?: boolean }>()
 const emit = defineEmits<{ 'copy-link': [] }>()
 const router = useRouter()
 
@@ -28,20 +30,31 @@ const allDone = computed(() => rows.value.length > 0 && rows.value.every((r) => 
 const doneCount = computed(() => rows.value.filter((r) => r.done).length)
 
 const KEY = 'sched.checklist.dismissed.' + session.user
+const NO_HOST_KEY = 'sched.checklist.nohost.dismissed.' + session.user
 const dismissed = ref(false)
+const noHostDismissed = ref(false)
 try {
   dismissed.value = localStorage.getItem(KEY) === '1'
+  noHostDismissed.value = localStorage.getItem(NO_HOST_KEY) === '1'
 } catch {
   // storage blocked
 }
-function dismiss() {
-  dismissed.value = true
+function remember(key: string) {
   try {
-    localStorage.setItem(KEY, '1')
+    localStorage.setItem(key, '1')
   } catch {
     // storage blocked
   }
 }
+function dismiss() {
+  dismissed.value = true
+  remember(KEY)
+}
+function dismissNoHost() {
+  noHostDismissed.value = true
+  remember(NO_HOST_KEY)
+}
+const showNoHost = computed(() => !!props.noHost && !!props.admin && props.items.length === 0 && !noHostDismissed.value)
 function go(r: (typeof rows.value)[number]) {
   if (r.action === 'copy') emit('copy-link')
   else if (r.to) router.push(r.to)
@@ -49,7 +62,25 @@ function go(r: (typeof rows.value)[number]) {
 </script>
 
 <template>
-  <div v-if="allDone && (dismissed || quiet)" class="hidden" data-testid="checklist-dismissed"></div>
+  <section
+    v-if="showNoHost"
+    class="flex flex-wrap items-start gap-3 rounded-md border border-bc-info-line bg-bc-info-bg p-4 text-sm text-bc-info-ink"
+    data-testid="checklist-no-host"
+  >
+    <span class="lucide-info mt-0.5 size-4 shrink-0" aria-hidden="true"></span>
+    <div class="min-w-0 flex-1">
+      <p class="font-bold">{{ __('You do not take bookings with this account') }}</p>
+      <p>
+        {{ __('{0} has no host profile, so the Get ready in four steps list does not show here.', [session.fullName || session.user]) }}
+        {{ __('Invite the people who take bookings from People; each of them sees the list when they sign in. To take bookings yourself, invite yourself with your own email address.') }}
+      </p>
+    </div>
+    <div class="flex shrink-0 gap-2">
+      <button type="button" class="btn btn-outline btn-sm max-lg:min-h-11" data-testid="checklist-no-host-open" @click="router.push('/people')">{{ __('Open People') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm max-lg:min-h-11" data-testid="checklist-no-host-dismiss" @click="dismissNoHost">{{ __('Dismiss') }}</button>
+    </div>
+  </section>
+  <div v-else-if="allDone && (dismissed || quiet)" class="hidden" data-testid="checklist-dismissed"></div>
   <div
     v-else-if="allDone"
     class="flex flex-wrap items-center gap-3 rounded-md border border-bc-success-line bg-bc-success-bg px-4 py-3 text-sm text-bc-success-ink"

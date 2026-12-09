@@ -3,6 +3,9 @@
 // Everyone: email not set up, their own calendar to connect again, booking emails that failed (a host: their own
 // bookings). Admins also: background jobs off or paused, other hosts' calendars, all failed booking emails.
 // A demo site captures mail on purpose, so there the demo note replaces the email alarm.
+// Email: Benchpress staff (System Manager, Administrator) get a button to Desk's new Email Account form; a Scheduler
+// Admin cannot add one in this app, so they are told to write to their Benchpress contact (user guide, "Check that
+// everything works"); a host asks the person who manages the site.
 import { computed } from 'vue'
 import { __, plural } from '@/i18n'
 
@@ -12,7 +15,10 @@ export interface DashboardAlerts {
   mail_failed?: number
 }
 
-const props = defineProps<{ warnings: string[]; alerts?: DashboardAlerts; admin: boolean; demo: boolean }>()
+const props = defineProps<{ warnings: string[]; alerts?: DashboardAlerts; admin: boolean; demo: boolean; staff?: boolean }>()
+
+/** Desk's form for a new outgoing Email Account (a full page load: Desk is not part of this app). */
+const NEW_EMAIL_ACCOUNT_URL = '/app/email-account/new'
 
 const has = (key: string) => props.warnings.includes(key)
 const email = computed(() => has('email_not_set_up') && !props.demo)
@@ -34,13 +40,16 @@ const any = computed(() => email.value || schedulerOff.value || schedulerPaused.
       data-testid="email-banner"
     >
       <span class="lucide-mail-warning mt-0.5 size-4 shrink-0" aria-hidden="true"></span>
-      <div>
+      <div class="min-w-0 flex-1">
         <p class="font-bold">{{ __('Email is not set up') }}</p>
         <p>
-          {{ __('Confirmations and reminders cannot be sent until an admin adds an outgoing email account.') }}
-          <template v-if="!admin">{{ ' ' }}{{ __('Ask the person who manages this site.') }}</template>
+          {{ __('Confirmations and reminders cannot be sent until an outgoing email account is added.') }}
+          <template v-if="staff">{{ ' ' }}{{ __('Add one in Desk and tick Default Outgoing; the waiting emails go out once it works.') }}</template>
+          <template v-else-if="admin">{{ ' ' }}{{ __('Write to your Benchpress contact; the waiting emails go out once it works.') }}</template>
+          <template v-else>{{ ' ' }}{{ __('Ask the person who manages this site.') }}</template>
         </p>
       </div>
+      <a v-if="staff" :href="NEW_EMAIL_ACCOUNT_URL" class="btn btn-outline btn-sm shrink-0 max-lg:min-h-11" data-testid="email-banner-open">{{ __('Add email account') }}</a>
     </div>
 
     <div

@@ -14,7 +14,7 @@ import { __, plural } from '@/i18n'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
-import { session } from '@/stores/session'
+import { isSystemManager, session } from '@/stores/session'
 import { localDay } from '@/lib/when'
 
 interface EventTypeLite {
@@ -127,9 +127,9 @@ async function confirmDecline() {
   <StateMessage v-else-if="dash.error && !data" state="error" :error="dash.error" data-testid="dashboard-error" @retry="dash.reload()" />
 
   <div v-else-if="data" class="grid grid-cols-1 gap-4" data-testid="dashboard">
-    <OnboardingChecklist :items="data.checklist" :quiet="hasBanner" @copy-link="copyFirst" />
+    <OnboardingChecklist :items="data.checklist" :quiet="hasBanner" :no-host="!session.host" :admin="!!session.isAdmin" @copy-link="copyFirst" />
 
-    <DashboardWarnings :warnings="data.warnings || []" :alerts="data.alerts" :admin="!!session.isAdmin" :demo="!!session.demoMode" />
+    <DashboardWarnings :warnings="data.warnings || []" :alerts="data.alerts" :admin="!!session.isAdmin" :staff="isSystemManager()" :demo="!!session.demoMode" />
 
     <!-- Tiles first below 1024 px, right column at 1366 px. -->
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">

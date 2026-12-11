@@ -177,7 +177,7 @@ Once a System Manager has given the first admin the **Scheduler Admin** role (In
 
 | Step | Who | Required | What hosts see until it is done |
 | :-- | :-- | :-- | :-- |
-| 1. Outgoing email account | System Manager (Desk, Email Account, tick Default Outgoing) | Yes | "Waiting for your admin": no confirmations, reminders or invitations are sent. People can still book, and the emails that wait go out once email works. |
+| 1. Outgoing email account | System Manager (Settings › Email: address, sender name, mail server and password; **Save and check** signs in to the server, then **Send test email**) | Yes | "Waiting for your admin": no confirmations, reminders or invitations are sent. People can still book, and the emails that wait go out once email works. |
 | 2. Google or Zoho keys | System Manager (Settings › Calendars and apps) | No | Google and Zoho show Not configured, so hosts cannot connect those calendars. Jitsi video links work without keys. |
 | 3. Branding: name, logo, colour | Scheduler Admin (Settings › Branding) | Yes | Booking pages and emails show the default name, Benchpress Scheduler, and the default colour. |
 | 4. People: invite hosts | Scheduler Admin (Settings › People) | Yes | Nobody can be booked. Each person you invite gets an email to set a password. |

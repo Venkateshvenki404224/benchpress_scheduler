@@ -27,6 +27,7 @@ const PAGES: Record<SettingsKey, Component> = {
   profile: defineAsyncComponent(() => import('@/pages/host/Settings.vue')),
   workspace: defineAsyncComponent(() => import('@/pages/host/Workspace.vue')),
   branding: defineAsyncComponent(() => import('@/pages/host/Branding.vue')),
+  email: defineAsyncComponent(() => import('@/pages/host/EmailSettings.vue')),
   people: defineAsyncComponent(() => import('@/pages/host/People.vue')),
   'assignment-rules': defineAsyncComponent(() => import('@/pages/host/AssignmentRules.vue')),
   integrations: defineAsyncComponent(() => import('@/pages/host/Integrations.vue')),

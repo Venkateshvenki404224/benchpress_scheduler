@@ -16,6 +16,10 @@ function safeRoute(route: unknown): string {
   const r = String(route || '')
   return /^\/[A-Za-z0-9_\-./]*$/.test(r) && !r.startsWith('//') ? r : ''
 }
+// Desk is never linked from the app (owner, 12 Dec 2026: "I don't want anybody to visit the desk").
+function isDesk(route: string): boolean {
+  return /^\/(desk|app|apps)(\/|$)/i.test(route)
+}
 function safeLogo(logo: unknown): string {
   const l = String(logo || '')
   return /^\/(assets|files)\/[^\s"'<>\\]+$/.test(l) ? l : ''
@@ -32,7 +36,7 @@ export async function loadApps(): Promise<void> {
     const rows: any[] = Array.isArray(body?.message) ? body.message : []
     apps.list = rows
       .map((a) => ({ name: String(a?.name || ''), title: String(a?.title || a?.name || ''), logo: safeLogo(a?.logo), route: safeRoute(a?.route) }))
-      .filter((a) => a.name && a.route)
+      .filter((a) => a.name && a.route && !isDesk(a.route))
   } catch {
     // no list: the menu simply has no Apps section
   } finally {

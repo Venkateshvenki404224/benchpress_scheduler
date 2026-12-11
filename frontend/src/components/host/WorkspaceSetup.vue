@@ -12,6 +12,7 @@ import type { UiStep } from '@/components/ui/UiStepper.vue'
 import { __, plural } from '@/i18n'
 import { orgName } from '@/stores/branding'
 import { session } from '@/stores/session'
+import { settingsTo } from '@/lib/settingsLink'
 import type { SetupStep, StepKey, WorkspaceState } from '@/stores/setup'
 
 const props = defineProps<{ workspace: WorkspaceState }>()
@@ -19,8 +20,8 @@ const props = defineProps<{ workspace: WorkspaceState }>()
 const HostsNextDrawer = defineAsyncComponent(() => import('@/components/host/HostsNextDrawer.vue'))
 const UiTextarea = defineAsyncComponent(() => import('@/components/ui/UiTextarea.vue'))
 
-/** Desk's form for a new outgoing Email Account: the one staff-only Desk link (plan 40 section 8.1 rule 9). */
-const NEW_EMAIL_ACCOUNT_URL = '/app/email-account/new'
+/** Settings > Email: the outgoing email account is set up in the app (owner, 12 Dec 2026: no Desk link anywhere). */
+const emailSettings = computed(() => settingsTo('email'))
 
 const TITLES: Record<StepKey, () => string> = {
   // UX-R: the same step names as app/README.md and admin-first.md (plan 40 section 6.4); either key set is enough.
@@ -35,7 +36,7 @@ const site = typeof window !== 'undefined' ? window.location.host : ''
 const REQUESTS: Partial<Record<StepKey, () => string>> = {
   email: () =>
     __(
-      'Our Benchpress Scheduler workspace at {0} needs an outgoing email account. In Desk, open Email Account, add the account, tick Default Outgoing and send a test email. Until then no booking confirmations, reminders or invitations are sent.',
+      'Our Benchpress Scheduler workspace at {0} needs an outgoing email account. In Benchpress Scheduler, open Settings, Email, add the account and send a test email. Until then no booking confirmations, reminders or invitations are sent.',
       [site],
     ),
   integrations: () =>
@@ -79,7 +80,7 @@ function lines(s: SetupStep): string[] {
     case 'email':
       if (kind === 'done') return [__('Booking emails go out from {0}.', [String(s.detail.account || '')])]
       return s.can_do
-        ? [__('Add an outgoing email account in Desk and tick Default Outgoing. Until then no confirmations, reminders or invitations are sent.')]
+        ? [__('Add the outgoing email account in Settings, Email. Until then no confirmations, reminders or invitations are sent.')]
         : [__('Until a System Manager adds an outgoing email account, no confirmations, reminders or invitations are sent. Emails that wait go out once it works.')]
     case 'integrations': {
       if (kind === 'done') {
@@ -234,9 +235,9 @@ function openHostsNext() {
         <span v-else-if="s.key === 'email'" class="inline-flex max-sm:w-full" data-testid="setup-action-email">
           <UiButton
             :variant="variantOf(s)"
-            :href="NEW_EMAIL_ACCOUNT_URL"
+            :to="emailSettings"
             class="max-sm:w-full"
-            :label="__('Add email account')"
+            :label="__('Set up email')"
             data-testid="email-banner-open"
           />
         </span>

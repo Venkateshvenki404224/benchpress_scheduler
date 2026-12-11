@@ -61,6 +61,13 @@ app.
 
 ### Added
 
+- **Settings › Email.** The outgoing email account is set up in the app, not in Desk. Pick the mail provider (Google
+  Workspace or Gmail, Microsoft 365 or Outlook, Zoho Mail, Amazon SES or another server; each links to its page on app
+  passwords), enter the address, sender name and password, and **Save and check**: the mail server must accept the
+  sign-in or nothing is saved. **Send test email** sends one message at once. Benchpress staff (System Manager) set it
+  up; a Scheduler Admin sees the address and what to ask for. The password is never shown again. Every "Add email
+  account" button (dashboard, workspace setup, Health) now opens this section, and the user menu no longer offers
+  "Open Desk".
 - **Admin first.** An admin's dashboard shows **Set up the workspace**: five steps in order (outgoing email, calendar
   provider keys, branding, people, teams), who does each, which are required, and one button for the next step. When
   the required steps are done it reads **Workspace is ready**, with **What hosts do next**. For an admin who is not a

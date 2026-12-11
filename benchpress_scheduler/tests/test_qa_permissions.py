@@ -187,7 +187,8 @@ class TestRoleMatrix(QACase):
 	def test_matrix_covers_every_method_and_persona(self):
 		# 62 + the three T-06 methods of the UI redesign (plan 40 §3.1 to §3.3) + the five assignment rule methods (A-03)
 		# + account.get_account and account.save_account (owner, 12 Dec 2026: every person's own account in Profile)
-		self.assertEqual(len(SPEC), 72)
+		# + integrations.get_outgoing_email, save_outgoing_email and send_test_email (owner, 12 Dec 2026: no Desk)
+		self.assertEqual(len(SPEC), 75)
 		self.assertEqual(len(PERSONAS), 7)
 
 	def test_every_method_for_every_persona(self):

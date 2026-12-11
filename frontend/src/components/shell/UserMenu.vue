@@ -3,15 +3,15 @@
 // 640 px, the full name (48-ceo-review M15: a first name alone, "Demo", told two people apart by nothing). Content header: full name, the role in words (role-chip), "Demo data" on demo sites.
 // Items: Settings (opens the Settings dialog over the screen: profile, and for admins the workspace, branding, people
 // and integrations; owner, 11 Dec 2026: Settings sits here, not in the sidebar);
-// Theme as radio items (Light, Dark, System); Apps (two or more apps, or a System Manager; "Open Desk" for
-// System Managers only); "Install app" while the browser offers it; Log out (POST logout, then /login).
+// Theme as radio items (Light, Dark, System); Apps (two or more apps; never Desk: owner, 12 Dec 2026, every setting
+// is in the app); "Install app" while the browser offers it; Log out (POST logout, then /login).
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { settingsTo } from '@/lib/settingsLink'
 import { __ } from '@/i18n'
 import { UiButton, UiMenu } from '@/components/ui'
 import type { UiMenuGroup } from '@/components/ui'
-import { initials, isSystemManager, logout, roleName, session } from '@/stores/session'
+import { initials, logout, roleName, session } from '@/stores/session'
 import { setTheme, theme } from '@/stores/branding'
 import { apps, loadApps } from '@/stores/apps'
 import { promptInstall, pwa } from '@/stores/pwa'
@@ -32,9 +32,7 @@ const appGroup = computed<UiMenuGroup[]>(() => {
     hint: a.name === 'benchpress_scheduler' ? __('(this app)') : undefined,
     onSelect: () => window.location.assign(a.route),
   }))
-  const desk = isSystemManager()
-  if (items.length < 2 && !desk) return []
-  if (desk) items.push({ key: 'desk', label: __('Open Desk'), icon: 'lucide-square-terminal', onSelect: () => (window.location.href = '/desk') })
+  if (items.length < 2) return []
   return [{ label: __('Apps'), items }]
 })
 const installGroup = computed<UiMenuGroup[]>(() =>

@@ -50,7 +50,7 @@ describe('Dashboard warnings', () => {
     expect(both.get('[data-testid=scheduler-banner]').text()).toContain('Background jobs are off')
   })
 
-  it('email not set up: staff get the Desk link, a client admin writes to Benchpress, a host asks the site manager', () => {
+  it('email not set up: staff get Set up email (Settings > Email, never Desk), a client admin writes to Benchpress, a host asks the site manager', () => {
     const host = show({ warnings: ['email_not_set_up'] })
     expect(host.get('[data-testid=email-banner]').text()).toContain('Waiting for a Scheduler admin in your workspace to set up email.')
     expect(host.find('[data-testid=email-banner-open]').exists()).toBe(false)
@@ -58,8 +58,9 @@ describe('Dashboard warnings', () => {
     expect(admin.get('[data-testid=email-banner]').text()).toContain('Write to your Benchpress contact')
     expect(admin.find('[data-testid=email-banner-open]').exists()).toBe(false)
     const staff = show({ warnings: ['email_not_set_up'], admin: true, staff: true })
-    expect(staff.get('[data-testid=email-banner-open]').attributes('href')).toBe('/app/email-account/new')
-    expect(staff.get('[data-testid=email-banner]').text()).toContain('Default Outgoing')
+    expect(staff.get('[data-testid=email-banner-open]').text()).toBe('Set up email')
+    expect(staff.get('[data-testid=email-banner]').text()).toContain('Settings, Email')
+    expect(staff.html()).not.toContain('/app/')
   })
 
   it('demo site: the demo note replaces the email alarm, other warnings still show', () => {

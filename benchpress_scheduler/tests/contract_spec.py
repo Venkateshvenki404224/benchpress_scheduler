@@ -31,7 +31,8 @@ SPEC = [
 	("host", "save_profile", ("POST",), "HA", "profile: dict", {"profile": {"display_name": "Demo Host One", "bio": "Demo host."}}),
 	# --- api/account.py (owner, 12 Dec 2026): the signed-in person's own account (name, photo, time zone)
 	("account", "get_account", ("GET",), "HA", "", {}),
-	("account", "save_account", ("POST",), "HA", "account: dict", {"account": {"first_name": "Demo", "last_name": "Host", "time_zone": "Asia/Kolkata"}}),
+	# an empty first name: the role check passes and the save is refused, so no real account (Administrator) is renamed
+	("account", "save_account", ("POST",), "HA", "account: dict", {"account": {"first_name": ""}}),
 	("host", "list_schedules", ("GET",), "HA", "", {}),
 	("host", "save_schedule", ("POST",), "HA", "schedule: dict", {"schedule": {"title": "Working hours", "timezone": "Asia/Kolkata"}}),
 	("host", "delete_schedule", ("POST",), "HA", "name: str", {"name": "SCH-DEMO-0001"}),
@@ -84,6 +85,10 @@ SPEC = [
 	("integrations", "get_location_options", ("GET",), "HA", "", {}),
 	("integrations", "save_google_client", ("POST",), "SM", "client_id: str, client_secret: str", {"client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
 	("integrations", "save_zoho_client", ("POST",), "SM", "dc: str, client_id: str, client_secret: str", {"dc": "in", "client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
+	# Settings > Email (owner, 12 Dec 2026): the outgoing email account without Desk
+	("integrations", "get_outgoing_email", ("GET",), "A", "", {}),
+	("integrations", "save_outgoing_email", ("POST",), "SM", "account: dict", {"account": {"email_id": "not-an-address"}}),
+	("integrations", "send_test_email", ("POST",), "SM", "to: str = ''", {"to": "not-an-address"}),
 	("integrations", "save_crm_settings", ("POST",), "A", "settings: dict", {"settings": {"push_leads": True}}),
 	("integrations", "begin_oauth", ("POST",), "HA", "provider: str, scope: str", {"provider": "google", "scope": "host"}),
 	("integrations", "test_connection", ("POST",), "HA", "provider: str, scope: str", {"provider": "google", "scope": "host"}),

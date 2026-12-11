@@ -4,7 +4,7 @@
 // (/settings, /integrations, /integrations/log, /people, /assignment-rules, /branding, /workspace) redirect here
 // (router.host.ts).
 // Labels are source texts; the dialog translates them. `admin` sections are for workspace admins only.
-export type SettingsKey = 'profile' | 'workspace' | 'branding' | 'people' | 'assignment-rules' | 'integrations' | 'activity-log'
+export type SettingsKey = 'profile' | 'workspace' | 'branding' | 'email' | 'people' | 'assignment-rules' | 'integrations' | 'activity-log'
 
 export interface SettingsSection {
   key: SettingsKey
@@ -30,6 +30,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     sections: [
       { key: 'workspace', label: 'Workspace', icon: 'lucide-building-2', admin: true, path: '/workspace' },
       { key: 'branding', label: 'Branding', icon: 'lucide-palette', admin: true, path: '/branding' },
+      // The outgoing email account (owner, 12 Dec 2026: no Desk; every setting in the app).
+      { key: 'email', label: 'Email', icon: 'lucide-mail', admin: true, path: '/email-settings' },
       { key: 'people', label: 'People', icon: 'lucide-user-cog', admin: true, path: '/people' },
       // Assignment rules (A-05, docs/assignment-rules/44-ux.md §1.1).
       { key: 'assignment-rules', label: 'Assignment rules', icon: 'lucide-split', admin: true, path: '/assignment-rules' },

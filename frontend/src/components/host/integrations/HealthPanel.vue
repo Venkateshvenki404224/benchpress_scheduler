@@ -60,7 +60,7 @@ const checks = computed<Check[]>(() => {
         h.email_ready || h.demo_mode
           ? ''
           : staff
-            ? __('No confirmation or reminder can be sent. Add an outgoing email account in Desk (Email Account, tick Default Outgoing); the waiting emails go out once it works.')
+            ? __('No confirmation or reminder can be sent. Set up the outgoing email account in Settings, Email; the waiting emails go out once it works.')
             : __('No confirmation or reminder can be sent. Write to your Benchpress contact; the waiting emails go out once it works.'),
     },
     {
@@ -148,6 +148,14 @@ const problems = computed(() => checks.value.filter((c) => !c.ok).length)
           <p class="font-medium text-ink">{{ c.title }}</p>
           <p v-if="c.detail" class="break-words text-ink-2">{{ c.detail }}</p>
         </div>
+        <UiButton
+          v-if="c.key === 'email' && !c.ok"
+          size="sm"
+          class="shrink-0"
+          :to="settingsTo('email')"
+          :label="staff ? __('Set up email') : __('Email settings')"
+          data-testid="health-open-email"
+        />
         <UiButton
           v-if="c.key === 'mail' && health?.mail_failed_7d"
           size="sm"

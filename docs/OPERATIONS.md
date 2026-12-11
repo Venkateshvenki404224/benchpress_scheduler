@@ -10,7 +10,7 @@ Replace `your-site.example.com` with the site's name and `https://book.example.c
 | # | Check | How |
 |---|---|---|
 | 1 | **The public address is set (`host_name`).** Emails are written by background jobs, which have no browser request to take the address from. Without `host_name` every link in a confirmation, reminder or reschedule email starts with `http://<site name>` (plain http, and with the bench port `:8000` on a development bench), and the Google and Zoho redirect addresses are built the same wrong way. | `bench --site your-site.example.com set-config host_name https://book.example.com`. The Health panel (Integrations) shows the address in use and warns when `host_name` is missing. |
-| 2 | **Outgoing email works.** | Desk, Email Account, tick "Default Outgoing", send a test. Without it no confirmation or reminder is sent and the dashboard says "Email is not set up". |
+| 2 | **Outgoing email works.** | In the app as a System Manager: Settings › Email. Pick the mail provider (it fills in the server, port and security), enter the address, sender name and password, press **Save and check** (the mail server must accept the sign-in or nothing is saved), then **Send test email**. Without it no confirmation or reminder is sent and the dashboard says "Email is not set up". |
 | 3 | **Background workers run under a process manager.** Mail, webhooks, calendar writes and reminders are background jobs on the `short` queue (2 minutes each at most); the scheduled tasks use Frappe's own queues. | `bench setup supervisor` (or systemd) and at least 2 workers: `background_workers: 2` in `common_site_config.json`. A job holds its worker while it waits for a slow provider. |
 | 4 | **The scheduler is on.** A new site starts with it off. | `bench --site your-site.example.com enable-scheduler`, and `scheduler_tick_interval: 60` in `common_site_config.json`. |
 | 5 | **Backups run, and they include the site config.** | See [Backups and restore](#backups-and-restore). `site_config.json` holds `encryption_key`; without it every stored secret is lost. |
@@ -115,7 +115,7 @@ stay, without those roles. Take a backup first if you may want the data back.
   can include customer data. Keep it off. Demo data always needs `scheduler_allow_demo` in the site's own config (developer mode is not
   enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`
   in production: with developer mode it lets webhooks reach loopback and private addresses (it is for test sites).
-- **Outgoing mail.** Set up a default outgoing Email Account (Desk, Email Account, "Default Outgoing"). Without it,
+- **Outgoing mail.** Set up the outgoing account in Settings › Email (it is Frappe's default outgoing Email Account; nobody needs Desk for it). Without it,
   confirmations and reminders cannot be sent, and the host dashboard shows a warning. Mail of bookings that are still
   to come is sent as soon as an outgoing account is saved (or within a minute), so nobody has to press Retry.
 - **Mail status.** A booking mail is handed to Frappe's Email Queue and shows as **Sending** in the Activity log

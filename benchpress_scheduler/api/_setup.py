@@ -21,7 +21,7 @@ STEP_KEYS = ("email", "integrations", "branding", "people", "teams")
 BY_VALUES = ("system_manager", "scheduler_admin")
 # The gaps a caller can be waiting on (plan §3.1).
 WAITING_KEYS = ("email", "calendar_keys", "mail_failed")
-# Who fixes each gap: the email account and the Google/Zoho keys are Benchpress staff's (Desk, Integrations keys);
+# Who fixes each gap: the email account and the Google/Zoho keys are Benchpress staff's (Settings > Email, Integrations keys);
 # failed booking mail is retried by a Scheduler admin from the Activity log once the account works.
 WAITING_BY = {"email": "system_manager", "calendar_keys": "system_manager", "mail_failed": "scheduler_admin"}
 # Branding counts as done when the name is no longer the default or a logo is set; the colour is ignored (D-27).

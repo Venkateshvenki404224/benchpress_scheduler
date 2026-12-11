@@ -6,8 +6,8 @@
 // admin in your workspace", never a name (plan 40 D-30). Those replace the
 // host's email and failed-mail notices (testids email-banner and mail-failed-banner stay on the outer element).
 // An admin: the email notice is left out while the "Set up the workspace" block shows the email step (`setupEmail`);
-// otherwise Benchpress staff (System Manager, Administrator) get Desk's new Email Account form, the one staff-only Desk
-// link, and a Scheduler Admin is told to write to their Benchpress contact. Admins also see background jobs off or
+// otherwise Benchpress staff (System Manager, Administrator) get "Set up email" (Settings > Email; owner, 12 Dec 2026:
+// no Desk link anywhere), and a Scheduler Admin is told to write to their Benchpress contact. Admins also see background jobs off or
 // paused ("whoever runs the server": a server operator, not a workspace admin), other hosts' calendars, all failed
 // booking emails. A demo site captures mail on purpose, so there the demo note replaces the email notice.
 // Each notice: an icon, a bold first line, one or two lines, at most one action; the meaning is in the words.
@@ -17,6 +17,7 @@ import { computed, ref } from 'vue'
 import { UiButton } from '@/components/ui'
 import { __, plural } from '@/i18n'
 import { session } from '@/stores/session'
+import { settingsTo } from '@/lib/settingsLink'
 import type { WaitingOn } from '@/stores/setup'
 
 export interface DashboardAlerts {
@@ -37,8 +38,8 @@ const props = defineProps<{
   setupEmail?: boolean
 }>()
 
-/** Desk's form for a new outgoing Email Account (a full page load: Desk is not part of this app). */
-const NEW_EMAIL_ACCOUNT_URL = '/app/email-account/new'
+/** Settings > Email: the outgoing email account is set up in the app. */
+const emailSettings = computed(() => settingsTo('email'))
 
 // Dismissed notices: key -> what the notice said when it was dismissed (localStorage, per person, this browser).
 const DISMISS_KEY = 'bp.dismissed.' + (session.user || 'Guest')
@@ -145,11 +146,11 @@ const failedLine = computed(() =>
         <p class="font-semibold">{{ __('Email is not set up') }}</p>
         <p>
           {{ __('Confirmations and reminders cannot be sent until an outgoing email account is added.') }}
-          <template v-if="staff">{{ ' ' }}{{ __('Add one in Desk and tick Default Outgoing; the waiting emails go out once it works.') }}</template>
+          <template v-if="staff">{{ ' ' }}{{ __('Set it up in Settings, Email; the waiting emails go out once it works.') }}</template>
           <template v-else>{{ ' ' }}{{ __('Write to your Benchpress contact; the waiting emails go out once it works.') }}</template>
         </p>
       </div>
-      <UiButton v-if="staff" :href="NEW_EMAIL_ACCOUNT_URL" size="sm" :label="__('Add email account')" data-testid="email-banner-open" />
+      <UiButton v-if="staff" :to="emailSettings" size="sm" :label="__('Set up email')" data-testid="email-banner-open" />
       <UiButton variant="quiet" size="sm" icon="lucide-x" class="-me-2 -mt-1 shrink-0 text-ink-2" :aria-label="__('Dismiss')" data-testid="dismiss-email" @click="dismiss('email', '1')" />
     </div>
 

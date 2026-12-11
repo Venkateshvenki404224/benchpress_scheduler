@@ -665,3 +665,64 @@ def send_test_webhook(name: str):
 	_get_webhook(name)
 	ratelimit.hit("send_test_webhook", frappe.session.user, 20, 60)
 	return webhooks.send_test(name)
+
+
+# -- outgoing email (Settings > Email; owner, 12 Dec 2026: no Desk, every setting in the app) ------------------
+
+
+def _email_refusal(exc) -> None:
+	invalid(exc.message, exc.fields)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_outgoing_email():
+	"""The workspace's outgoing email account. Admins see the address and sender name; Benchpress staff (System
+	Manager), who set it up, also see the server details. Never the password."""
+	require_role(ADMIN_ROLE)
+	from benchpress_scheduler.integrations import outgoing_email
+	from benchpress_scheduler.jobs import health
+
+	staff = is_system_manager()
+	out = outgoing_email.state(staff)
+	out.update({"can_edit": staff, "mail_waiting": health.waiting_mail(), "mail_failed_7d": health.failed_mail()})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def save_outgoing_email(account: dict):
+	"""Create or update the default outgoing account. The mail server must accept the sign-in, or nothing is saved.
+	System Manager only (Benchpress staff), like the Google and Zoho keys (D-06)."""
+	require_role("System Manager")
+	ratelimit.hit("save_outgoing_email", frappe.session.user, 10, 60)
+	from benchpress_scheduler.integrations import outgoing_email
+
+	if not isinstance(account, dict):
+		invalid(frappe._("The email settings are not valid."), ["account"])
+	try:
+		out = outgoing_email.save(account)
+	except outgoing_email.EmailSetupError as exc:
+		_email_refusal(exc)
+	from benchpress_scheduler.jobs import health
+
+	out.update({"can_edit": True, "mail_waiting": health.waiting_mail(), "mail_failed_7d": health.failed_mail()})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def send_test_email(to: str = ""):
+	"""Send one test message now through the outgoing account, to `to` or to the caller."""
+	require_role("System Manager")
+	ratelimit.hit("send_test_email", frappe.session.user, 10, 60)
+	from frappe.utils import validate_email_address
+
+	from benchpress_scheduler.integrations import outgoing_email
+
+	address = (to or "").strip() if isinstance(to, str) else ""
+	address = address or (frappe.db.get_value("User", frappe.session.user, "email") or "")
+	if not address or len(address) > 254 or not validate_email_address(address):
+		invalid(frappe._("Enter the address to send the test email to."), ["to"])
+	try:
+		outgoing_email.send_test(address)
+	except outgoing_email.EmailSetupError as exc:
+		_email_refusal(exc)
+	return {"ok": True, "to": address}

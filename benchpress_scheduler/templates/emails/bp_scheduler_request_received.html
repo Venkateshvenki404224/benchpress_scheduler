@@ -1,0 +1,7 @@
+{#- E-02 Request received, invitee and host copy (ux spec §8.2). The host subject "Please answer:" stays (R-17). -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.html" -%}
+{%- block preheader %}{% if audience == 'host' %}Accept or decline the request for {{ day_text|e }}{% if start_text %}, {{ start_text|e }}{% endif %}.{% else %}You get an email as soon as your request is answered.{% endif %}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}A booking needs your answer{% else %}Request received{% endif %}{% endblock -%}
+{%- block people %}{% if audience == 'host' %}{{ (invitee.name if invitee else '')|e }} asked to book {{ booking.event_title|e }}.{% else %}You asked to book {{ booking.event_title|e }}{% if host_names %} with {{ host_names|e }}{% endif %}. They confirm each request, and you get an email when they answer.{% endif %}{% endblock -%}
+{%- block button %}{% if audience == 'host' %}booking{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Answer request{% endif %}{% endblock -%}

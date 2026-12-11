@@ -10,6 +10,8 @@ import re
 import frappe
 from frappe.utils import escape_html
 
+from benchpress_scheduler.notify.brand import DEFAULT_ACCENT, DEFAULT_PRIMARY
+
 CACHE_KEY = "benchpress_scheduler:branding"
 CACHE_SECONDS = 300
 DEFAULTS = {
@@ -18,8 +20,9 @@ DEFAULTS = {
 	"logo": "",
 	"logo_dark": "",
 	"favicon": "",
-	"primary_color": "#0F766E",
-	"accent_color": "#3D9C94",
+	# the one default colour and its tint, from design/brand-defaults.json (plan 40 D-18)
+	"primary_color": DEFAULT_PRIMARY,
+	"accent_color": DEFAULT_ACCENT,
 	"email_footer_text": "",
 }
 # Built-in neutral mark (ux, T-08), used until a logo is uploaded.

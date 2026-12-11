@@ -1,13 +1,19 @@
 <script setup lang="ts">
-// /book/r#<token> (and /book/e/r#<token> in an embed): look at, reschedule or cancel one booking (owner fe2, T-34).
+// /book/r#<token> (and /book/e/r#<token> in an embed): look at, reschedule or cancel one booking (owner fe2, T-32;
+// ux spec 44 §7.1, §1.9 T6, §9 row 5; plan 40 §4 G-04).
 // Rules (plan §3, §8; V-02):
 //  - The token is read from location.hash only, never the path or the query. It is checked for shape first; a
-//    malformed or unknown token shows the same generic 'Page not found' screen as any dead link.
+//    malformed, unknown, used or expired token shows the same "This link no longer works" screen (state-notfound).
+//    The server answers the same for all of them, so the page cannot tell them apart.
 //  - Loading is a POST (get_booking). Nothing changes until the invitee presses a button, and each button POSTs.
 //  - Reschedule reads the free times by POST with reschedule_token (the booking's own slot counts as free on the
 //    server). After a reschedule the hash holds the new token; the old link shows the not-found screen.
 //  - Plain text only, no v-html. The token lives in memory and in the hash, never in storage or logs.
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+//  - The server sends no-store and no-referrer for /book/r (security/headers.py); this page adds no query string.
+// Kit only: UiButton for every button and button link, CancelDialog on UiAlertDialog (loaded on demand), the guest
+// pickers.
+// T6: Reschedule (a click), a day, a time, Confirm new time: 3 decisions, nothing typed.
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { api, ApiError } from '@/api'
 import { __ } from '@/i18n'
 import { boot } from '@/boot'
@@ -15,14 +21,23 @@ import { canonicalZone } from '@/lib/zones'
 import { pageTitleFor } from '@/stores/branding'
 import { addMonth, defaultHour12, detectZone, lastDayOf, weekStartIndex, zoneText, type PublicBooking } from '@/stores/booking'
 import { clearAttemptKey, formatTime, getAttemptKey, groupByLocalDate, isValidTimeZone, type Slot } from '@/guest/lib'
+import { UiButton } from '@/components/ui'
 import GuestShell from '@/components/guest/GuestShell.vue'
 import StateScreens from '@/components/guest/StateScreens.vue'
 import SlotCalendar from '@/components/guest/SlotCalendar.vue'
 import SlotList from '@/components/guest/SlotList.vue'
 import ZonePicker from '@/components/guest/ZonePicker.vue'
 import Confirmation from '@/components/guest/Confirmation.vue'
-import CancelDialog from '@/components/guest/CancelDialog.vue'
 import { useIsEmbed } from '@/components/guest/guestKit'
+
+// T-33: the cancel dialog (UiAlertDialog, UiTextarea) is fetched on demand: when the visitor reaches for "Cancel
+// booking" (pointer over it, focus, touch) or presses it, never with the page. A failed fetch is retried twice.
+const loadCancel = () => import('@/components/guest/CancelDialog.vue')
+const prefetchCancel = () => void loadCancel().catch(() => null)
+const CancelDialog = defineAsyncComponent({
+  loader: loadCancel,
+  onError: (_e, retry, fail, attempts) => (attempts <= 2 ? setTimeout(retry, 800) : fail()),
+})
 
 const embed = useIsEmbed()
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/
@@ -44,24 +59,37 @@ const weekStart = weekStartIndex(boot.week_start)
 const busy = ref(false)
 const notice = ref('')
 const cancelOpen = ref(false)
+const cancelWanted = ref(false) // mounts CancelDialog (and so loads it) the first time it is opened
 const cancelError = ref('')
 const justCancelled = ref(false)
+
+// Our own words for every outcome (ux spec 44 §7.1); a server sentence is never shown.
+const W = {
+  taken: () => __('That time was just taken. Pick another time.'),
+  closed: () => __('That time is not open for booking. Pick another time.'),
+  tooMany: () => __('Too many tries from this network. Wait a few minutes, then try again.'),
+  notMoved: () => __('Your booking was not moved. Check your connection and try again.'),
+  offline: () => __('You are offline. Your booking is unchanged. Try again when you are back online.'),
+  notCancelled: () => __('Your booking was not cancelled. Check your connection and try again.'),
+}
+const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+const isRateLimited = (e: ApiError) => e?.status === 429 || e?.code === 'RATE_LIMITED'
 
 function readToken(): string {
   const h = window.location.hash.replace(/^#/, '')
   return TOKEN_RE.test(h) ? h : ''
 }
 function fail(e: unknown): Page {
-  const st = (e as ApiError)?.status
-  if (st === 429) return 'ratelimited'
-  if (st === 404 || st === 400 || st === 403 || (e as ApiError)?.code === 'NOT_FOUND' || (e as ApiError)?.code === 'INVALID') return 'notfound'
+  const err = e as ApiError
+  if (isRateLimited(err)) return 'ratelimited'
+  if (err?.status === 404 || err?.status === 400 || err?.status === 403 || err?.code === 'NOT_FOUND' || err?.code === 'INVALID') return 'notfound'
   return 'error'
 }
 function setHash(t: string) {
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + '#' + t)
 }
-function focusHeading() {
-  void nextTick(() => document.getElementById('booked-heading')?.focus() || document.getElementById('manage-heading')?.focus())
+function focusOn(id: string) {
+  void nextTick(() => document.getElementById(id)?.focus())
 }
 
 // ---- load ----
@@ -70,6 +98,7 @@ async function load() {
   booking.value = null
   view.value = 'summary'
   notice.value = ''
+  justCancelled.value = false
   if (!token.value) {
     page.value = 'notfound'
     return
@@ -88,7 +117,7 @@ async function load() {
     tz.value = isValidTimeZone(res.booking.invitee_tz) ? canonicalZone(res.booking.invitee_tz) : detectZone()
     page.value = 'ready'
     document.title = pageTitleFor(res.booking.event_title || '')
-    focusHeading()
+    focusOn('booked-heading')
   } catch (e) {
     page.value = fail(e)
   }
@@ -100,9 +129,11 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('hashchange', load))
 
 const status = computed(() => booking.value?.status || '')
+const pending = computed(() => status.value === 'Pending')
 const cancelled = computed(() => justCancelled.value || status.value === 'Cancelled')
 const canReschedule = computed(() => !cancelled.value && booking.value?.can_reschedule !== false && !!token.value)
 const canCancel = computed(() => !cancelled.value && booking.value?.can_cancel !== false && !!token.value)
+const hostNames = computed(() => (booking.value?.hosts || []).map((h) => h.display_name).filter(Boolean).join(', '))
 const bookAgain = computed(() => {
   const m = /^(h|t)\/([a-z0-9-]{1,80})\/([a-z0-9-]{1,80})$/.exec(eventRef.value)
   if (!m) return null
@@ -125,6 +156,15 @@ const daySlots = computed<Slot[]>(() => byDate.value[date.value] || [])
 const minDate = computed(() => (win.first ? win.first + '-01' : undefined))
 const maxDate = computed(() => (win.last ? lastDayOf(win.last) : undefined))
 const monthLoading = computed(() => months[month.value] === 'loading')
+const noTimes = computed(() => months[month.value] === 'ok' && !availableDays.value.some((d) => d.startsWith(month.value)))
+const monthName = computed(() => {
+  if (!MONTH_RE.test(month.value)) return ''
+  try {
+    return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month.value + '-15T12:00:00Z'))
+  } catch {
+    return month.value
+  }
+})
 const label = (iso: string) => formatTime(iso, tz.value, hour12.value)
 const inWindow = (m: string) => MONTH_RE.test(m) && (!win.first || m >= win.first) && (!win.last || m <= win.last)
 
@@ -133,7 +173,11 @@ async function loadMonth(m: string, force = false) {
   months[m] = 'loading'
   try {
     const res = await api.post<{ slots: Slot[] }>('public.get_slots', { event_ref: eventRef.value, month: m, reschedule_token: token.value })
-    for (const s of res?.slots || []) if (s && typeof s.start === 'string') slots[s.start] = { start: s.start, seats_left: s.seats_left }
+    // The booking's own time is not a new time: the server refuses it (INVALID), so it is never offered (T-40 report).
+    const own = booking.value ? Date.parse(booking.value.start) : NaN
+    for (const s of res?.slots || []) {
+      if (s && typeof s.start === 'string' && Date.parse(s.start) !== own) slots[s.start] = { start: s.start, seats_left: s.seats_left }
+    }
     months[m] = 'ok'
     monthErr.value = ''
   } catch (e) {
@@ -152,6 +196,7 @@ async function startReschedule() {
   for (const k of Object.keys(slots)) delete slots[k]
   for (const k of Object.keys(months)) delete months[k]
   monthErr.value = ''
+  focusOn('resched-heading')
   if (!win.first) {
     // The booking window of the event type (first and last month) comes from the public page; a failure only
     // means the calendar is not bounded.
@@ -182,13 +227,12 @@ async function startReschedule() {
     m = addMonth(m, 1)
   }
   if (monthErr.value === 'notfound') page.value = 'notfound'
-  await nextTick()
-  document.getElementById('resched-heading')?.focus()
 }
 async function onMonth(m: string) {
   if (!inWindow(m) || m === month.value) return
   month.value = m
   await loadMonth(m)
+  if (!date.value.startsWith(m) && firstDay(m)) date.value = firstDay(m)
 }
 function onDate(d: string | null) {
   if (d) date.value = d
@@ -202,22 +246,27 @@ function onPick(iso: string) {
   chosen.value = iso
   notice.value = ''
   view.value = 'confirm'
-  focusHeading()
+  focusOn('confirm-heading')
 }
 function backToTimes() {
   view.value = 'pick'
   notice.value = ''
+  focusOn('resched-heading')
 }
 function backToSummary() {
   view.value = 'summary'
   notice.value = ''
-  focusHeading()
+  focusOn('booked-heading')
 }
 
 async function reschedule() {
   if (busy.value || !chosen.value || !booking.value) return
-  busy.value = true
   notice.value = ''
+  if (isOffline()) {
+    notice.value = W.offline()
+    return
+  }
+  busy.value = true
   const scope = `reschedule:${booking.value.uid}:${chosen.value}`
   try {
     const res = await api.post<{ booking: PublicBooking; manage_token: string; ics: string; replayed: boolean }>('public.reschedule_booking', {
@@ -232,152 +281,202 @@ async function reschedule() {
     token.value = res.manage_token || ''
     if (token.value) setHash(token.value)
     view.value = 'done'
-    focusHeading()
+    focusOn('booked-heading')
   } catch (e) {
     const err = e as ApiError
     if (err.code === 'SLOT_TAKEN') {
       clearAttemptKey(scope)
-      notice.value = __('That time was just taken. Please pick another time.')
+      notice.value = W.taken()
       view.value = 'pick'
       chosen.value = ''
       for (const k of Object.keys(slots)) delete slots[k]
       await Promise.all(Object.keys(months).filter((m) => months[m] === 'ok').map((m) => loadMonth(m, true)))
       date.value = byDate.value[date.value] ? date.value : firstDay(month.value) || firstDay()
+      focusOn('resched-heading')
     } else if (err.code === 'OUTSIDE_WINDOW') {
       clearAttemptKey(scope)
-      notice.value = __('That time is not open for booking. Please pick another time.')
+      notice.value = W.closed()
       view.value = 'pick'
       chosen.value = ''
+      focusOn('resched-heading')
     } else if (err.status === 404 || err.code === 'NOT_FOUND') {
       page.value = 'notfound'
-    } else if (err.status === 429) {
-      notice.value = __('Too many tries. Please wait a few minutes and try again.')
+    } else if (isRateLimited(err)) {
+      notice.value = W.tooMany()
     } else {
       // Dropped answer, 5xx, offline: the key stays, so pressing the button again is the same attempt.
-      notice.value = __('We could not reschedule. Check your connection and try again.')
+      notice.value = isOffline() ? W.offline() : W.notMoved()
     }
   } finally {
     busy.value = false
   }
 }
 
+function openCancel() {
+  cancelError.value = ''
+  cancelWanted.value = true
+  cancelOpen.value = true
+}
 async function cancelBooking(reason: string) {
   if (busy.value) return
-  busy.value = true
   cancelError.value = ''
+  if (isOffline()) {
+    cancelError.value = W.offline()
+    return
+  }
+  busy.value = true
   try {
     await api.post('public.cancel_booking', { token: token.value, reason })
     justCancelled.value = true
     if (booking.value) booking.value = { ...booking.value, status: 'Cancelled' }
     cancelOpen.value = false
     view.value = 'summary'
-    focusHeading()
+    focusOn('booked-heading')
   } catch (e) {
     const err = e as ApiError
     if (err.status === 404 || err.code === 'NOT_FOUND') {
       cancelOpen.value = false
       page.value = 'notfound'
-    } else if (err.status === 429) cancelError.value = __('Too many tries. Please wait a few minutes and try again.')
-    else cancelError.value = __('We could not cancel. Check your connection and try again.')
+    } else if (isRateLimited(err)) cancelError.value = W.tooMany()
+    else cancelError.value = isOffline() ? W.offline() : W.notCancelled()
   } finally {
     busy.value = false
   }
 }
 
-const newWhen = computed(() => {
-  if (!chosen.value) return ''
-  const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: tz.value }).format(new Date(chosen.value))
-  return `${day}, ${label(chosen.value)}, ${zoneText(tz.value)}`
+// "Thursday 17 December 2026, 9:00 to 9:30 am, Asia/Kolkata (GMT+5:30)": the same form as the confirmation.
+function whenText(startIso: string, endIso: string): string {
+  try {
+    const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: tz.value }).format(new Date(startIso))
+    return `${day}, ${__('{0} to {1}', [label(startIso), label(endIso)])}, ${zoneText(tz.value, startIso)}`
+  } catch {
+    return startIso
+  }
+}
+const durationMs = computed(() => {
+  const b = booking.value
+  if (!b) return 0
+  const d = new Date(b.end).getTime() - new Date(b.start).getTime()
+  return Number.isFinite(d) && d > 0 ? d : (b.duration_minutes || 0) * 60000
 })
-const oldWhen = computed(() => {
-  if (!booking.value) return ''
-  const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: tz.value }).format(new Date(booking.value.start))
-  return `${day}, ${label(booking.value.start)}, ${zoneText(tz.value)}`
-})
+const oldWhen = computed(() => (booking.value ? whenText(booking.value.start, booking.value.end) : ''))
+const newWhen = computed(() => (chosen.value ? whenText(chosen.value, new Date(new Date(chosen.value).getTime() + durationMs.value).toISOString()) : ''))
 </script>
 
 <template>
   <GuestShell noindex :wide="view === 'pick'">
     <StateScreens v-if="page === 'loading'" kind="loading" />
-    <StateScreens v-else-if="page === 'notfound'" kind="notfound" />
-    <StateScreens v-else-if="page === 'error' || page === 'ratelimited'" :kind="page" @action="load" />
+    <!-- Wrong, used or expired link: one screen for all (the server answers the same); testid kept for the specs. -->
+    <StateScreens v-else-if="page === 'notfound'" kind="expired" page data-testid="state-notfound" />
+    <StateScreens v-else-if="page === 'error' || page === 'ratelimited'" :kind="page" page @action="load" />
 
-    <section v-else-if="booking" class="mx-auto w-full" :class="view === 'pick' ? 'max-w-[760px]' : 'max-w-[520px]'" data-testid="manage-page">
-      <div class="panel p-4 sm:p-6">
-        <!-- Summary and done: the confirmation card with the manage buttons -->
-        <Confirmation
-          v-if="view === 'summary' || view === 'done'"
-          :booking="booking"
-          :tz="tz"
-          :hour12="hour12"
-          :email="email"
-          :ics="ics"
-          :manage-token="token"
-          :mode="view === 'done' ? 'rescheduled' : 'manage'"
-        >
-          <template #actions>
-            <div v-if="cancelled" class="mt-5 text-center">
-              <RouterLink v-if="bookAgain" :to="bookAgain" class="btn btn-primary min-h-11" data-testid="book-again">{{ __('Book another time') }}</RouterLink>
-            </div>
-            <div v-else-if="canReschedule || canCancel" class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center" data-testid="manage-actions">
-              <button v-if="canReschedule" type="button" class="btn btn-primary min-h-11 justify-center" data-testid="manage-reschedule" @click="startReschedule">{{ __('Reschedule') }}</button>
-              <button v-if="canCancel" type="button" class="btn btn-outline min-h-11 justify-center" data-testid="manage-cancel" @click="(cancelError = ''), (cancelOpen = true)">{{ __('Cancel booking') }}</button>
-            </div>
-            <p v-else-if="!token" class="mt-4 text-center text-sm text-ink-muted" data-testid="conf-replay">{{ __('Your reschedule and cancel links are in your confirmation email.') }}</p>
-            <p v-else class="mt-4 text-center text-sm text-ink-muted" data-testid="manage-locked">{{ __('This booking can no longer be changed here.') }}</p>
-          </template>
-        </Confirmation>
-
-        <!-- Reschedule: pick a time -->
-        <div v-else-if="view === 'pick'">
-          <h2 id="resched-heading" tabindex="-1" class="text-bc-title text-ink focus:outline-none">{{ __('Pick a new time') }}</h2>
-          <p class="mt-1 text-sm text-ink-muted">{{ booking.event_title }} · {{ __('now {0}', [oldWhen]) }}</p>
-          <p v-if="notice" class="mt-3 rounded-md bg-bc-warning-bg p-3 text-sm text-bc-warning-ink" role="alert" data-testid="manage-notice">{{ notice }}</p>
-          <div class="mt-4 grid gap-4 w2:grid-cols-[340px_minmax(0,1fr)]">
-            <div class="min-w-0">
-              <StateScreens v-if="monthErr === 'error' || monthErr === 'ratelimited'" :kind="monthErr === 'ratelimited' ? 'ratelimited' : 'error'" @action="loadMonth(month, true)" />
-              <SlotCalendar
-                v-else
-                :date="date"
-                :month="month"
-                :available-days="availableDays"
-                :min-date="minDate"
-                :max-date="maxDate"
-                :tz="tz"
-                :week-start="weekStart"
-                :loading="monthLoading"
-                @update:date="onDate"
-                @update:month="onMonth"
-              />
-              <div class="mt-4 border-t border-line pt-3">
-                <ZonePicker :tz="tz" :hour12="hour12" @update:tz="onZone" @update:hour12="(v: boolean) => (hour12 = v)" />
+    <section
+      v-else-if="booking"
+      class="w-full w2:rounded-surface w2:border w2:border-line w2:bg-paper-2"
+      data-testid="manage-page"
+    >
+      <div class="py-5 w2:p-6">
+        <!-- Summary, and the done view after a reschedule: the booking with the manage actions -->
+        <div v-if="view === 'summary' || view === 'done'" :data-testid="view === 'done' ? 'manage-done' : undefined">
+          <Confirmation
+            :booking="booking"
+            :tz="tz"
+            :hour12="hour12"
+            :email="email"
+            :ics="ics"
+            :manage-token="token"
+            :mode="view === 'done' && !cancelled ? 'rescheduled' : 'manage'"
+            :level="1"
+          >
+            <template #actions>
+              <div v-if="cancelled" class="mt-6">
+                <UiButton v-if="bookAgain" :to="bookAgain" variant="primary" size="touch" class="w-full" data-testid="book-again">{{ __('Book another time') }}</UiButton>
               </div>
-            </div>
-            <div class="min-w-0 border-t border-line pt-4 w2:border-l w2:border-t-0 w2:pl-4 w2:pt-0">
-              <SlotList ref="times" :date="date" :slots="daySlots" :tz="tz" :hour12="hour12" :selected="chosen" :label="label" @pick="onPick" />
-              <p v-if="months[month] === 'ok' && !availableDays.some((d) => d.startsWith(month))" class="mt-2 text-sm text-ink-muted" data-testid="manage-nomonth">{{ __('No times this month. Try the next month.') }}</p>
-            </div>
-          </div>
-          <div class="mt-5"><button type="button" class="btn btn-link min-h-11 px-0" data-testid="resched-back" @click="backToSummary">{{ __('Keep my current time') }}</button></div>
+              <div v-else-if="canReschedule || canCancel" class="mt-6 flex flex-col gap-2 w2:flex-row" data-testid="manage-actions">
+                <UiButton v-if="canReschedule" size="touch" class="w-full w2:w-auto w2:flex-1" icon="lucide-calendar-clock" data-testid="manage-reschedule" @click="startReschedule">{{
+                  __('Reschedule')
+                }}</UiButton>
+                <UiButton v-if="canCancel" variant="danger" size="touch" class="w-full w2:w-auto w2:flex-1" icon="lucide-calendar-x" data-testid="manage-cancel" @pointerenter="prefetchCancel" @focus="prefetchCancel" @touchstart.passive="prefetchCancel" @click="openCancel">{{
+                  pending ? __('Cancel request') : __('Cancel booking')
+                }}</UiButton>
+              </div>
+              <p v-else-if="!token" class="mt-6 text-sm text-ink-2" data-testid="conf-replay">{{ __('Your reschedule and cancel links are in your confirmation email.') }}</p>
+              <p v-else class="mt-6 text-sm text-ink-2" data-testid="manage-locked">
+                {{ __('This booking can no longer be changed here because it has started or ended. Reply to your confirmation email to reach the host.') }}
+              </p>
+            </template>
+          </Confirmation>
         </div>
 
-        <!-- Reschedule: confirm -->
-        <div v-else-if="view === 'confirm'">
-          <h2 id="booked-heading" tabindex="-1" class="text-bc-title text-ink focus:outline-none">{{ __('Confirm the new time') }}</h2>
-          <dl class="mt-4 space-y-3 rounded-md border border-line p-4 text-sm">
-            <div><dt class="font-semibold text-ink-muted">{{ __('Now') }}</dt><dd class="text-ink-muted line-through">{{ oldWhen }}</dd></div>
-            <div><dt class="font-semibold text-ink-muted">{{ __('New time') }}</dt><dd class="font-semibold text-ink" data-testid="resched-new">{{ newWhen }}</dd></div>
+        <!-- Reschedule, step 1: pick a new time -->
+        <div v-else-if="view === 'pick'">
+          <h1 id="resched-heading" tabindex="-1" class="text-xl font-semibold text-ink focus:outline-none">{{ __('Pick a new time') }}</h1>
+          <p class="mt-1 break-words text-sm tabular-nums text-ink-2" data-testid="resched-old">{{ __('Now booked: {0}', [oldWhen]) }}</p>
+          <p v-if="notice" class="mt-4 flex items-start gap-2 rounded-control bg-warn-soft p-3 text-sm text-ink" role="alert" data-testid="manage-notice">
+            <span class="lucide-triangle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span>{{ notice }}
+          </p>
+          <div class="mt-5 grid gap-5 w2:grid-cols-2">
+            <div class="min-w-0">
+              <StateScreens
+                v-if="monthErr === 'error' || monthErr === 'ratelimited'"
+                :kind="monthErr === 'ratelimited' ? 'ratelimited' : 'error'"
+                @action="loadMonth(month, true)"
+              />
+              <template v-else>
+                <SlotCalendar
+                  :date="date"
+                  :month="month"
+                  :available-days="availableDays"
+                  :min-date="minDate"
+                  :max-date="maxDate"
+                  :tz="tz"
+                  :week-start="weekStart"
+                  :loading="monthLoading"
+                  @update:date="onDate"
+                  @update:month="onMonth"
+                />
+                <div v-if="noTimes" class="mt-4">
+                  <StateScreens kind="nomonth" :month="monthName" data-testid="manage-nomonth" @action="onMonth(addMonth(month, 1))" />
+                </div>
+              </template>
+            </div>
+            <div class="min-w-0 border-t border-line pt-5 w2:border-s w2:border-t-0 w2:ps-5 w2:pt-0">
+              <SlotList ref="times" :date="date" :slots="daySlots" :tz="tz" :hour12="hour12" :selected="chosen" :label="label" @pick="onPick">
+                <template #zone>
+                  <ZonePicker :tz="tz" :hour12="hour12" @update:tz="onZone" @update:hour12="(v: boolean) => (hour12 = v)" />
+                </template>
+              </SlotList>
+            </div>
+          </div>
+          <div class="mt-6">
+            <UiButton variant="quiet" size="touch" data-testid="resched-back" @click="backToSummary">{{ __('Keep my current time') }}</UiButton>
+          </div>
+        </div>
+
+        <!-- Reschedule, step 2: confirm the new time -->
+        <div v-else-if="view === 'confirm'" class="w-full max-w-md">
+          <h1 id="confirm-heading" tabindex="-1" class="text-xl font-semibold text-ink focus:outline-none">{{ __('Confirm the new time') }}</h1>
+          <p class="mt-1 break-words text-md text-ink-2">{{ booking.event_title }}</p>
+          <dl class="mt-5 flex flex-col gap-3 rounded-control bg-sunk p-3 text-md">
+            <div>
+              <dt class="text-sm text-ink-2">{{ __('Current time') }}</dt>
+              <dd class="tabular-nums text-ink-2 line-through" data-testid="resched-current">{{ oldWhen }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-ink-2">{{ __('New time') }}</dt>
+              <dd class="font-semibold tabular-nums text-ink" data-testid="resched-new">{{ newWhen }}</dd>
+            </div>
           </dl>
-          <p v-if="notice" class="mt-3 rounded-md bg-bc-warning-bg p-3 text-sm text-bc-warning-ink" role="alert" data-testid="manage-notice">{{ notice }}</p>
-          <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <button type="button" class="btn btn-outline min-h-11 justify-center" :disabled="busy" data-testid="resched-other" @click="backToTimes">{{ __('Pick another time') }}</button>
-            <button type="button" class="btn btn-primary min-h-11 justify-center" :disabled="busy" :aria-busy="busy" data-testid="resched-confirm" @click="reschedule">
-              {{ busy ? __('Rescheduling') : __('Confirm new time') }}
-            </button>
+          <p v-if="notice" class="mt-4 flex items-start gap-2 rounded-control bg-warn-soft p-3 text-sm text-ink" role="alert" data-testid="manage-notice">
+            <span class="lucide-triangle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span>{{ notice }}
+          </p>
+          <div class="mt-6 flex flex-col gap-2">
+            <UiButton variant="primary" size="touch" class="w-full" :loading="busy" data-testid="resched-confirm" @click="reschedule">{{ __('Confirm new time') }}</UiButton>
+            <UiButton size="touch" class="w-full" :disabled="busy" data-testid="resched-other" @click="backToTimes">{{ __('Pick another time') }}</UiButton>
           </div>
         </div>
       </div>
-      <CancelDialog v-model:open="cancelOpen" :busy="busy" :error="cancelError" @confirm="cancelBooking" />
+      <CancelDialog v-if="cancelWanted" v-model:open="cancelOpen" :busy="busy" :error="cancelError" :who="hostNames" :pending="pending" @confirm="cancelBooking" />
     </section>
   </GuestShell>
 </template>

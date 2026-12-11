@@ -452,3 +452,344 @@ def resend_invite(name: str):
 	from benchpress_scheduler.api import _setup
 
 	return _setup.resend_invite(name)
+
+
+# -- assignment rules (docs/assignment-rules/40-plan.md §5, 44-ux.md §1, §2, §4, §10; ticket A-03) -----------
+#
+# The rule doctype (Scheduler Assignment Rule) checks every field and words its errors (44-ux §2.2); these
+# methods turn its `field_errors()` into the INVALID body `data.fields = {key: message}` that the other admin
+# saves send (`hosts.<i>` names one host row, from 0). The engine (engine/assign.py) is the only reader at
+# booking time; nothing here moves a Round Robin pointer.
+
+RULE = "Scheduler Assignment Rule"
+RULE_CHILDREN = (
+	# (doctype, parentfield, value field)
+	("Scheduler Assignment Rule Event Type", "event_types", "event_type"),
+	("Scheduler Assignment Rule Day", "days", "day"),
+	("Scheduler Assignment Rule Host", "hosts", "host"),
+)
+RULE_QUESTION_TYPES = ("dropdown", "radio", "checkboxes", "short text", "long text")  # 44-ux §2.2 row 3
+MAX_RULE_ROWS = 100  # a payload list longer than this is refused before the doctype sees it
+
+
+def _rule_module():
+	from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_assignment_rule import scheduler_assignment_rule
+
+	return scheduler_assignment_rule
+
+
+def _rule_or_404(name) -> str:
+	name = str(name or "").strip()
+	if not name or len(name) > 140 or not frappe.db.exists(RULE, name):
+		sched_error("NOT_FOUND", frappe._("Not found."))
+	return name
+
+
+def _raise_fields(fields: dict):
+	"""INVALID (417) with `data.fields = {key: message}`; the first message is the error's text."""
+	frappe.local.response["sched_error"] = {"code": "INVALID", "data": {"fields": dict(fields)}}
+	frappe.throw(next(iter(fields.values())), frappe.ValidationError)
+
+
+def _options(text) -> list[str]:
+	return [o.strip() for o in str(text or "").split("\n") if o.strip()]
+
+
+def _children(names: list[str]) -> dict[str, dict[str, list]]:
+	"""{parentfield: {rule name: [values in row order]}} for the rules `names`."""
+	out: dict[str, dict[str, list]] = {field: {} for _dt, field, _v in RULE_CHILDREN}
+	if not names:
+		return out
+	for doctype, field, value in RULE_CHILDREN:
+		for row in frappe.get_all(
+			doctype,
+			filters={"parenttype": RULE, "parentfield": field, "parent": ("in", names)},
+			fields=["parent", value],
+			order_by="idx asc",
+			limit=100000,
+		):
+			if row.get(value):
+				out[field].setdefault(row.parent, []).append(row.get(value))
+	return out
+
+
+def _rule_rows(names: list[str] | None = None) -> list[dict]:
+	"""The list rows of 44-ux §1.2 and §10 item 1, in the order the engine checks the rules: priority high to
+	low, then title A to Z. Hosts by display name only (no email)."""
+	filters = {"name": ("in", names)} if names is not None else {}
+	if names is not None and not names:
+		return []
+	rules = frappe.get_all(
+		RULE,
+		filters=filters,
+		fields=["name", "title", "disabled", "priority", "rule", "question_key", "answer_values", "last_host"],
+		limit=1000,
+	)
+	found = [r.name for r in rules]
+	kids = _children(found)
+	event_names = sorted({e for rows in kids["event_types"].values() for e in rows})
+	events = {
+		e.name: e
+		for e in frappe.get_all(
+			"Scheduler Event Type",
+			filters={"name": ("in", event_names or ["~"])},
+			fields=["name", "title", "kind", "is_active"],
+		)
+	}
+	keys = sorted({(r.question_key or "").strip().lower() for r in rules if r.question_key})
+	questions: dict[tuple, dict] = {}
+	if keys and event_names:
+		for q in frappe.get_all(
+			"Scheduler Event Question",
+			filters={"parenttype": "Scheduler Event Type", "parent": ("in", event_names), "key": ("in", keys)},
+			fields=["parent", "key", "label", "type"],
+		):
+			questions[(q.parent, q.key)] = q
+	host_names = {h for rows in kids["hosts"].values() for h in rows} | {r.last_host for r in rules if r.last_host}
+	labels = dict(
+		frappe.get_all(
+			"Scheduler Host",
+			filters={"name": ("in", sorted(host_names) or ["~"])},
+			fields=["name", "display_name"],
+			as_list=True,
+		)
+	)
+	weekdays = _rule_module().WEEKDAYS
+	out = []
+	for r in rules:
+		listed = kids["event_types"].get(r.name, [])
+		key = (r.question_key or "").strip().lower()
+		question = next((questions[(e, key)] for e in listed if (e, key) in questions), None) if key else None
+		days = [d for d in weekdays if d in set(kids["days"].get(r.name, []))]
+		out.append(
+			{
+				"name": r.name,
+				"title": r.title or "",
+				"enabled": 0 if r.disabled else 1,
+				"priority": int(r.priority or 0),
+				"rule": r.rule or "",
+				"event_types": [
+					{
+						"name": e,
+						"title": events[e].title if e in events else "",
+						"kind": events[e].kind if e in events else "",
+						"is_active": 1 if e in events and events[e].is_active else 0,
+					}
+					for e in listed
+				],
+				"question_key": key,
+				"question_label": (question.label or "") if question else "",
+				"question_type": (question.type or "") if question else "",
+				"answer_values": _options(r.answer_values),
+				"days": days,
+				"hosts": [{"host": h, "display_name": labels.get(h, "")} for h in kids["hosts"].get(r.name, [])],
+				"last_host": r.last_host or "",
+				"last_host_name": labels.get(r.last_host, "") if r.last_host else "",
+			}
+		)
+	out.sort(key=lambda row: (-row["priority"], row["title"].casefold(), row["name"]))
+	return out
+
+
+@frappe.whitelist(methods=["GET"])
+def list_assignment_rules():
+	"""Every assignment rule, in the order the engine checks them (44-ux §1.2)."""
+	require_role(ADMIN_ROLE)
+	return _rule_rows()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_assignment_rule_options():
+	"""What the rule dialog can offer (44-ux §2.2, §10 item 1): the workspace time zone, and every round robin
+	event type in title order with its team, its booking questions a rule can match on (choices as a list) and
+	its rotating hosts in turn order."""
+	require_role(ADMIN_ROLE)
+	from benchpress_scheduler.engine.assign import workspace_zone
+
+	mod = _rule_module()
+	events = frappe.get_all(
+		"Scheduler Event Type",
+		filters={"kind": "Round robin"},
+		fields=["name", "title", "team", "is_active", "assignment_method"],
+		order_by="title asc",
+		limit=1000,
+	)
+	names = [e.name for e in events] or ["~"]
+	teams = dict(
+		frappe.get_all(
+			"Scheduler Team",
+			filters={"name": ("in", sorted({e.team for e in events if e.team}) or ["~"])},
+			fields=["name", "title"],
+			as_list=True,
+		)
+	)
+	questions: dict[str, list] = {}
+	for q in frappe.get_all(
+		"Scheduler Event Question",
+		filters={"parenttype": "Scheduler Event Type", "parent": ("in", names), "type": ("in", RULE_QUESTION_TYPES)},
+		fields=["parent", "key", "label", "type", "options"],
+		order_by="idx asc",
+	):
+		questions.setdefault(q.parent, []).append(
+			{
+				"key": q.key,
+				"label": q.label or "",
+				"type": q.type,
+				"options": _options(q.options) if q.type in mod.CHOICE_TYPES else [],
+			}
+		)
+	rotating: dict[str, list] = {}
+	for h in frappe.get_all(
+		"Scheduler Event Host",
+		filters={"parenttype": "Scheduler Event Type", "parent": ("in", names), "role": "Rotating"},
+		fields=["parent", "host"],
+		order_by="idx asc",
+	):
+		rotating.setdefault(h.parent, []).append(h.host)
+	labels = dict(
+		frappe.get_all(
+			"Scheduler Host",
+			filters={"name": ("in", sorted({h for rows in rotating.values() for h in rows}) or ["~"])},
+			fields=["name", "display_name"],
+			as_list=True,
+		)
+	)
+	return {
+		"time_zone": workspace_zone(),
+		"methods": list(mod.METHODS),
+		"days": list(mod.WEEKDAYS),
+		"priority_min": mod.PRIORITY_MIN,
+		"priority_max": mod.PRIORITY_MAX,
+		"event_types": [
+			{
+				"name": e.name,
+				"title": e.title or "",
+				"team": e.team or "",
+				"team_title": teams.get(e.team, "") if e.team else "",
+				"is_active": 1 if e.is_active else 0,
+				"assignment_method": e.assignment_method or "Round Robin",
+				"questions": questions.get(e.name, []),
+				"hosts": [
+					{"host": h, "display_name": labels.get(h, "")} for h in dict.fromkeys(rotating.get(e.name, []))
+				],
+			}
+			for e in events
+		],
+	}
+
+
+def _names_arg(value, key: str, item_key: str, errors: dict) -> list[str] | None:
+	"""A list of names, or of dicts carrying `item_key` (or `name`); a wrong shape is a field error."""
+	if isinstance(value, str):
+		try:
+			value = frappe.parse_json(value) if value.strip().startswith("[") else [value] if value.strip() else []
+		except Exception:
+			value = None
+	if value is None:
+		value = []
+	if not isinstance(value, list) or len(value) > MAX_RULE_ROWS:
+		errors[key] = frappe._("This list is not valid.") if not isinstance(value, list) else frappe._(
+			"This list is too long."
+		)
+		return None
+	out = []
+	for item in value:
+		if isinstance(item, dict):
+			item = item.get(item_key) or item.get("name")
+		if not isinstance(item, (str, int)) or isinstance(item, bool):
+			errors[key] = frappe._("This list is not valid.")
+			return None
+		out.append(str(item).strip()[:140])
+	return out
+
+
+def _answers_arg(value, errors: dict) -> str | None:
+	if value is None:
+		return ""
+	if isinstance(value, list):
+		if len(value) > MAX_RULE_ROWS or not all(isinstance(v, (str, int)) and not isinstance(v, bool) for v in value):
+			errors["answer_values"] = frappe._("This list is not valid.")
+			return None
+		return "\n".join(str(v) for v in value)
+	if isinstance(value, (str, int)) and not isinstance(value, bool):
+		return str(value)
+	errors["answer_values"] = frappe._("This list is not valid.")
+	return None
+
+
+@frappe.whitelist(methods=["POST"])
+def save_assignment_rule(rule: dict):
+	"""Create a rule (no `name`) or change one (`name`). Only the keys sent change; a list sent replaces the
+	list. Keys: title, enabled, priority, rule ("Round Robin" / "Load Balancing"), event_types (names), question_key,
+	answer_values (list, or one per line), days (weekday names), hosts (names, in turn order). The pointer
+	`last_host` is never taken from the client. Answers the list row of the saved rule."""
+	require_role(ADMIN_ROLE)
+	data = _dict_arg(rule, "Rule")
+	if data.get("name"):
+		doc = frappe.get_doc(RULE, _rule_or_404(data["name"]))
+	else:
+		doc = frappe.new_doc(RULE)
+		doc.rule = doc.rule or "Round Robin"
+	shape: dict[str, str] = {}
+	for key in ("title", "question_key"):
+		if key in data:
+			raw = data[key]
+			if raw is not None and not isinstance(raw, (str, int)):
+				shape[key] = frappe._("This value is not valid.")
+			else:
+				doc.set(key, "" if raw is None else str(raw))
+	if "rule" in data:
+		doc.rule = str(data["rule"] or "")
+	if "priority" in data:
+		doc.priority = data["priority"]  # the doctype refuses anything but a whole number from 0 to 999
+	if "enabled" in data:
+		doc.disabled = 0 if data["enabled"] in (True, 1, "1", "true", "True") else 1
+	if "answer_values" in data:
+		answers = _answers_arg(data["answer_values"], shape)
+		if answers is not None:
+			doc.answer_values = answers
+	for _doctype, field, value in RULE_CHILDREN:
+		if field not in data:
+			continue
+		names = _names_arg(data[field], field, value, shape)
+		if names is not None:
+			doc.set(field, [{value: n} for n in names])
+	errors = {**shape, **{k: m for k, m in doc.field_errors().items() if k not in shape}}
+	if errors:
+		_raise_fields(errors)
+	try:
+		doc.save() if not doc.is_new() else doc.insert()
+	except frappe.DuplicateEntryError:
+		frappe.clear_last_message()
+		_raise_fields({"title": frappe._("Another rule has this name. Choose another.")})
+	except _rule_module().RuleError as exc:  # a change between the check and the save (another admin)
+		frappe.clear_last_message()
+		_raise_fields(exc.fields or {exc.field or "title": str(exc)})
+	return _rule_rows([doc.name])[0]
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_assignment_rule(name: str):
+	"""Delete a rule. Bookings it assigned keep their host and remember its title (the doctype's on_trash)."""
+	require_role(ADMIN_ROLE)
+	frappe.delete_doc(RULE, _rule_or_404(name))
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_assignment_rule_enabled(name: str, enabled: bool):
+	"""Switch a rule on or off (44-ux §1.2, no confirmation). Off always works, even for a rule that no longer
+	passes its checks (for example its event type is no longer round robin); on needs a rule that passes them,
+	else INVALID with the fields. Answers the list row."""
+	require_role(ADMIN_ROLE)
+	doc = frappe.get_doc(RULE, _rule_or_404(name))
+	on = enabled in (True, 1, "1", "true", "True")
+	doc.disabled = 0 if on else 1
+	errors = doc.field_errors()
+	if errors and on:
+		_raise_fields(errors)
+	if errors:
+		frappe.db.set_value(RULE, doc.name, "disabled", 1)  # a broken rule can still be switched off
+	else:
+		doc.save()
+	return _rule_rows([doc.name])[0]

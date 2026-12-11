@@ -6,7 +6,7 @@ const get = vi.fn()
 vi.mock('@/api', () => ({ api: { get: (...a: any[]) => get(...a), post: vi.fn() } }))
 import TeamCounts from '../TeamCounts.vue'
 
-const rows = (n: number) => ({ rule_text: '', rows: [{ host: 'H1', display_name: 'Demo Host One', priority: 1, weight: 100, confirmed: n }] })
+const rows = (n: number) => ({ rule_text: '', rows: [{ host: 'H1', display_name: 'Demo Host One', confirmed: n }] })
 
 describe('TeamCounts', () => {
   beforeEach(() => get.mockReset())
@@ -15,7 +15,8 @@ describe('TeamCounts', () => {
     const w = mount(TeamCounts, { props: { team: 'T1' }, attachTo: document.body })
     await flushPromises()
     expect(w.get('[data-testid=count-H1]').text()).toContain('2')
-    expect(w.get('[data-testid=team-rule]').text()).toContain('fewest bookings for their weight')
+    expect(w.get('[data-testid=team-rule]').text()).toContain('fewest upcoming meetings')
+    expect(w.text()).not.toMatch(/undefined|NaN|Priority|Weight/)
     await w.get('[data-testid=team-counts-refresh]').trigger('click')
     await flushPromises()
     expect(w.get('[data-testid=count-H1]').text()).toContain('3')
@@ -33,5 +34,16 @@ describe('TeamCounts', () => {
     w = mount(TeamCounts, { props: { team: 'T1' } })
     await flushPromises()
     expect(w.find('[role=alert]').exists()).toBe(true)
+  })
+
+  it('keeps the name and the count on the first line of a restacked row', async () => {
+    get.mockResolvedValueOnce(rows(5))
+    const w = mount(TeamCounts, { props: { team: 'T1' } })
+    await flushPromises()
+    const cells = w.get('[data-testid=count-H1]').findAll('td')
+    // UiTable restacks below 640 px: the naming column and the action column (Bookings) share row 1
+    expect(cells[0].classes()).toContain('max-sm:row-start-1')
+    expect(cells[1].classes()).toContain('max-sm:row-start-1')
+    expect(cells[1].text()).toContain('5 bookings')
   })
 })

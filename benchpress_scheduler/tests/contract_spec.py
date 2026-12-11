@@ -29,6 +29,9 @@ SPEC = [
 	("host", "get_dashboard", ("GET",), "HA", "", {}),
 	("host", "get_profile", ("GET",), "HA", "", {}),
 	("host", "save_profile", ("POST",), "HA", "profile: dict", {"profile": {"display_name": "Demo Host One", "bio": "Demo host."}}),
+	# --- api/account.py (owner, 12 Dec 2026): the signed-in person's own account (name, photo, time zone)
+	("account", "get_account", ("GET",), "HA", "", {}),
+	("account", "save_account", ("POST",), "HA", "account: dict", {"account": {"first_name": "Demo", "last_name": "Host", "time_zone": "Asia/Kolkata"}}),
 	("host", "list_schedules", ("GET",), "HA", "", {}),
 	("host", "save_schedule", ("POST",), "HA", "schedule: dict", {"schedule": {"title": "Working hours", "timezone": "Asia/Kolkata"}}),
 	("host", "delete_schedule", ("POST",), "HA", "name: str", {"name": "SCH-DEMO-0001"}),
@@ -70,6 +73,12 @@ SPEC = [
 	# T-06 (UI redesign, plan 40 §3.2, §3.3): invite states and Resend; computed for real from T-19 (tests/test_invite_states.py)
 	("admin", "list_invite_states", ("GET",), "A", "", {}),
 	("admin", "resend_invite", ("POST",), "A", "name: str", {"name": "HOST-DEMO-0001"}),
+	# A-03 (assignment rules plan §5, docs/assignment-rules/41-api.md): admin only
+	("admin", "list_assignment_rules", ("GET",), "A", "", {}),
+	("admin", "get_assignment_rule_options", ("GET",), "A", "", {}),
+	("admin", "save_assignment_rule", ("POST",), "A", "rule: dict", {"rule": {"title": "Demo rule", "rule": "Round Robin", "event_types": ["ET-DEMO-0001"], "hosts": ["HOST-DEMO-0001"]}}),
+	("admin", "delete_assignment_rule", ("POST",), "A", "name: str", {"name": "RULE-DEMO-0001"}),
+	("admin", "set_assignment_rule_enabled", ("POST",), "A", "name: str, enabled: bool", {"name": "RULE-DEMO-0001", "enabled": False}),
 	# --- api/integrations.py (plan §3.5)
 	("integrations", "get_cards", ("GET",), "HA", "", {}),
 	("integrations", "get_location_options", ("GET",), "HA", "", {}),

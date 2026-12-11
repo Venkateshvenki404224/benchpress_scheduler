@@ -1,0 +1,55 @@
+// The Settings dialog's sections (owner, 11 Dec 2026: Settings opens from the user menu as one large dialog with the
+// sections down the side, like Frappe Helpdesk). The dialog is driven by the address: `?settings=<key>` on whatever
+// screen is open, so the screen stays behind it, a refresh keeps it open and a link can open it. The old addresses
+// (/settings, /integrations, /integrations/log, /people, /branding, /workspace) redirect here (router.host.ts).
+// Labels are source texts; the dialog translates them. `admin` sections are for workspace admins only.
+export type SettingsKey = 'profile' | 'workspace' | 'branding' | 'people' | 'integrations' | 'activity-log'
+
+export interface SettingsSection {
+  key: SettingsKey
+  label: string
+  icon: string
+  admin?: boolean
+  /** The old address of the screen, which redirects to this section. */
+  path: string
+}
+
+export interface SettingsGroup {
+  label: string
+  /** Shown only to workspace admins. */
+  admin?: boolean
+  sections: SettingsSection[]
+}
+
+export const SETTINGS_GROUPS: SettingsGroup[] = [
+  { label: 'Account', sections: [{ key: 'profile', label: 'Profile', icon: 'lucide-circle-user', path: '/settings' }] },
+  {
+    label: 'Workspace',
+    admin: true,
+    sections: [
+      { key: 'workspace', label: 'General', icon: 'lucide-building-2', admin: true, path: '/workspace' },
+      { key: 'branding', label: 'Branding', icon: 'lucide-palette', admin: true, path: '/branding' },
+      { key: 'people', label: 'People', icon: 'lucide-user-cog', admin: true, path: '/people' },
+    ],
+  },
+  {
+    label: 'Integrations',
+    sections: [
+      { key: 'integrations', label: 'Calendars and apps', icon: 'lucide-plug', path: '/integrations' },
+      { key: 'activity-log', label: 'Activity log', icon: 'lucide-list-checks', admin: true, path: '/integrations/log' },
+    ],
+  },
+]
+
+export const SETTINGS_SECTIONS: SettingsSection[] = SETTINGS_GROUPS.flatMap((g) => g.sections)
+
+export function settingsSection(key: unknown): SettingsSection | undefined {
+  return SETTINGS_SECTIONS.find((s) => s.key === key)
+}
+
+/** The groups a person sees: admins see every group, everyone else only the sections that are not admin-only. */
+export function settingsGroups(admin: boolean): SettingsGroup[] {
+  return SETTINGS_GROUPS.filter((g) => admin || !g.admin)
+    .map((g) => ({ ...g, sections: g.sections.filter((s) => admin || !s.admin) }))
+    .filter((g) => g.sections.length)
+}

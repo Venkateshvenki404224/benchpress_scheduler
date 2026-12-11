@@ -1,14 +1,18 @@
 <script setup lang="ts">
-// Event types list (plan 4.1, design notes 4.3): cards with colour, duration, kind, link, an on/off switch and a menu
-// (Edit, Duplicate, Preview, Delete). "New event type" is a menu: Blank or a template. Nothing is created until the
-// editor's Create button.
-import { computed, onMounted, ref, watch } from 'vue'
+// Event types list (plan 40 S-03; 44-ux-spec.md section 6.1): cards in a grid of columns at least 320 px wide, each
+// with its colour dot, title, length and kind, path, the on/off switch, "Copy link" and a menu (Edit, Duplicate,
+// Preview, Delete). "New event type" is a menu: Blank or a template. Nothing is created until the editor's Create.
+// A team lead or an admin picks Mine, Team or All. The six states go through UiDataState: loading (nothing for a
+// second, then three card outlines), empty (the same menu as "New event type"), error with Try again, forbidden (403),
+// offline (never loaded while offline), ready.
+// Asking first (ux spec section 9): Delete (row 1) and switching off a type that still has bookings to come (row 2)
+// go through UiAlertDialog with focus on the safe button. Switching on, or off with nothing to come, acts at once and
+// the kept toast says what it means for the link (section 10, row 21). Duplicate keeps its toast (row 22).
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
-import StateMessage from '@/components/common/StateMessage.vue'
-import { UiDialog, UiEmptyState, UiMenu, UiTabs, type UiMenuGroup } from '@/components/ui'
+import { UiAlertDialog, UiButton, UiDataState, UiMenu, UiTabs, type UiDataStatus, type UiMenuGroup } from '@/components/ui'
 import EventTypeCard, { type EventTypeRowData } from '@/components/host/eventtype/EventTypeCard.vue'
-import { absoluteUrl, copyText } from '@/components/host/eventtype/clipboard'
 import { previewPath } from '@/components/host/eventtype/model'
 import { eventTemplates } from '@/lib/templates'
 import { __, plural } from '@/i18n'
@@ -16,23 +20,39 @@ import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { session } from '@/stores/session'
+import { connection } from '@/stores/ui'
 
 const router = useRouter()
 const rows = ref<EventTypeRowData[]>([])
+const loaded = ref(false)
 const loading = ref(true)
 const error = ref<unknown>(null)
 const hasTeams = ref(false)
 const scope = ref<'mine' | 'team' | 'all'>(session.isAdmin ? 'all' : 'mine')
 const busy = ref<string | null>(null)
 
+// Loading shows nothing for the first second, then the skeleton (44-ux-spec.md section 6.0).
+const slow = ref(false)
+let slowTimer: number | undefined
+function startSlowTimer() {
+  window.clearTimeout(slowTimer)
+  slow.value = false
+  slowTimer = window.setTimeout(() => (slow.value = true), 1000)
+}
+onBeforeUnmount(() => window.clearTimeout(slowTimer))
+
 let seq = 0
 async function load() {
   const my = ++seq
   loading.value = true
   error.value = null
+  if (!loaded.value) startSlowTimer()
   try {
     const data = await api.get<EventTypeRowData[]>('host.list_event_types', { scope: scope.value })
-    if (my === seq) rows.value = Array.isArray(data) ? data : []
+    if (my === seq) {
+      rows.value = Array.isArray(data) ? data : []
+      loaded.value = true
+    }
   } catch (e) {
     if (my === seq) error.value = e
   } finally {
@@ -48,7 +68,28 @@ onMounted(async () => {
     hasTeams.value = false
   }
 })
-watch(scope, load)
+watch(scope, () => {
+  loaded.value = false
+  rows.value = []
+  load()
+})
+
+// 403 is forbidden; no answer, 502, 503, 504 or the offline flag is offline; anything else is an error (31 §2.5.6).
+function failedState(e: unknown): UiDataStatus {
+  const err = e as { status?: number; name?: string } | null
+  if (err?.status === 403) return 'forbidden'
+  if (connection.offline || err?.name === 'TypeError' || [0, 502, 503, 504].includes(Number(err?.status))) return 'offline'
+  return 'error'
+}
+const state = computed<UiDataStatus>(() => {
+  if (loaded.value) return rows.value.length ? 'ready' : 'empty'
+  if (error.value) return failedState(error.value)
+  return 'loading'
+})
+const errorDetail = computed(() => {
+  const e = error.value as { code?: string | null } | null
+  return e?.code ? errorMessage(e) : ''
+})
 
 const scopeTabs = computed(() => [
   { value: 'mine', label: __('Mine') },
@@ -63,27 +104,26 @@ const newMenu = computed<UiMenuGroup[]>(() => [
     label: __('Start from a template'),
     items: eventTemplates().map((t) => ({
       label: t.label,
-      icon: 'lucide-sparkles',
+      icon: 'lucide-file-text',
       testid: 'new-template-' + t.id,
       onSelect: () => router.push({ path: '/event-types/new', query: { template: t.id } }),
     })),
   },
 ])
 
-async function copyLink(r: EventTypeRowData) {
-  if (await copyText(absoluteUrl(r.url))) toast.success(__('Link copied'))
-  else toast.error(__('Could not copy. Select the link and copy it yourself.'))
-}
 // Turning off a type with bookings still to come asks first and says those bookings stay (R-08).
 const turningOff = ref<EventTypeRowData | null>(null)
+const turnOffOpen = ref(false)
 const upcomingLine = (n: number) =>
   plural(n, 'Its {0} upcoming booking stays: the invitee can still reschedule or cancel it.', 'Its {0} upcoming bookings stay: invitees can still reschedule or cancel them.')
 function onToggle(r: EventTypeRowData, on: boolean) {
-  if (!on && (r.upcoming || 0) > 0) turningOff.value = r
-  else toggle(r, on)
+  if (!on && (r.upcoming || 0) > 0) {
+    turningOff.value = r
+    turnOffOpen.value = true
+  } else toggle(r, on)
 }
 async function toggle(r: EventTypeRowData, on: boolean) {
-  turningOff.value = null
+  turnOffOpen.value = false
   const before = r.is_active
   r.is_active = on ? 1 : 0
   busy.value = r.name
@@ -103,7 +143,7 @@ async function duplicate(r: EventTypeRowData) {
   busy.value = r.name
   try {
     const copy = await api.post<{ name: string; title: string }>('host.duplicate_event_type', { name: r.name })
-    toast.success(__('{0} created', [copy?.title || r.title]))
+    toast.success(__('{0} is created. It is off until you switch it on.', [copy?.title || r.title]))
     await load()
   } catch (e) {
     toast.error(errorMessage(e))
@@ -114,8 +154,23 @@ async function duplicate(r: EventTypeRowData) {
 const preview = (r: EventTypeRowData) => window.open(previewPath(r.url), '_blank', 'noopener')
 
 const deleting = ref<EventTypeRowData | null>(null)
+const deleteOpen = ref(false)
 const deleteError = ref('')
 const deleteBusy = ref(false)
+function askDelete(r: EventTypeRowData) {
+  deleteError.value = ''
+  deleting.value = r
+  deleteOpen.value = true
+}
+// Delete opens from a menu item that is gone by the time the dialog closes, so Reka would return focus to <body>:
+// send it back to that card's Actions button instead (APG alertdialog; T-38 apg-alertdialog delete-event-type).
+function deleteCloseFocus(e: Event) {
+  const name = deleting.value?.name
+  const el = name ? document.querySelector<HTMLElement>(`[data-testid="menu-${CSS.escape(name)}"]`) : null
+  if (!el) return
+  e.preventDefault()
+  el.focus()
+}
 async function confirmDelete() {
   const r = deleting.value
   if (!r) return
@@ -123,8 +178,7 @@ async function confirmDelete() {
   deleteError.value = ''
   try {
     await api.post('host.delete_event_type', { name: r.name })
-    toast.success(__('{0} deleted', [r.title]))
-    deleting.value = null
+    deleteOpen.value = false
     await load()
   } catch (e) {
     deleteError.value = errorMessage(e)
@@ -139,64 +193,127 @@ async function confirmDelete() {
     <template #actions>
       <UiMenu :groups="newMenu" align="end" content-class="w-64" :aria-label="__('New event type')">
         <template #trigger>
-          <button type="button" class="btn btn-primary max-lg:min-h-11" data-testid="new-event-type">
-            <span class="lucide-plus size-4" aria-hidden="true"></span>{{ __('New event type') }}<span class="lucide-chevron-down size-4" aria-hidden="true"></span>
-          </button>
+          <UiButton variant="primary" icon="lucide-plus" icon-right="lucide-chevron-down" :label="__('New event type')" class="max-sm:w-full" data-testid="new-event-type" />
         </template>
       </UiMenu>
     </template>
   </PageHeader>
 
-  <div v-if="showScope" class="mb-4"><UiTabs v-model="scope" :tabs="scopeTabs" variant="segmented" :ariaLabel="__('Which event types')" /></div>
+  <div v-if="showScope" class="mb-6"><UiTabs v-model="scope" :tabs="scopeTabs" variant="segmented" :ariaLabel="__('Which event types')" /></div>
 
-  <StateMessage v-if="loading && !rows.length" state="loading" :rows="4" data-testid="et-loading" />
-  <StateMessage v-else-if="error && !rows.length" state="error" :error="error" data-testid="et-error" @retry="load" />
-  <UiEmptyState v-else-if="!rows.length" icon="lucide-calendar-plus" :title="__('Create your first event type')" data-testid="et-empty">
-    {{ __('An event type is a kind of meeting people can book, like a 30 minute intro call.') }}
-    <template #actions>
-      <RouterLink to="/event-types/new" class="btn btn-primary">{{ __('Create event type') }}</RouterLink>
-      <RouterLink :to="{ path: '/event-types/new', query: { template: 'sales-demo' } }" class="btn btn-outline">{{ __('Start from a template') }}</RouterLink>
+  <UiDataState :state="state">
+    <template #loading>
+      <div aria-busy="true" data-testid="et-loading">
+        <span class="sr-only">{{ __('Loading {0}', [__('Event types')]) }}</span>
+        <div v-if="slow" class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-6" aria-hidden="true">
+          <div v-for="i in 3" :key="i" class="flex flex-col rounded-surface border border-line bg-paper-2">
+            <div class="flex flex-col gap-3 p-5">
+              <div class="h-5 w-2/3 rounded-control bg-sunk"></div>
+              <div class="h-4 w-1/3 rounded-control bg-sunk"></div>
+              <div class="h-4 w-3/4 rounded-control bg-sunk"></div>
+            </div>
+            <div class="flex items-center justify-between border-t border-line px-5 py-3">
+              <div class="h-6 w-16 rounded-full bg-sunk"></div>
+              <div class="h-6 w-20 rounded-control bg-sunk"></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
-  </UiEmptyState>
-  <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="et-grid" :aria-busy="loading">
-    <EventTypeCard
-      v-for="r in rows"
-      :key="r.name"
-      :row="r"
-      :show-owner="scope !== 'mine'"
-      :busy="busy === r.name"
-      @copy="copyLink(r)"
-      @toggle="(v) => onToggle(r, v)"
-      @edit="router.push('/event-types/' + encodeURIComponent(r.name))"
-      @duplicate="duplicate(r)"
-      @preview="preview(r)"
-      @remove="((deleteError = ''), (deleting = r))"
-    />
-  </div>
 
-  <UiDialog
-    :open="!!turningOff"
-    :title="__('Turn \'{0}\' off?', [turningOff?.title || ''])"
-    size="sm"
-    icon="lucide-power"
-    tone="warning"
+    <template #empty>
+      <div class="max-w-[30rem] py-6" data-testid="et-empty">
+        <template v-if="scope === 'team'">
+          <h2 class="text-md font-semibold text-ink">{{ __('No team event types yet') }}</h2>
+          <p class="mt-1 text-sm text-ink-2">{{ __('Team event types share bookings between team members.') }}</p>
+        </template>
+        <template v-else>
+          <h2 class="text-md font-semibold text-ink">{{ __('Create your first event type') }}</h2>
+          <p class="mt-1 text-sm text-ink-2">{{ __('An event type is a kind of meeting people can book, like a 30 minute intro call.') }}</p>
+        </template>
+        <UiMenu :groups="newMenu" align="start" content-class="w-64" :aria-label="__('New event type')">
+          <template #trigger>
+            <UiButton
+              class="mt-4"
+              variant="secondary"
+              icon-right="lucide-chevron-down"
+              :label="scope === 'team' ? __('New event type') : __('Create event type')"
+              data-testid="et-empty-create"
+            />
+          </template>
+        </UiMenu>
+      </div>
+    </template>
+
+    <template #error>
+      <div role="alert" class="max-w-[30rem]" data-testid="et-error">
+        <h2 class="text-md font-semibold text-ink">{{ __('{0} did not load', [__('Event types')]) }}</h2>
+        <p class="mt-1 text-sm text-ink-2">{{ __('The server ran into a problem. Trying again may help.') }}</p>
+        <p v-if="errorDetail" class="mt-1 text-sm text-ink-2">{{ errorDetail }}</p>
+        <UiButton class="mt-4" variant="secondary" :label="__('Try again')" data-testid="et-retry" @click="load" />
+      </div>
+    </template>
+
+    <template #forbidden>
+      <div class="max-w-[30rem]" data-testid="et-forbidden">
+        <h2 class="text-md font-semibold text-ink">{{ __('You cannot see this') }}</h2>
+        <p class="mt-1 text-sm text-ink-2">{{ __('Your role cannot see event types. Ask a Scheduler admin in your workspace for access.') }}</p>
+        <UiButton class="mt-4" variant="secondary" to="/" :label="__('Go to Dashboard')" data-testid="et-forbidden-home" />
+      </div>
+    </template>
+
+    <template #offline>
+      <div class="max-w-[30rem]" data-testid="et-offline">
+        <h2 class="text-md font-semibold text-ink">{{ __('You are offline') }}</h2>
+        <p class="mt-1 text-sm text-ink-2">{{ __('This page needs a connection to load. It loads when you are back online.') }}</p>
+        <UiButton class="mt-4" variant="secondary" :label="__('Try again')" data-testid="et-retry" @click="load" />
+      </div>
+    </template>
+
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-6" data-testid="et-grid" :aria-busy="loading ? 'true' : undefined">
+      <EventTypeCard
+        v-for="r in rows"
+        :key="r.name"
+        :row="r"
+        :show-owner="scope !== 'mine'"
+        :busy="busy === r.name"
+        @toggle="(v) => onToggle(r, v)"
+        @edit="router.push('/event-types/' + encodeURIComponent(r.name))"
+        @duplicate="duplicate(r)"
+        @preview="preview(r)"
+        @remove="askDelete(r)"
+      />
+    </div>
+  </UiDataState>
+
+  <UiAlertDialog
+    v-model:open="turnOffOpen"
+    :title="__('Turn {0} off?', [turningOff?.title || ''])"
+    :description="__('Nobody can book it while it is off, and its link shows Page not found.')"
+    :confirm-label="__('Turn off')"
+    :cancel-label="__('Keep it on')"
+    :loading="!!turningOff && busy === turningOff.name"
+    confirm-testid="turn-off-confirm"
+    cancel-testid="turn-off-keep"
     data-testid="turn-off-dialog"
-    @update:open="(v) => !v && (turningOff = null)"
+    @confirm="turningOff && toggle(turningOff, false)"
   >
-    <p class="text-sm text-ink-muted">{{ __('Nobody can book it any more and its link shows "Page not found".') }}</p>
-    <p class="mt-2 text-sm font-semibold text-ink" data-testid="turn-off-upcoming">{{ upcomingLine(turningOff?.upcoming || 0) }}</p>
-    <template #actions>
-      <button type="button" class="btn btn-outline" @click="turningOff = null">{{ __('Keep it on') }}</button>
-      <button type="button" class="btn btn-primary" data-testid="turn-off-confirm" @click="turningOff && toggle(turningOff, false)">{{ __('Turn off') }}</button>
-    </template>
-  </UiDialog>
+    <p class="text-sm font-medium text-ink" data-testid="turn-off-upcoming">{{ upcomingLine(turningOff?.upcoming || 0) }}</p>
+  </UiAlertDialog>
 
-  <UiDialog :open="!!deleting" :title="__('Delete \'{0}\'?', [deleting?.title || ''])" size="sm" icon="lucide-trash-2" tone="danger" @update:open="(v) => !v && (deleting = null)">
-    <p class="text-sm text-ink-muted">{{ __('People with this link will see "Page not found". Past bookings stay.') }}</p>
-    <p v-if="deleteError" class="mt-3 text-sm font-semibold text-danger" role="alert" data-testid="delete-error">{{ deleteError }}</p>
-    <template #actions>
-      <button type="button" class="btn btn-outline" @click="deleting = null">{{ __('Cancel') }}</button>
-      <button type="button" class="btn btn-danger" :disabled="deleteBusy" data-testid="delete-confirm" @click="confirmDelete">{{ __('Delete') }}</button>
-    </template>
-  </UiDialog>
+  <UiAlertDialog
+    v-model:open="deleteOpen"
+    :title="__('Delete {0}?', [deleting?.title || ''])"
+    :description="__('People who open its link see Page not found. Past bookings stay in Bookings.')"
+    :confirm-label="__('Delete event type')"
+    :cancel-label="__('Keep event type')"
+    :loading="deleteBusy"
+    confirm-testid="delete-confirm"
+    cancel-testid="delete-keep"
+    data-testid="delete-dialog"
+    @close-auto-focus="deleteCloseFocus"
+    @confirm="confirmDelete"
+  >
+    <p v-if="deleteError" class="text-sm font-medium text-danger" role="alert" data-testid="delete-error">{{ deleteError }}</p>
+  </UiAlertDialog>
 </template>

@@ -7,6 +7,7 @@ and frappe.client.get_list/get, all as a non-admin session user.
 """
 
 import json
+import os
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -302,8 +303,11 @@ class TestDoctypes(IntegrationTestCase):
 		b = frappe.get_doc("Scheduler Branding")
 		self.assertEqual(b.organisation_name, "Benchpress Scheduler")
 		self.assertEqual(b.short_name, "Scheduler")
-		self.assertEqual(b.primary_color, "#0F766E")
-		self.assertEqual(b.accent_color, "#3D9C94")
+		# C2 (plan 40 §8.3, T-24): the default colours are the ones in design/brand-defaults.json
+		with open(os.path.join(frappe.get_app_path("benchpress_scheduler"), "design", "brand-defaults.json")) as f:
+			defaults = json.load(f)
+		self.assertEqual(b.primary_color, defaults["primary_color"])
+		self.assertEqual(b.accent_color, defaults["accent_color"])
 		s = frappe.get_doc("Scheduler Settings")
 		self.assertEqual(
 			(s.week_start, s.time_format, s.default_min_notice_minutes, s.default_window_days,

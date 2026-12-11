@@ -1,0 +1,60 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "genre": "modern-minimal",
+  "axes": "warm paper/IBM Plex Sans/tenant teal",
+  "nav": "the host shell, kept",
+  "signature": "the booking page day and time pick",
+  "prompt": "Benchpress Scheduler 0.3.0 UI redesign: host app (/scheduler), booking pages (/book and the /book/e/ embeds) and the booking emails on a Scheduler-own design system, every widget on Reka UI",
+  "surfaces": [
+   "host app /scheduler (22 routes)",
+   "booking pages /book (10 routes + 9 embed twins)",
+   "emails (6 kinds, templates/emails/)"
+  ],
+  "waived": [],
+  "waivers_note": "no Reflex waiver in src/style.css (plan 40 section 1.4 grants none); email Floor gates 34/48/26a read under the email ruling D-14 (sloplint --scope component on the template source), not waived",
+  "lint": {
+   "app": "sloplint frontend/src --scope app: 0 FAIL, 0 REFLEX, 0 WARN, 0 waived (133 files, 12 Dec 2026, after the close-out kit fixes)",
+   "email": "sloplint templates/emails --scope component: 0 FAIL, 0 REFLEX, 10 WARN (F1 x8, F3, F23)"
+  },
+  "finish_review": [
+   "host app: finish-review: in-thread · 9 findings · 9 resolved (first word fix, last word ship)",
+   "booking page: finish-review: in-thread · 5 findings · 5 resolved (first word fix, last word ship)",
+   "emails: finish-review: in-thread · 8 findings · 7 resolved (first word fix, last word ship; email 7, the qa dark mail shot set, open)"
+  ],
+  "evidence": "docs/ui-redesign/47-finish-review.md (final lines), 49-ux-relook.md, 46-evidence.md T-48 close-out",
+  "date": "2026-12-12"
+ },
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "genre": "modern-minimal",
+  "axes": "warm paper/IBM Plex Sans/tenant teal",
+  "nav": "the host shell, kept",
+  "signature": "the booking page day and time pick",
+  "prompt": "Benchpress Scheduler 0.3.0 UI redesign: host app (/scheduler), booking pages (/book and the /book/e/ embeds) and the booking emails on a Scheduler-own design system, every widget on Reka UI",
+  "surfaces": [
+   "host app /scheduler (22 routes)",
+   "booking pages /book (10 routes + 9 embed twins)",
+   "emails (6 kinds, templates/emails/)"
+  ],
+  "waived": [],
+  "waivers_note": "no Reflex waiver in src/style.css (plan 40 section 1.4 grants none); email Floor gates 34/48/26a read under the email ruling D-14 (sloplint --scope component on the template source), not waived",
+  "lint": {
+   "app": "sloplint frontend/src --scope app: 0 FAIL, 0 REFLEX, 0 WARN, 0 waived, 0 rejected (127 files, 11 Dec 2026)",
+   "email": "sloplint templates/emails --scope component: 0 FAIL, 0 REFLEX, 10 WARN (F1 x8, F3, F23)",
+   "render": "host render ran: 18/18 host URLs show the app; sloplint --render 1 FAIL, 3 REFLEX, 1 WARN (see 46-evidence.md T-48)",
+   "kept": "32/32 URLs, compare.html written"
+  },
+  "finish_review": "pending: T-49 (three fresh-context finish reviews) has not run; its lines are added by a later entry",
+  "evidence": "docs/ui-redesign/46-evidence.md, section T-48",
+  "date": "2026-12-11"
+ }
+]

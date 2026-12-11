@@ -1,0 +1,6 @@
+{#- E-01 Confirmation, text twin (ux spec §8.2). Plain text: no escaping. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.txt" -%}
+{%- block heading %}{% if audience == 'host' %}New booking{% else %}You are booked{% endif %}{% endblock -%}
+{%- block people %}{% if audience == 'host' %}{{ invitee.name if invitee else '' }} booked {{ booking.event_title }}.{% else %}{{ booking.event_title }}{% if host_names %} with {{ host_names }}{% endif %}.{% endif %}{% endblock -%}
+{%- block button %}{% if audience == 'host' %}booking{% elif booking.join_url %}join{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Open booking{% elif booking.join_url %}Join meeting{% endif %}{% endblock -%}

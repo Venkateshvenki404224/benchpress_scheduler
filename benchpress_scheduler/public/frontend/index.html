@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang or 'en' }}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,30 +8,37 @@
     <title>Benchpress Scheduler</title>
     <!-- Product icon until the app mounts; a workspace favicon from the branding record replaces it. -->
     <link rel="icon" type="image/svg+xml" href="/assets/benchpress_scheduler/images/favicon.svg" />
+    <!-- The one face, IBM Plex Sans (design/tokens.css @font-face), same origin: its three Latin1 files load early so
+         text does not change face after the first paint. crossorigin is required for font preloads. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/benchpress_scheduler/fonts/IBMPlexSans-Regular-Latin1.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/benchpress_scheduler/fonts/IBMPlexSans-Medium-Latin1.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/benchpress_scheduler/fonts/IBMPlexSans-SemiBold-Latin1.woff2" />
     <!-- Installable app (host shell only). scripts/build-frontend.sh removes this block from www/book.html: the
          booking pages for customers stay a plain web page. -->
     <!--sched:pwa-->
     <link rel="manifest" href="/assets/benchpress_scheduler/manifest.json" />
     <link rel="apple-touch-icon" href="/assets/benchpress_scheduler/images/apple-touch-icon.png" />
-    <meta name="theme-color" content="#0F8C80" />
+    <!-- Browser bar in the page's paper colour (DESIGN.md, brand-defaults.json surfaces), light and dark. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8F5F1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100E0A" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="application-name" content="Benchpress Scheduler" />
     <!--/sched:pwa-->
-    <!-- No flash of the wrong theme: Light unless THIS user chose Dark or System in this browser
-         (localStorage sched-theme:<user>, same key as stores/branding.ts). -->
+    <!-- No flash of the wrong theme: Dark unless THIS user chose Light or System in this browser
+         (localStorage sched-theme:<user>, same key as stores/branding.ts). An embed stays Light. -->
     <script>
       try {
         var u = (document.cookie.match(/(?:^|; )user_id=([^;]*)/) || [])[1]
         var user = decodeURIComponent(u || 'Guest')
-        // A signed-out invitee follows the device scheme (not inside an embed: that sits on the customer's page).
-        var guestDefault = user === 'Guest' && !/^\/book\/e\//.test(location.pathname) ? 'system' : 'light'
-        var t = localStorage.getItem('sched-theme:' + user) || guestDefault
+        // Dark by default (owner, 12 Dec 2026); an embed sits on the customer's own page, so it stays Light.
+        var fallback = /^\/book\/e\//.test(location.pathname) ? 'light' : 'dark'
+        var t = localStorage.getItem('sched-theme:' + user) || fallback
         if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))
           document.documentElement.classList.add('dark')
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="/assets/benchpress_scheduler/frontend/assets/index-vrjL74bg.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/benchpress_scheduler/frontend/assets/index-qU9DUN0i.css">
+    <script type="module" crossorigin src="/assets/benchpress_scheduler/frontend/assets/index-DWRlg3c-.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/benchpress_scheduler/frontend/assets/index-DVX8Lah9.css">
   </head>
   <body>
     <div id="app"></div>

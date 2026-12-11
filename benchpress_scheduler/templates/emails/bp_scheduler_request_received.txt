@@ -1,0 +1,6 @@
+{#- E-02 Request received, text twin (ux spec §8.2). Plain text: no escaping. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.txt" -%}
+{%- block heading %}{% if audience == 'host' %}A booking needs your answer{% else %}Request received{% endif %}{% endblock -%}
+{%- block people %}{% if audience == 'host' %}{{ invitee.name if invitee else '' }} asked to book {{ booking.event_title }}.{% else %}You asked to book {{ booking.event_title }}{% if host_names %} with {{ host_names }}{% endif %}. They confirm each request, and you get an email when they answer.{% endif %}{% endblock -%}
+{%- block button %}{% if audience == 'host' %}booking{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Answer request{% endif %}{% endblock -%}

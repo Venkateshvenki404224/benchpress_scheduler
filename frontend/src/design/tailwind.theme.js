@@ -5,14 +5,9 @@
  * an animated width or an off-scale duration has no utility to compile to. Tailwind's default spacing stays.
  *
  * Colours are plain var() values, so alpha modifiers (`bg-accent/10`) produce nothing: a tint is its own token
- * (`bg-accent-soft`). No @apply anywhere (31 D6).
+ * (`bg-accent-soft`). No apply directive anywhere (31 D6).
  *
- * Use:
- *   import scheduler from './src/design/tailwind.theme.js'      // { theme } : replaces the keys below
- *   import { theme } from './src/design/tailwind.theme.js'       // the same keys, e.g. to merge during migration
- * While the old preset (tailwind.preset.js) still serves unmigrated pages (D-09), T-09 decides how the two are
- * merged. Colour names both define: `accent` (old: the tenant's second colour, --bc-accent; new: the tenant colour),
- * `ink` (old: ink, muted, faint, disabled; new: ink, 2), `line` (old: line, strong) and `warn` (old: ink, bg).
+ * Use: tailwind.config.js sets `theme` to this whole object (no `extend`). Since T-47 there is no other class set.
  */
 
 const v = (name) => `var(--${name})`
@@ -38,11 +33,11 @@ export const colors = {
   ok: { DEFAULT: v('color-ok'), soft: v('color-ok-soft') },
   warn: { DEFAULT: v('color-warn'), soft: v('color-warn-soft') },
   danger: { DEFAULT: v('color-danger'), soft: v('color-danger-soft') },
+  scrim: v('color-scrim'), // dialog and drawer backdrop only
 }
 
 export const fontFamily = {
   sans: [v('font-sans')],
-  figures: [v('font-figures')],
   mono: [v('font-mono')],
 }
 

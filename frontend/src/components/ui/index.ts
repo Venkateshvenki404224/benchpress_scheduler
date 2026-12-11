@@ -4,7 +4,7 @@
 // Every Ui* is built on a Reka UI primitive (https://reka-ui.com); only this folder imports reka-ui. A screen that
 // needs a control not listed here asks sdev in docs/ui-redesign/build-messages.md; it is never hand-made in a page.
 // README.md has one row per component (Reka link, APG pattern, keyboard contract) and the recorded exceptions
-// (exceptions.json). Components marked STUB in their header are placeholders until their ticket lands.
+// (exceptions.json).
 
 // Wave 0a (T-10, sdev)
 export { default as UiProvider } from './UiProvider.vue'
@@ -32,6 +32,7 @@ export { default as UiStepper } from './UiStepper.vue'
 export { default as UiNumberField } from './UiNumberField.vue'
 export { default as UiFileField } from './UiFileField.vue'
 export { default as UiColorField } from './UiColorField.vue'
+export type { UiSwatch, UiPalette } from './UiColorField.vue'
 export { default as UiPagination } from './UiPagination.vue'
 
 // Wave 1a (T-15, sdev)
@@ -40,6 +41,7 @@ export type { UiSelectOption } from './UiSelect.vue'
 export { default as UiCombobox } from './UiCombobox.vue'
 export type { UiComboOption } from './UiCombobox.vue'
 export { default as UiPopover } from './UiPopover.vue'
+export { default as UiCoachMark } from './UiCoachMark.vue'
 export { default as UiTooltip } from './UiTooltip.vue'
 export { default as UiMenu } from './UiMenu.vue'
 export { default as UiTabs } from './UiTabs.vue'
@@ -54,9 +56,14 @@ export { default as UiPanel } from './UiPanel.vue'
 export { default as UiSkeleton } from './UiSkeleton.vue'
 export { default as UiEmptyState } from './UiEmptyState.vue'
 export { default as UiDataState } from './UiDataState.vue'
+export { stateOf, failureState, OFFLINE_STATUSES } from './UiDataState.vue'
+export type { UiResourceLike } from './UiDataState.vue'
 export { default as UiSeparator } from './UiSeparator.vue'
 export { default as UiVisuallyHidden } from './UiVisuallyHidden.vue'
 export { default as UiAvatar } from './UiAvatar.vue'
+
+// Assignment rules (A-11, sdev)
+export { default as UiOrderedList } from './UiOrderedList.vue'
 
 export type { UiMenuGroup, UiMenuItem, UiColumn, UiSize, UiDataStatus } from './types'
 export { toast } from '@/lib/toast'

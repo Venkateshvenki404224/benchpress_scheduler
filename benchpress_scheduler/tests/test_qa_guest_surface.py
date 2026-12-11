@@ -504,10 +504,13 @@ class TestSurface(GuestSurfaceCase):
 			self.assertNotIn("<img", text.lower())
 		# the host app renders every string with Vue interpolation only
 		src = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend", "src")
+		# product files only: unit tests (*.vitest.ts, __tests__/) clear the jsdom body with innerHTML and
+		# name v-html inside forbidden-pattern regexes; they never ship (T-48 finding, fixed in fdev close-out)
 		bad = []
-		for base, _, files in os.walk(src):
+		for base, dirs, files in os.walk(src):
+			dirs[:] = [d for d in dirs if d not in ("__tests__", "__fixtures__")]
 			for fn in files:
-				if fn.endswith((".vue", ".ts")):
+				if fn.endswith((".vue", ".ts")) and not fn.endswith((".vitest.ts", ".spec.ts", ".test.ts")):
 					code = "\n".join(ln for ln in open(os.path.join(base, fn)).read().splitlines() if not ln.strip().startswith(("//", "*", "/*")))
 					if "v-html" in code or re.search(r"\.innerHTML\s*=|insertAdjacentHTML", code):
 						bad.append(os.path.join(base, fn).split("/src/")[-1])

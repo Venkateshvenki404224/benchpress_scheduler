@@ -1,25 +1,51 @@
 <!doctype html>
-<html lang="en">
+{#- The not-allowed page (S-17, plan 40 T-24, ux spec 6.16): a signed-in user with no Scheduler role opens /scheduler
+    and gets this page with HTTP 403 from www/scheduler.py. Plain Jinja, no Vue. Every colour comes from `tok`, the
+    light token values of notify/tokens.py; the one font is the app's own IBM Plex Sans (DESIGN.md), served from this
+    site. No admin is named (D-30). It links only to /login (back to /scheduler). -#}
+<html lang="{{ lang or 'en' }}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Not allowed - Benchpress Scheduler</title>
+    <meta name="color-scheme" content="light" />
+    <title>{{ _("Not allowed, Benchpress Scheduler") }}</title>
+    {#- The design stamp, inside a Jinja comment so that it stays in the source for the design check and never
+        reaches the page (plan 40 §8.5: the tool's name does not ship; the mail drops it the same way). -#}
+    {#- <style>/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · paper: the paper and paper-2 tokens · accent: none, the one link is a secondary button with the focus colour · display: IBM Plex Sans · body: IBM Plex Sans
+ * nav: none, a single notice · states: permission denied (this page is that state)
+ * axes: warm paper/IBM Plex Sans · posture: restrained · contrast: pass · v2.0.0 */</style> -#}
     <style>
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f1f2f3;
-        font-family: Nunito, system-ui, sans-serif; color: #0e1726; }
-      main { background: #fff; border-radius: 8px; padding: 40px; max-width: 420px; text-align: center;
-        box-shadow: 0 2px 12px rgba(0,0,0,.08); }
-      h1 { margin: 0 0 8px; font-size: 22px; }
-      p { margin: 0 0 20px; color: #506690; }
-      a { color: #4361ee; font-weight: 600; text-decoration: none; }
+      @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap;
+        src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2"); }
+      @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 500; font-display: swap;
+        src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Medium-Latin1.woff2") format("woff2"); }
+      @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap;
+        src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2"); }
+      :root { --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; overflow-x: clip; }
+      body { min-block-size: 100vh; display: grid; place-items: center; padding: 16px;
+        background: {{ tok["paper"] }}; color: {{ tok["ink"] }};
+        font-family: var(--font-sans);
+        font-size: 1rem; line-height: 1.5; }
+      main { inline-size: 100%; max-inline-size: 440px; padding: 40px; border-radius: 12px;
+        background: {{ tok["paper-2"] }}; border: 1px solid {{ tok["line"] }}; }
+      h1 { margin: 0 0 12px; font-size: 1.44rem; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+      p { margin: 0 0 24px; color: {{ tok["ink-2"] }}; }
+      a { display: inline-flex; align-items: center; min-block-size: 44px; padding-block: 8px; padding-inline: 16px;
+        border-radius: 8px; border: 1px solid {{ tok["edge"] }}; background: {{ tok["paper-2"] }};
+        color: {{ tok["ink"] }}; font-weight: 500; text-decoration: none; }
+      a:hover, a:active { background: {{ tok["sunk"] }}; }
+      a:focus-visible { outline: 2px solid {{ tok["focus"] }}; outline-offset: 2px; }
+      @media (max-width: 480px) { main { padding: 24px; } a { inline-size: 100%; justify-content: center; } }
     </style>
   </head>
   <body>
     <main>
-      <h1>Not allowed</h1>
-      <p>Your account does not have access to Benchpress Scheduler. Ask an administrator to give you the Scheduler Host role.</p>
-      <a href="/login?redirect-to=/scheduler">Sign in with another account</a>
+      <h1>{{ _("You do not have access to Benchpress Scheduler") }}</h1>
+      <p>{{ _("Your account has no Scheduler role yet. Ask a Scheduler admin in your workspace to give you access.") }}</p>
+      <a href="/login?redirect-to=/scheduler">{{ _("Sign in with another account") }}</a>
     </main>
   </body>
 </html>

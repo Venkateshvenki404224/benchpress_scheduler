@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Settings for an admin without a host profile: a note instead of the server's error, and Make me a host (never for
-// the built-in Administrator).
+// Settings for an admin without a host profile: their own account (name, photo, time zone; owner, 12 Dec 2026) and a
+// short line about taking bookings with Make me a host (never for the built-in Administrator).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
@@ -24,16 +24,27 @@ describe('Settings without a host profile', () => {
     Object.assign(session, { user: 'Administrator', fullName: 'Administrator', host: null, isAdmin: true })
   })
 
-  it('Administrator: a note with Open People, no Make me a host, and no call for a profile', async () => {
+  it('Administrator: their own account form, a line with Open People, no Make me a host, no host profile call', async () => {
+    const account = { email: 'admin@example.com', first_name: 'Administrator', last_name: '', full_name: 'Administrator', user_image: '', time_zone: 'Asia/Kolkata' }
+    get.mockImplementation((url: string) => Promise.resolve(url === 'account.get_account' ? account : {}))
+    post.mockResolvedValue({ ...account, first_name: 'Site', last_name: 'Admin', full_name: 'Site Admin' })
     const w = await show()
-    expect(w.get('[data-testid=settings-no-host]').text()).toContain('Administrator has no host profile')
+    expect(w.find('[data-testid=account-form]').exists()).toBe(true)
+    expect(w.get('[data-testid=account-email]').text()).toBe('admin@example.com')
+    expect(w.get('[data-testid=settings-no-host]').text()).toContain('You do not take bookings with this account')
     expect(w.find('[data-testid=settings-no-host-people]').exists()).toBe(true)
     expect(w.find('[data-testid=make-me-host]').exists()).toBe(false)
-    expect(get).not.toHaveBeenCalled()
+    expect(get).toHaveBeenCalledWith('account.get_account')
+    expect(get).not.toHaveBeenCalledWith('host.get_profile')
+    await w.get('form[data-testid=account-form], [data-testid=account-form] form').trigger('submit')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('account.save_account', { account: { first_name: 'Administrator', last_name: '', user_image: '', time_zone: 'Asia/Kolkata' } })
+    expect(session.fullName).toBe('Site Admin')
   })
 
   it('a workspace admin can make themselves a host', async () => {
     Object.assign(session, { user: 'owner@example.com', fullName: 'Owner' })
+    get.mockResolvedValue({ email: 'owner@example.com', first_name: 'Owner', last_name: '', full_name: 'Owner', user_image: '', time_zone: 'UTC' })
     post.mockResolvedValue({})
     const reload = vi.fn()
     vi.stubGlobal('location', { ...window.location, reload })

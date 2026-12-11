@@ -1,16 +1,20 @@
 <script setup lang="ts">
-// /book/:host (and /book/e/:host for the embed): the host's active, non-secret event types. One tap opens a booking
-// page. Guest-safe: one rate limited GET (public.get_public_page), no emails, no other people's data.
+// /book/:host and /book/h/:host (and their /book/e/... embed twins): who this is and what can be booked (plan 40
+// G-01, owner fe2). The host's active, non-secret event types as one list; a tap on a row opens its booking page.
+// Guest-safe: one rate limited GET (public.get_public_page), no emails, no other people's data.
+// Phone first: at 390 px the list runs edge to edge between hairlines; from 640 px it sits in one paper-2 panel.
+// No tenant colour here: no row is selected and there is no primary action, so the accent does not appear.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, ApiError } from '@/api'
 import { __ } from '@/i18n'
 import { connection } from '@/stores/ui'
 import { pageTitleFor } from '@/stores/branding'
+import { UiLink } from '@/components/ui'
 import GuestShell from '@/components/guest/GuestShell.vue'
 import HostHeader from '@/components/guest/HostHeader.vue'
 import StateScreens, { type GuestState } from '@/components/guest/StateScreens.vue'
-import { SLUG_RE, locationLabel, readableOn, safeColor, useIsEmbed } from '@/components/guest/guestKit'
+import { SLUG_RE, kindLabel, locationLabel, useIsEmbed } from '@/components/guest/guestKit'
 
 interface EventCard {
   slug: string
@@ -64,55 +68,47 @@ watch(
 function target(ev: EventCard) {
   return { path: `${embed ? '/e' : ''}/${slug.value}/${ev.slug}`, query: route.query }
 }
+/** "30 min, Jitsi video, Group": parts joined with a comma (ux spec §0). */
 function meta(ev: EventCard): string {
-  const parts = [__('{0} min', [ev.duration_minutes])]
-  const where = locationLabel(ev.location_type)
-  if (where) parts.push(where)
-  return parts.join(' · ')
-}
-function bar(ev: EventCard): string {
-  return safeColor(ev.color) || 'rgb(var(--bc-brand))'
-}
-function labelColor(ev: EventCard): string {
-  return safeColor(ev.color) ? readableOn(safeColor(ev.color)) : 'rgb(var(--bc-brand-fg))'
+  return [__('{0} min', [ev.duration_minutes]), locationLabel(ev.location_type), kindLabel(ev.kind)]
+    .filter(Boolean)
+    .join(', ')
 }
 </script>
 
 <template>
-  <GuestShell wide>
+  <GuestShell>
     <StateScreens v-if="state === 'loading'" kind="loading" />
-    <StateScreens v-else-if="state === 'notfound'" kind="notfound" />
-    <StateScreens v-else-if="state === 'empty'" kind="empty" :name="data?.host?.display_name" />
-    <StateScreens v-else-if="state !== 'ready'" :kind="state" @action="load" />
+    <StateScreens v-else-if="state === 'notfound'" kind="notfound" page />
+    <section v-else-if="state === 'empty' && data" data-testid="host-page">
+      <HostHeader :name="data.host.display_name" :photo="data.host.photo" :bio="data.host.bio" />
+      <StateScreens kind="empty" :name="data.host.display_name" />
+    </section>
+    <StateScreens v-else-if="state !== 'ready'" :kind="state === 'empty' ? 'error' : state" page @action="load" />
 
-    <section v-else-if="data" class="mx-auto max-w-[880px]" data-testid="host-page">
-      <div class="panel p-4 sm:p-6">
-        <HostHeader :name="data.host.display_name" :photo="data.host.photo" :bio="data.host.bio" />
-      </div>
-      <h2 class="sr-only">{{ __('Meeting types') }}</h2>
-      <ul class="mt-4 grid gap-3 sm:grid-cols-2" role="list">
-        <li v-for="ev in data.events" :key="ev.slug" class="min-w-0">
-          <RouterLink
-            :to="target(ev)"
-            class="group relative flex min-h-[88px] min-w-0 flex-col justify-center overflow-hidden rounded-md border border-line bg-surface py-3 pl-5 pr-4 shadow-bc-card transition duration-150 hover:border-line-strong hover:shadow-bc-raised focus-visible:shadow-bc-focus focus-visible:outline-none sm:min-h-[96px]"
-            data-testid="event-card"
-          >
-            <span class="absolute inset-y-0 left-0 w-1.5" :style="{ backgroundColor: bar(ev) }" aria-hidden="true"></span>
-            <span class="break-words text-bc-body-lg font-bold text-ink">{{ ev.title }}</span>
-            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
-              <span>{{ meta(ev) }}</span>
-              <span
-                v-if="ev.kind && ev.kind !== 'One-on-one'"
-                class="rounded-pill px-2 py-0.5 text-xs font-semibold"
-                :style="{ backgroundColor: bar(ev), color: labelColor(ev) }"
-                >{{ ev.kind }}</span
-              >
-            </span>
-            <span
-              class="lucide-chevron-right absolute right-3 top-1/2 size-5 -translate-y-1/2 text-ink-faint transition group-hover:translate-x-0.5"
-              aria-hidden="true"
-            ></span>
-          </RouterLink>
+    <section v-else-if="data" data-testid="host-page">
+      <HostHeader :name="data.host.display_name" :photo="data.host.photo" :bio="data.host.bio" />
+      <h2 class="visually-hidden">{{ __('Meeting types') }}</h2>
+      <ul
+        class="-mx-4 mt-6 divide-y divide-line border-y border-line w2:mx-0 w2:overflow-hidden w2:rounded-surface w2:border w2:bg-paper-2"
+        role="list"
+      >
+        <li
+          v-for="ev in data.events"
+          :key="ev.slug"
+          class="relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-micro focus-within:bg-sunk hover:bg-sunk"
+        >
+          <div class="min-w-0 flex-1">
+            <UiLink
+              :to="target(ev)"
+              tone="ink"
+              class="break-words text-md font-semibold decoration-transparent after:absolute after:inset-0 hover:decoration-current focus-visible:decoration-current"
+              data-testid="event-card"
+              >{{ ev.title }}</UiLink
+            >
+            <p class="mt-0.5 text-sm tabular-nums text-ink-2">{{ meta(ev) }}</p>
+          </div>
+          <span class="lucide-chevron-right size-5 shrink-0 text-ink-2 rtl:-scale-x-100" aria-hidden="true"></span>
         </li>
       </ul>
     </section>

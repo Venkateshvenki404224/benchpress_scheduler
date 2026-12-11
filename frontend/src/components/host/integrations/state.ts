@@ -107,17 +107,50 @@ export function lineOf(card: Card, isAdmin: boolean): string {
   }
 }
 
-/** The workspace Google / Zoho card as a Scheduler Admin (the client's admin) sees it: Not connected or Connected,
- * never the keys. Benchpress staff (System Manager) see badgeOf and lineOf with the keys form. */
+/** The workspace Google / Zoho card as a Scheduler Admin (the client's admin, not a System Manager) sees it: the
+ * keys are entered by a System Manager, so a missing key reads "Not configured" with the note of ux spec 44 section
+ * 3.6 (and "Copy request" on the card); once the keys are in, Not connected or Connected. Never the keys themselves.
+ * Benchpress staff (System Manager) see badgeOf and lineOf with the key dialog. */
 export function plainBadge(card: Card): { label: string; tone: Tone } {
-  return card.state === 'not_configured' ? badgeOf('not_connected') : badgeOf(card.state)
+  return badgeOf(card.state)
 }
+/** Kept for reference: the 0.2 line on a plain card before the keys were in (replaced by ADMIN_KEYS_NOTE, T-35). */
 export const ONBOARDING_LINE = 'Benchpress connects this with you during onboarding.'
 export function plainLine(card: Card): string {
-  if (card.state === 'not_configured') return __(ONBOARDING_LINE)
+  if (card.state === 'not_configured') return __(ADMIN_KEYS_NOTE)
   if (card.state === 'not_connected')
-    return card.provider === 'google' ? __('Each host connects their own Google account on this page.') : __('Sign in to link your Zoho account.')
+    return card.provider === 'google' ? __('Each host connects their own Google account on this page.') : connectLine(card)
   return lineOf(card, false)
+}
+
+// Admin first (ux spec 44 sections 3.5 and 3.6; plan 40 D-06, D-30). No sentence here names a person: "who" is a role.
+/** The Google or Zoho card of a Scheduler Admin who is not a System Manager, keys missing. */
+export const ADMIN_KEYS_NOTE = 'A System Manager adds these keys (Benchpress support on a hosted site). Until then hosts see Not configured.'
+/** The key dialog's description. */
+export const KEYS_DIALOG_NOTE = 'A System Manager enters these keys once for the whole workspace. Hosts then connect their own calendars.'
+/** What "Copy request" puts on the clipboard (the step 2 message of ux spec 44 section 3.2); {0} is the site address. */
+export const KEYS_REQUEST =
+  'Our Benchpress Scheduler workspace at {0} needs Google or Zoho keys so hosts can connect their calendars. Add the client ID and secret on the Integrations page of Benchpress Scheduler. That page lists the redirect addresses to register with the provider.'
+
+/** A host's Google or Zoho card while the keys are missing: the three lines of ux spec 44 section 3.5. */
+export function waitingLines(provider: string): { label: string; line: string; ask: string } {
+  const label = __('Waiting for your admin')
+  if (provider === 'zoho')
+    return {
+      label,
+      line: __('Waiting for a Scheduler admin in your workspace to add the Zoho keys.'),
+      ask: __('What to ask for: the Zoho keys, so you can connect your Zoho calendar.'),
+    }
+  return {
+    label,
+    line: __('Waiting for a Scheduler admin in your workspace to add the Google keys.'),
+    ask: __('What to ask for: the Google keys, so you can connect your Google calendar.'),
+  }
+}
+
+/** The line on a card whose keys are saved and the person has not signed in yet (T4: the next page is the provider's). */
+export function connectLine(card: Card): string {
+  return __("You sign in on {0}'s page, then come back here.", [PROVIDER_NAME[card.provider] || card.provider])
 }
 
 export const ZOHO_NOTE = 'Not yet verified live with a real Zoho account. Outside .com, the Calendar and Meeting addresses are also unconfirmed.'

@@ -6,6 +6,6 @@ defineProps<{ title: string; ticket: string; subtitle?: string }>()
 
 <template>
   <PageHeader :title="title" :subtitle="subtitle">
-    <div class="panel p-5 text-sm text-ink-muted" data-testid="placeholder">{{ __('This screen is being built ({0}).', [ticket]) }}</div>
+    <p class="rounded-surface border border-line bg-paper-2 p-5 text-sm text-ink-2" data-testid="placeholder">{{ __('This screen is being built ({0}).', [ticket]) }}</p>
   </PageHeader>
 </template>

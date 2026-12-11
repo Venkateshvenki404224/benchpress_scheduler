@@ -34,6 +34,7 @@ BATCH = 500
 RESENT_WINDOW = timedelta(days=3)  # how long a Failed job follows its queue row (a System Manager may re-send it)
 FAILED_CODE = "mail_failed"
 NOT_SET_UP_CODE = "no_outgoing_email"
+SENT_REASON = "The email server took this email."
 SETUP_WINDOW = timedelta(days=30)
 
 
@@ -71,7 +72,7 @@ def _rows(statuses: tuple, since=None, job: str | None = None) -> list:
 def _sent(name: str) -> None:
 	from benchpress_scheduler.jobs import runner
 
-	frappe.db.set_value(JOB, name, {"status": "Sent", "reason": "sent", "next_try_at_utc": None})
+	frappe.db.set_value(JOB, name, {"status": "Sent", "reason": SENT_REASON, "next_try_at_utc": None})
 	runner._drop_handoff(name)
 
 

@@ -55,18 +55,24 @@ class TestSec06Markup(IntegrationTestCase):
 			"caller()",  # base.html macro body, escaped by its caller
 			"links_html",  # base.html: the links block, built by the template from escaped values
 			"'0' if last else '14px'",  # a literal
+			# T-21 layout (templates/emails/bp_scheduler/layout.html): block texts the kind templates wrote and escaped
+			"preheader", "people", "body", "well", "rows", "after_button", "calendar_line", "manage",
 		}
 		offenders = []
-		for path in sorted((APP_DIR / "notify" / "templates").glob("*.html")):
+		# T-21 moved the mail templates from notify/templates/ to templates/emails/ (the layout and partials in bp_scheduler/)
+		for path in sorted((APP_DIR / "templates" / "emails").rglob("*.html")):
 			for expr in re.findall(r"{{-?\s*(.*?)\s*-?}}", path.read_text(), flags=re.S):
 				escaped = re.search(r"\|\s*e\s*$", expr) or re.fullmatch(r"[\w.]+\|e if [\w.]+ else '[^'{}<>]*'", expr)
-				if escaped or expr in allowed:
+				# escaped first, then only literal replacements: the <wbr> breaks of the fallback address (T-53)
+				escaped = escaped or re.fullmatch(r"\w+\|e(?:\|replace\('[^']*', '[^']*'\))+", expr)
+				# self.<block>() and m.<macro>(): block texts and partials that escape their own values
+				if escaped or expr in allowed or expr.startswith(("self.", "m.")):
 					continue
 				offenders.append(f"{path.name}: {{{{ {expr} }}}}")
 		self.assertEqual(offenders, [])
-		# the URL blocks really are escaped where base.html prints them
-		base = (APP_DIR / "notify" / "templates" / "base.html").read_text()
-		self.assertIn('href="{{ button_url|e }}"', base)
+		# the URLs really are escaped where the partials print them (the layout passes them only to m.button / m.link)
+		macros = (APP_DIR / "templates" / "emails" / "bp_scheduler" / "macros.html").read_text()
+		self.assertIn('href="{{ url|e }}"', macros)
 
 
 class TestSec09WebsiteUsers(IntegrationTestCase):

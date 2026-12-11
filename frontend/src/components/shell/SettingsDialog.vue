@@ -1,0 +1,107 @@
+<script setup lang="ts">
+// The Settings dialog (owner, 11 Dec 2026, after Frappe Helpdesk's settings): opened from "Settings" in the user menu,
+// a large UiDialog (Reka Dialog, size 'screen', bare) with the sections down the inline start, grouped (Account;
+// Workspace for admins; Integrations) and the chosen section's screen beside them. Sections: lib/settings.ts.
+// The address drives it: `?settings=<key>` on the screen that is open, so that screen stays behind the dialog,
+// a refresh keeps it open and a link (the dashboard's set-up steps, an email's Integrations link) opens it. Picking a
+// section replaces the address (Back then closes the dialog instead of walking through sections); closing goes back
+// when the entry before is the same screen without the dialog, else replaces the address.
+// Reka: https://reka-ui.com/docs/components/dialog (through UiDialog)
+// APG: https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/ ; the section list is a navigation landmark of links
+//   with aria-current="page" (https://www.w3.org/WAI/ARIA/apg/patterns/landmarks/examples/navigation.html).
+// Keyboard: Tab moves through the section links, then the section's controls, then Close; Escape closes the dialog
+//   (or only the dialog opened on top of it); focus returns to where it was.
+// Below 768 px the sections become one scrolling row above the screen; the group names stay for assistive
+// technology (each list is labelled by its group name).
+import { computed, defineAsyncComponent, onMounted, type Component } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { __ } from '@/i18n'
+import { UiDialog, UiLink } from '@/components/ui'
+import { isAdmin } from '@/stores/session'
+import { settingsGroups, settingsSection, type SettingsKey } from '@/lib/settings'
+import { settingsClosed, settingsTo } from '@/lib/settingsLink'
+
+const PAGES: Record<SettingsKey, Component> = {
+  profile: defineAsyncComponent(() => import('@/pages/host/Settings.vue')),
+  workspace: defineAsyncComponent(() => import('@/pages/host/Workspace.vue')),
+  branding: defineAsyncComponent(() => import('@/pages/host/Branding.vue')),
+  people: defineAsyncComponent(() => import('@/pages/host/People.vue')),
+  integrations: defineAsyncComponent(() => import('@/pages/host/Integrations.vue')),
+  'activity-log': defineAsyncComponent(() => import('@/pages/host/IntegrationLog.vue')),
+}
+
+const route = useRoute()
+const router = useRouter()
+const section = computed(() => settingsSection(route.query.settings))
+const page = computed(() => (section.value ? PAGES[section.value.key] : null))
+const groups = computed(() => settingsGroups(isAdmin()))
+
+// On open, focus moves to the open section's link (not the first one) and, in the phone row, scrolls it into view.
+// Reka focuses the first link as the dialog mounts; this runs right after.
+onMounted(() =>
+  window.setTimeout(() => {
+    const el = document.querySelector<HTMLElement>('[data-testid="settings-nav"] [aria-current="page"]')
+    el?.focus({ preventScroll: true })
+    el?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, 60),
+)
+
+function close() {
+  const target = router.resolve(settingsClosed())
+  const back = (window.history.state as { back?: string } | null)?.back
+  if (back && back === target.fullPath) router.back()
+  else router.replace(target)
+}
+
+const ITEM =
+  'flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-control px-3 text-sm font-medium hover:bg-sunk aria-[current=page]:bg-paper-2 aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-1 [@media(pointer:coarse)]:min-h-11'
+</script>
+
+<template>
+  <UiDialog
+    :open="!!section"
+    size="screen"
+    bare
+    :title="__('Settings')"
+    :description="section ? __(section.label) : undefined"
+    data-testid="settings-dialog"
+    @update:open="(v: boolean) => !v && close()"
+  >
+    <div class="flex min-h-0 flex-1 flex-col md:flex-row">
+      <nav
+        :aria-label="__('Settings sections')"
+        class="shrink-0 border-b border-line bg-paper md:w-60 md:overflow-y-auto md:border-b-0 md:border-e"
+        data-testid="settings-nav"
+      >
+        <div class="flex gap-1 overflow-x-auto py-2 pe-14 ps-3 md:block md:space-y-5 md:overflow-visible md:p-3 md:pt-5">
+          <div v-for="g in groups" :key="g.label" class="flex shrink-0 md:block">
+            <p :id="'settings-group-' + g.label.toLowerCase()" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
+              {{ __(g.label) }}
+            </p>
+            <ul class="flex gap-1 md:flex-col md:gap-0.5" :aria-labelledby="'settings-group-' + g.label.toLowerCase()">
+              <li v-for="s in g.sections" :key="s.key" class="shrink-0">
+                <UiLink
+                  :to="settingsTo(s.key)"
+                  replace
+                  plain
+                  tone="muted"
+                  :class="ITEM"
+                  :aria-current="section?.key === s.key ? 'page' : undefined"
+                  :data-testid="'settings-nav-' + s.key"
+                >
+                  <span class="size-4 shrink-0" :class="s.icon" aria-hidden="true"></span>
+                  <span>{{ __(s.label) }}</span>
+                </UiLink>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+      <div class="min-h-0 flex-1 overflow-y-auto" data-testid="settings-pane">
+        <div class="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-12">
+          <component :is="page" v-if="page && section" :key="section.key" />
+        </div>
+      </div>
+    </div>
+  </UiDialog>
+</template>

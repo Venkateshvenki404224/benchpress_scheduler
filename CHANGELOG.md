@@ -4,9 +4,68 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - not tagged yet
+
+A new look for every screen and every booking email, and the steps an admin does first, said plainly in the app and
+in the docs. Routes, links, the embed snippet and the API stay as they were. Migrate the site after the update, as
+in [Running in production](docs/OPERATIONS.md#upgrading); no build step is needed, the built frontend ships with the
+app.
+
+### Upgrade notes
+
+- **Migrate runs one patch.** A workspace whose branding was never changed (default name, default colours, no logo)
+  moves to the new default colour. A workspace that changed any of these keeps its own. Safe to run more than once.
+- **No setting to change.** Every route, booking link, email link, embed option and permission works as before.
 
 ### Changed
+
+- **New look.** One calm design for the host app and the booking pages: warm neutrals, one accent colour used only
+  where it means something (the main action, the chosen day and time), a self-hosted typeface, tabular figures for
+  times and counts, and light and dark modes. Your brand colour still drives the accent; where it would be hard to
+  read, the app and the emails darken or lighten it until text on it reads clearly.
+- **One component kit.** Every button, field, menu, dialog, tab, calendar and message is built from the same set of
+  parts, so they look and behave the same on every screen: the same keyboard keys, a visible focus ring, targets of at
+  least 24 by 24 px (44 px on the booking pages and on touch screens), and words that screen readers announce.
+- **Every data screen has the same states:** loading, empty, error, no access and offline, each saying what to do
+  next. A save shows "Saved" beside the button instead of a message in the corner; Copy link shows its result on the
+  button.
+- **The side menu has words.** It is 240 px wide with labels on wide screens and opens as a drawer on narrow ones.
+- **Booking page:** rebuilt for a phone first, with larger day and time targets and error messages tied to each field.
+  It keeps working inside an embed.
+- **Booking emails:** one 600 px column built for phones, desktop mail apps and dark mode, with the tenant's logo
+  and colour, a button made of a table cell and a link rather than an image, and a plain-text part that reads well on
+  its own. The subjects are the same as before. Links go only to the booking and app pages.
+- **Branding:** one brand colour field, with a live preview of the booking page in light and dark. The second
+  (accent) colour is no longer asked for; the stored value is left as it is.
+- **Not allowed page:** the page a signed-in person without a Scheduler role gets now matches the app and offers
+  one link, to sign in with another account. Pages that a role cannot open say "Ask a Scheduler admin in your
+  workspace for access."
+- **Page language:** the app and the booking pages tell the browser the site's language.
+
+### Added
+
+- **Admin first.** An admin's dashboard shows **Set up the workspace**: five steps in order (outgoing email, calendar
+  provider keys, branding, people, teams), who does each, which are required, and one button for the next step. When
+  the required steps are done it reads **Workspace is ready**, with **What hosts do next**. For an admin who is not a
+  System Manager, the steps a System Manager does have **Copy request**, a ready message to send.
+- **Waiting for your admin.** A host blocked by a step the admin has not done sees what is missing, what it means for
+  them and what to ask for, for example "Waiting for a Scheduler admin in your workspace to set up email." No admin is
+  named. Admin-only screens say in one line under the title that the admin sets them up for the whole workspace.
+- **Invited, not signed in yet.** People shows who was invited but has not signed in, with **Resend**.
+- **Docs:** the README, the wiki and the user guide carry the same five steps, in the same order, as the dashboard.
+  The interface and email rules, with the source of each and the check that enforces it, are in
+  [UI standards](docs/UI-STANDARDS.md).
+
+### Not changed
+
+- **Routes and links:** `/scheduler` and every page under it, `/book` and every booking, host, team and manage link
+  are the same. Links already sent in emails keep working.
+- **API:** no method, argument or result key is removed or renamed. Three methods are added for the admin-first
+  steps and the invite state (read the setup state, list invite states, resend an invite).
+- **Embeds:** the snippet, its options and the resize message are the same.
+- **Data:** no new DocType, field or fixture.
+
+### Changed since 0.2.1
 
 - **Reports, "This month":** now the whole calendar month, the days still to come included, compared with the whole
   previous month. Before, it ran to today, so a meeting booked for later this month showed as 0 in Reports while the
@@ -22,14 +81,14 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
   A mail the server does not take at once stays in the queue and is retried in the background as before. The
   "Connect your account again" email is sent at once too. No setting to change.
 
-### Added
+### Added since 0.2.1
 
 - **Integrations, Google and Zoho keys (Benchpress staff):** setup links above the key form. Google: turn on the
   Calendar and Gmail APIs, the OAuth consent screen, and create the OAuth client in Google Cloud. Zoho: the Zoho API
   Console of the chosen data centre (.com, .in or .eu). Both link to the setup guide (docs/INTEGRATIONS.md). Each
   opens in a new tab.
 
-### Fixed
+### Fixed since 0.2.1
 
 - **Stored booking mail kept the manage link (Frappe 16.55):** the 5-minute step that removes the invitee's
   reschedule and cancel link from sent mail kept in the Email Queue imported a Frappe helper that 16.55 removed, and
@@ -179,6 +238,7 @@ First public release.
 - Integrations: Google Calendar, Meet and Gmail; Zoho CRM, Calendar and Meeting; Jitsi; signed webhooks; an
   activity log.
 
+[0.3.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.2.1...HEAD
 [0.2.1]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/releases/tag/v0.1.0

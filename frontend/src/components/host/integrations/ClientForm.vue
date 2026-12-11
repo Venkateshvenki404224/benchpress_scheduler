@@ -1,29 +1,42 @@
 <script setup lang="ts">
-// Admin client form. The client ID is shown (it is public); the secret is write-only and always starts empty.
-// Google: client id + secret. Zoho: data centre + client id + secret.
+// The Google or Zoho key form (ux spec 44 section 6.9 "Key dialog"; plan 40 D-06). Shown to System Managers only:
+// the page opens it in KeysDialog, and the server refuses anyone else (integrations.save_*_client). The client ID is
+// shown (it is public); the secret is write-only and always starts empty. Google: client ID + secret. Zoho: data
+// centre + client ID + secret. The setup links of PR #3 and the redirect addresses to register sit inside the form.
+// After Save the parent closes the dialog and the card shows its new state; no toast (ux spec 44 section 10, row 5).
 import { computed, ref } from 'vue'
 import { __ } from '@/i18n'
-import { UiSelect } from '@/components/ui'
-import { api } from '@/api'
+import { UiButton, UiForm, UiInput, UiSelect } from '@/components/ui'
+import { api, ApiError } from '@/api'
 import { errorMessage } from '@/lib/errors'
-import { toast } from '@/lib/toast'
 import { ZOHO_DCS, type Card } from './state'
 import SetupLinks from './SetupLinks.vue'
+import RedirectUris from './RedirectUris.vue'
 
 const props = defineProps<{ card: Card }>()
-const emit = defineEmits<{ saved: [Card] }>()
+const emit = defineEmits<{ saved: [Card]; cancel: [] }>()
 
 const clientId = ref(props.card.client_id || '')
 const clientSecret = ref('')
 const dc = ref(props.card.dc || 'com')
 const saving = ref(false)
 const error = ref('')
+const saveError = ref<unknown>(null)
 const isZoho = computed(() => props.card.provider === 'zoho')
 const saved = computed(() => props.card.state !== 'not_configured')
 const dcOptions = ZOHO_DCS.map((d) => ({ value: d.value, label: d.label }))
+const secretHelp = computed(() =>
+  [saved.value ? __('A secret is saved. Type a new one to replace it.') : '', __('The secret is write-only. It is never shown again after you save.')]
+    .filter(Boolean)
+    .join(' '),
+)
+const redirectHeading = computed(() =>
+  props.card.provider === 'google' ? __('Redirect addresses to register in Google Cloud') : __('Redirect address to register in Zoho'),
+)
 
 async function save() {
   error.value = ''
+  saveError.value = null
   if (!clientId.value.trim() || !clientSecret.value.trim()) {
     error.value = __('Enter both the client ID and the client secret.')
     return
@@ -35,10 +48,12 @@ async function save() {
     const card = await api.post<Card>(isZoho.value ? 'integrations.save_zoho_client' : 'integrations.save_google_client', args)
     clientId.value = card?.client_id || clientId.value
     clientSecret.value = ''
-    toast.success(__('Keys saved'))
     emit('saved', card)
   } catch (e) {
-    error.value = errorMessage(e)
+    // A refusal that names a field shows by that field (UiForm); anything else shows under the fields.
+    const named = e instanceof ApiError && e.data?.fields && Object.keys(e.data.fields).length > 0
+    if (named) saveError.value = e
+    else error.value = errorMessage(e)
   } finally {
     saving.value = false
   }
@@ -46,23 +61,22 @@ async function save() {
 </script>
 
 <template>
-  <form class="grid gap-3" autocomplete="off" :data-testid="'client-form-' + card.provider" @submit.prevent="save">
+  <UiForm :summary="false" :server-error="saveError" class="grid gap-4" autocomplete="off" :data-testid="'client-form-' + card.provider" @submit="save">
     <SetupLinks v-if="card.provider === 'google' || card.provider === 'zoho'" :provider="card.provider" :dc="String(dc)" />
     <UiSelect v-if="isZoho" v-model="dc" :label="__('Data centre')" :options="dcOptions" :help="__('Use the region of the Zoho account your customer signs in with.')" data-testid="zoho-dc" />
-    <div>
-      <label class="form-label" :for="'cid-' + card.provider">{{ __('Client ID') }}</label>
-      <input :id="'cid-' + card.provider" v-model="clientId" class="form-input" type="text" autocomplete="off" spellcheck="false" data-testid="client-id" />
+    <UiInput v-model="clientId" name="client_id" :label="__('Client ID')" autocomplete="off" spellcheck="false" data-testid="client-id" />
+    <UiInput v-model="clientSecret" name="client_secret" type="password" :label="__('Client secret')" :help="secretHelp" autocomplete="new-password" spellcheck="false" data-testid="client-secret" />
+    <RedirectUris
+      :uris="card.redirect_uris || []"
+      :heading="redirectHeading"
+      :help="card.provider === 'google' ? __('Register all of them on the same OAuth client.') : undefined"
+    />
+    <p v-if="error" role="alert" class="text-sm font-medium text-danger" data-testid="client-error">
+      <span class="lucide-circle-alert me-1.5 inline-block size-4 align-[-3px]" aria-hidden="true"></span>{{ error }}
+    </p>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <UiButton :label="__('Cancel')" data-testid="client-cancel" @click="emit('cancel')" />
+      <UiButton type="submit" variant="primary" :label="__('Save keys')" :loading="saving" data-testid="client-save" />
     </div>
-    <div>
-      <label class="form-label" :for="'csec-' + card.provider">{{ __('Client secret') }}</label>
-      <input :id="'csec-' + card.provider" v-model="clientSecret" class="form-input" type="password" autocomplete="new-password" spellcheck="false" :placeholder="saved ? __('A secret is saved. Type a new one to replace it.') : ''" data-testid="client-secret" />
-      <p class="form-help">{{ __('The secret is write-only. It is never shown again after you save.') }}</p>
-    </div>
-    <p v-if="error" role="alert" class="form-error" data-testid="client-error">{{ error }}</p>
-    <div>
-      <button type="submit" class="btn btn-primary max-lg:min-h-11" :disabled="saving" data-testid="client-save">
-        <span v-if="saving" class="lucide-loader-circle size-4 animate-spin" aria-hidden="true"></span>{{ saved ? __('Replace keys') : __('Save keys') }}
-      </button>
-    </div>
-  </form>
+  </UiForm>
 </template>

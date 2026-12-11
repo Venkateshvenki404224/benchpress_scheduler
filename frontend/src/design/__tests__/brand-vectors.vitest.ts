@@ -3,7 +3,7 @@
 // writes, converted back to sRGB, because WCAG 2.2 contrast is defined on sRGB luminance
 // (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance).
 import { describe, expect, it } from 'vitest'
-import { brandCss, brandTokens, brandVars, contrast, oklchToHex, parseOklch, SURFACES } from '../brand.js'
+import { brandCss, brandVars, contrast, oklchToHex, parseOklch, SURFACES } from '../brand.js'
 import data from '../../../../benchpress_scheduler/design/brand-vectors.json'
 
 type Mode = 'light' | 'dark'
@@ -35,19 +35,29 @@ describe('brand-vectors.json', () => {
     for (const mode of MODES) {
       it(`${v.hex} (${v.name}) passes text 4.5:1 and control edge 3:1 in ${mode}`, () => {
         const t = written(v.hex, mode)
+        // the grounds of brand-defaults.json `surfaces` (= tokens.css paper, paper-2, sunk; tokens.vitest.ts)
         const s = SURFACES[mode]
-        const pages = [s.canvas, s.surface, s.subtle]
+        const grounds = [s.paper, s['paper-2'], s.sunk]
         const { text, control_edge: edge } = data.thresholds
         // text
-        for (const bg of pages) expect(contrast(t['accent-text'], bg), `accent-text on ${bg}`).toBeGreaterThanOrEqual(text)
+        for (const bg of grounds) expect(contrast(t['accent-text'], bg), `accent-text on ${bg}`).toBeGreaterThanOrEqual(text)
         expect(contrast(t['accent-ink'], t['accent']), 'accent-ink on accent').toBeGreaterThanOrEqual(text)
         expect(contrast(t['accent-strong'], t['accent-soft']), 'accent-strong on accent-soft').toBeGreaterThanOrEqual(text)
-        expect(contrast(t['accent-strong'], s.surface), 'accent-strong on surface').toBeGreaterThanOrEqual(text)
-        // control edge
-        expect(contrast(t['accent'], s.canvas), 'accent on canvas').toBeGreaterThanOrEqual(edge)
-        for (const bg of pages) expect(contrast(t['focus'], bg), `focus on ${bg}`).toBeGreaterThanOrEqual(edge)
+        for (const bg of grounds) expect(contrast(t['accent-strong'], bg), `accent-strong on ${bg}`).toBeGreaterThanOrEqual(text)
+        for (const bg of grounds) expect(contrast(t['focus'], bg), `focus on ${bg}`).toBeGreaterThanOrEqual(text)
+        // control edge (fill as a shape)
+        for (const bg of grounds) expect(contrast(t['accent'], bg), `accent on ${bg}`).toBeGreaterThanOrEqual(edge)
+        // the lowest ratios recorded in the shared file (the margins notify/brand.py must reproduce)
+        const low = (fg: string, bgs: string[]) => Number(Math.min(...bgs.map((b) => contrast(fg, b))).toFixed(2))
+        const lowest = (v.expected as Record<Mode, { lowest: Record<string, number> }>)[mode].lowest
+        expect(lowest).toEqual({
+          accent: low(t['accent'], grounds),
+          accent_ink: low(t['accent-ink'], [t['accent']]),
+          accent_text: low(t['accent-text'], grounds),
+          accent_strong: low(t['accent-strong'], [...grounds, t['accent-soft']]),
+        })
         // the expected values in the shared file (what notify/brand.py must produce too)
-        const exp = (v.expected as Record<Mode, Record<string, string | boolean>>)[mode]
+        const exp = (v.expected as unknown as Record<Mode, Record<string, string | boolean>>)[mode]
         expect(exp.pass).toBe(true)
         for (const k of KEYS) expect(t[k], `${k}; regenerate with src/design/__tests__/gen-brand-vectors.mjs only after a deliberate change`).toBe(exp[k.replace('-', '_')])
       })
@@ -76,19 +86,18 @@ describe('brandVars and brandCss', () => {
     }
   })
 
-  it('dual-writes the old --bc-* triplets and the new --color-* tokens in :root and .dark (D-09)', () => {
-    const css = brandCss({ primary_color: '#0F8C80' })
+  it('writes only the --color-* tenant tokens in :root and .dark, no old --bc-* value (T-47)', () => {
+    const css = brandCss({ primary_color: '#0F8C80', accent_color: '#805DCA' })
     const [root, dark] = css.split('\n')
     for (const block of [root, dark]) {
-      expect(block).toMatch(/--bc-brand: \d+ \d+ \d+;/)
-      expect(block).toMatch(/--bc-ring: \d+ \d+ \d+;/)
+      expect(block).not.toContain('--bc-')
       expect(block).toMatch(/--color-accent: oklch\(/)
       expect(block).toMatch(/--color-ramp-5: oklch\(/)
     }
     expect(root.startsWith(':root {')).toBe(true)
     expect(dark.startsWith('.dark {')).toBe(true)
-    // the old triplet and the new token describe the same colour
-    const fill = brandTokens('#0F8C80', 'light')['--color-accent']
-    expect(root).toContain(`--bc-brand: ${parseInt(fill.slice(1, 3), 16)} ${parseInt(fill.slice(3, 5), 16)} ${parseInt(fill.slice(5, 7), 16)};`)
+    // the one tenant colour drives every token; the stored accent_color drives none
+    for (const [k, v] of Object.entries(brandVars('#0F8C80', 'light'))) expect(root).toContain(`${k}: ${v};`)
+    for (const [k, v] of Object.entries(brandVars('#0F8C80', 'dark'))) expect(dark).toContain(`${k}: ${v};`)
   })
 })

@@ -287,6 +287,15 @@ class TestOutbox(JobCase):
 		self.assertEqual(set(rows[0]), {"kind", "provider", "status", "reason", "at"})
 		self.assertTrue(all(r["status"] == "Queued" for r in rows))
 
+	def test_status_for_with_audience_says_who_each_mail_is_for(self):
+		# T-50 (48-ceo-review M5): the booking sheet labels each email by its audience; other kinds carry "".
+		self.plan_committed("created")
+		rows = outbox.status_for(self.booking.name, with_audience=True)
+		mails = [r for r in rows if r["kind"] == "mail"]
+		self.assertEqual([r["audience"] for r in mails], ["invitee"] + ["host"] * (len(mails) - 1))
+		self.assertGreater(len(mails), 1, "the fixture booking has a host, so a host mail is planned")
+		self.assertTrue(all(r["audience"] == "" for r in rows if r["kind"] != "mail"))
+
 	def test_a_job_payload_never_holds_the_token(self):
 		names = self.plan_committed("created", TOKEN)
 		for r in frappe.get_all("Scheduler Job", filters={"name": ["in", names]}, fields=["payload", "reason"]):
@@ -302,8 +311,8 @@ class TestRunner(JobCase):
 		by_kind = {}
 		for r in frappe.get_all("Scheduler Job", filters={"name": ["in", names]}, fields=["kind", "status", "reason"]):
 			by_kind.setdefault(r.kind, []).append(r)
-		self.assertEqual([(r.status, r.reason) for r in by_kind["crm"]], [("Skipped", "Zoho not connected")])
-		self.assertEqual([(r.status, r.reason) for r in by_kind["calendar"]], [("Skipped", "host has no calendar connected")])
+		self.assertEqual([(r.status, r.reason) for r in by_kind["crm"]], [("Skipped", "Zoho is not connected.")])
+		self.assertEqual([(r.status, r.reason) for r in by_kind["calendar"]], [("Skipped", "The host has no calendar connected.")])
 		self.assertTrue(all(r.status == "Sent" for r in by_kind["mail"]))
 
 	def test_running_a_sent_job_again_changes_nothing(self):

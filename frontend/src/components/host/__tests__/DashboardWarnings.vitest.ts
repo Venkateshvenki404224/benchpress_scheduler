@@ -22,8 +22,8 @@ describe('Dashboard warnings', () => {
 
   it('counts failed booking emails; only an admin gets the Activity log link', () => {
     const host = show({ warnings: ['mail_failed'], alerts: { mail_failed: 1 } })
-    expect(host.get('[data-testid=mail-failed-banner]').text()).toContain('1 booking email was not delivered')
-    expect(host.get('[data-testid=mail-failed-banner]').text()).toContain('Ask the person who manages this site')
+    expect(host.get('[data-testid=mail-failed-banner]').text()).toContain('1 booking email to your invitees was not delivered')
+    expect(host.get('[data-testid=mail-failed-banner]').text()).toContain('Waiting for a Scheduler admin in your workspace to check the email account.')
     expect(host.find('[data-testid=mail-failed-open]').exists()).toBe(false)
     const admin = show({ warnings: ['mail_failed'], alerts: { mail_failed: 3 }, admin: true })
     expect(admin.get('[data-testid=mail-failed-banner]').text()).toContain('3 booking emails were not delivered')
@@ -52,7 +52,7 @@ describe('Dashboard warnings', () => {
 
   it('email not set up: staff get the Desk link, a client admin writes to Benchpress, a host asks the site manager', () => {
     const host = show({ warnings: ['email_not_set_up'] })
-    expect(host.get('[data-testid=email-banner]').text()).toContain('Ask the person who manages this site')
+    expect(host.get('[data-testid=email-banner]').text()).toContain('Waiting for a Scheduler admin in your workspace to set up email.')
     expect(host.find('[data-testid=email-banner-open]').exists()).toBe(false)
     const admin = show({ warnings: ['email_not_set_up'], admin: true })
     expect(admin.get('[data-testid=email-banner]').text()).toContain('Write to your Benchpress contact')

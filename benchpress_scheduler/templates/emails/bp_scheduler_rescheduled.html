@@ -1,0 +1,7 @@
+{#- E-03 Rescheduled, invitee and host copy (ux spec §8.2). The old time is in the well as "Was:" struck through. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.html" -%}
+{%- block preheader %}New time: {{ day_text|e }}{% if start_text %}, {{ start_text|e }}{% endif %}.{% if pending and audience != 'host' %} Still waiting for confirmation.{% endif %}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}{% if pending %}A request has moved{% else %}A booking has moved{% endif %}{% elif pending %}Your request has moved{% else %}Your meeting has moved{% endif %}{% endblock -%}
+{%- block people %}{% if audience == 'host' %}{{ booking.event_title|e }} with {{ (invitee.name if invitee else '')|e }} has a new time.{% if pending %} It still needs your answer.{% endif %}{% elif pending %}Your request{% if host_names %} to {{ host_names|e }}{% endif %} has a new time. They still need to accept it. You get an email when they do.{% else %}{{ booking.event_title|e }}{% if host_names %} with {{ host_names|e }}{% endif %} has a new time.{% endif %}{% endblock -%}
+{%- block button %}{% if audience == 'host' %}booking{% elif booking.join_url and not pending %}join{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}{% if pending %}Answer request{% else %}Open booking{% endif %}{% elif booking.join_url and not pending %}Join meeting{% endif %}{% endblock -%}

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// Setup links on the Google and Zoho key forms (Benchpress staff only, like the form itself): the provider console
-// pages where the OAuth client is made, and the setup guide in this repository (docs/INTEGRATIONS.md, sections 2
-// and 3). The Zoho console follows the data centre chosen in the form. Links open in a new tab.
+// Setup links on the Google and Zoho key forms (PR #3; Benchpress staff only, like the form itself): the provider
+// console pages where the OAuth client is made, and the setup guide in this repository (docs/INTEGRATIONS.md,
+// sections 2 and 3). The Zoho console follows the data centre chosen in the form. Each is a UiLink that opens in a
+// new tab and says so to screen readers.
 import { computed } from 'vue'
 import { __ } from '@/i18n'
+import { UiLink } from '@/components/ui'
 
 const props = defineProps<{ provider: string; dc?: string }>()
 
@@ -30,17 +32,9 @@ const links = computed(() =>
 </script>
 
 <template>
-  <nav class="flex flex-wrap gap-x-4 gap-y-1 text-xs" :aria-label="__('Setup links')" :data-testid="'setup-links-' + provider">
-    <a
-      v-for="l in links"
-      :key="l.key"
-      :href="l.href"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="inline-flex items-center gap-1 font-semibold text-primary-strong underline-offset-2 hover:underline focus-visible:shadow-bc-focus focus-visible:outline-none"
-      :data-testid="'setup-link-' + l.key"
-    >
-      {{ l.label }}<span class="lucide-external-link size-3" aria-hidden="true"></span>
-    </a>
+  <nav class="flex flex-wrap gap-x-5 gap-y-1 text-sm" :aria-label="__('Setup links')" :data-testid="'setup-links-' + provider">
+    <UiLink v-for="l in links" :key="l.key" :href="l.href" external standalone class="gap-1" :data-testid="'setup-link-' + l.key">
+      {{ l.label }}<span class="lucide-external-link size-3.5 shrink-0" aria-hidden="true"></span>
+    </UiLink>
   </nav>
 </template>

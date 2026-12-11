@@ -28,7 +28,7 @@
   <a href="https://github.com/frappe/frappe/tree/version-16"><img alt="Frappe v16" src="https://img.shields.io/badge/Frappe-v16-0089FF"></a>
 </p>
 
-Benchpress Scheduler is a booking product in the spirit of Calendly and Nylas Scheduler, built on the [Frappe Framework](https://github.com/frappe/frappe). Hosts and teams publish meeting types, set their hours and share a link. Customers pick a time on a clean, branded page without an account, and get a confirmation with a calendar invite, a video link and links to reschedule or cancel.
+Benchpress Scheduler is a booking product built on the [Frappe Framework](https://github.com/frappe/frappe). Hosts and teams publish meeting types, set their hours and share a link. Customers pick a time on a clean, branded page without an account, and get a confirmation with a calendar invite, a video link and links to reschedule or cancel.
 
 Your bookings, your brand and your customer data stay on your own site, next to the rest of your business data. Hosts never see Frappe's Desk: the app lives at `/scheduler` and the booking pages at `/book`.
 
@@ -128,6 +128,7 @@ All screenshots show invented demo data.
 | [Running in production](docs/OPERATIONS.md) | The production checklist, monitoring, backups, upgrading, rate limits |
 | [Changelog](CHANGELOG.md) | What changed in each version, with upgrade notes |
 | [Development](docs/DEVELOPMENT.md) · [Demo data](docs/DEMO-DATA.md) | Local setup, tests, architecture, roles; the invented demo workspace |
+| [UI standards](docs/UI-STANDARDS.md) | Every interface and email rule with its source link and the check that enforces it; how to add a component |
 
 ## Installation
 
@@ -142,7 +143,7 @@ bench --site your-site.example.com migrate
 Then:
 
 1. As a System Manager, give the first admin the **Scheduler Admin** role (Desk, User, Roles). They sign in at `/login` and land on `/scheduler`.
-2. The admin invites hosts from **People**, sets up **Workspace** and **Branding**, and follows the [user guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin).
+2. The System Manager and the admin do the five steps in [Set up as an administrator first](#set-up-as-an-administrator-first), in that order. The admin then follows the [user guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin).
 
 Before going live, set the site's public address (`host_name`), outgoing mail, at least two workers and the scheduler: [Running in production](docs/OPERATIONS.md) has the checklist, and how to back up and upgrade. The built frontend ships with the app, so no build step is needed. Changes between versions are in the [changelog](CHANGELOG.md). To try it with an invented demo workspace, see [Demo data](docs/DEMO-DATA.md).
 
@@ -154,6 +155,20 @@ Before going live, set the site's public address (`host_name`), outgoing mail, a
 | `0.2.1` | version-16 | 3.14 | 11.8 | 24 |
 | `0.2.0` | version-16 | 3.14 | 11.8 | 24 |
 | `0.1.0` | version-16 | 3.14 | 11.8 | 24 |
+
+## Set up as an administrator first
+
+Once a System Manager has given the first admin the **Scheduler Admin** role (Installation, step 1), the workspace needs five steps, three of them required, before hosts can take bookings. Do them first, in this order. Hosts can then do theirs. An admin's dashboard lists the same steps under **Set up the workspace**. While a step is not done, a host's dashboard says what is missing and what to ask for, for example "Waiting for a Scheduler admin in your workspace to set up email." It never names an admin. On a hosted site, Benchpress support is the System Manager.
+
+| Step | Who | Required | What hosts see until it is done |
+| :-- | :-- | :-- | :-- |
+| 1. Outgoing email account | System Manager (Desk, Email Account, tick Default Outgoing) | Yes | "Waiting for your admin": no confirmations, reminders or invitations are sent. People can still book, and the emails that wait go out once email works. |
+| 2. Google or Zoho keys | System Manager (Integrations page) | No | Google and Zoho show Not configured, so hosts cannot connect those calendars. Jitsi video links work without keys. |
+| 3. Branding: name, logo, colour | Scheduler Admin (Branding) | Yes | Booking pages and emails show the default name, Benchpress Scheduler, and the default colour. |
+| 4. People: invite hosts | Scheduler Admin (People) | Yes | Nobody can be booked. Each person you invite gets an email to set a password. |
+| 5. Teams | Scheduler Admin (Teams) | No | Only one-on-one and group event types. Round robin and collective event types need a team. |
+
+Then each host signs in from their invitation email and does their own steps, listed under **Get ready** on their dashboard: their profile (name, photo and time zone, in Settings), their weekly hours (Availability), their calendar (Integrations, once step 2 is done), an event type (Event types), and sharing their link. People book on that link without signing in. An admin who takes bookings too uses **Make me a host** in Settings, then does the same steps.
 
 ## Integrations
 

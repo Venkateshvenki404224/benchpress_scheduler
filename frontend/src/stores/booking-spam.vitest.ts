@@ -67,7 +67,7 @@ describe('booking form spam checks', () => {
     event = { form_stamp: '', min_fill_seconds: 2, captcha_site_key: '1x00000000000000000000AA' }
     const s = await ready()
     expect(await s.submit('')).toBe(false)
-    expect(s.fieldErrors.captcha).toBe('Please complete the check, then confirm again.')
+    expect(s.fieldErrors.captcha).toBe('Complete the check, then confirm again.')
     expect(posted.length).toBe(0)
     s.captcha = 'XXXX.DUMMY.TOKEN.XXXX'
     const round = s.captchaRound

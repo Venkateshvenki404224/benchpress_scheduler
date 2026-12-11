@@ -1,0 +1,1 @@
+{ "exceptions": [ { "id": "a", "elements": ["table"], "files": ["src/components/ui/UiTable.vue"], "what": "table", "reason": "fixture" } ] }

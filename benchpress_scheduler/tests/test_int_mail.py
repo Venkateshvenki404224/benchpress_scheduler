@@ -520,7 +520,7 @@ class TestSendAtOnce(MailCase):
 		self.assertTrue(names)
 		for n in names:
 			row = frappe.db.get_value("Scheduler Job", n, ["status", "reason", "response_excerpt"], as_dict=True)
-			self.assertEqual((row.status, row.reason), ("Sent", "sent"), n)
+			self.assertEqual((row.status, row.reason), ("Sent", "The email server took this email."), n)
 			queue = row.response_excerpt.removeprefix(delivery.QUEUE_PREFIX)
 			self.assertEqual(frappe.db.get_value("Email Queue", queue, "status"), "Sent")
 			self.assertEqual(frappe.db.count("__Auth", {"doctype": "Scheduler Job", "name": n}), 0)  # token dropped
@@ -558,7 +558,7 @@ class TestRecipientLimit(MailCase):
 			jobs = self.send(doc, "created", TOKEN)
 		self.assertEqual({r for x in self.queued(doc) for r in x.to}, {H1})  # the host still hears about it
 		reasons = [frappe.db.get_value("Scheduler Job", n, "reason") for n in jobs]
-		self.assertIn("recipient limit: 10 booking mails to this address in 24 hours", reasons)
+		self.assertIn("Recipient limit reached: 10 booking emails to this address in 24 hours.", reasons)
 		# cancelled mail (sent when a host or the guest cancels) is not limited
 		with mock.patch.object(mail, "recipient_mails_today", return_value=99):
 			self.send(doc, "cancelled")

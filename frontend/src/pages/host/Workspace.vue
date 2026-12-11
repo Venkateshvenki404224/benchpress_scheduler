@@ -1,12 +1,32 @@
 <script setup lang="ts">
-// Workspace (admin, plan 4.1 T-36): defaults for the whole site (zone, week start, time format, notice, window),
-// booking-page privacy and consent, the "Powered by" line, allowed websites (embedding), and (System Managers on demo sites only) the demo data
-// panel. The server validates again; hosts get the Not allowed screen from the router and 403 from the API.
-import { computed, onMounted, ref } from 'vue'
+// Workspace (admin; ux spec 44 section 6.13, plan 40 S-15): defaults for the whole site in one UiForm, one column.
+// Panels: Booking pages (week start, time format, default zone), Defaults for new event types (notice, window), What
+// invitees see (consent, privacy address, Powered by), Allowed websites (embedding), and (System Managers on demo
+// sites only) Demo data, whose reset asks first through UiAlertDialog (section 9, row 13). The subtitle is the
+// one-line admin note (ADM-06). "Save" at the end with "Saved" beside it (workspace-saved), no toast. Errors show by
+// their field (UiForm), typed values stay. The server validates again; hosts get /forbidden from the router and 403
+// from the API (the forbidden state). The six states go through UiDataState.
+import { computed, onMounted, ref, watch } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
-import StateMessage from '@/components/common/StateMessage.vue'
-import { UiButton, UiCheckbox, UiCombobox, UiDialog, UiInput, UiPanel, UiSelect, UiSwitch, UiTabs } from '@/components/ui'
-import { __ } from '@/i18n'
+import {
+  UiAlertDialog,
+  UiButton,
+  UiCheckbox,
+  UiCombobox,
+  UiDataState,
+  UiField,
+  UiForm,
+  UiInput,
+  UiPanel,
+  UiRadioGroup,
+  UiSelect,
+  UiSkeleton,
+  UiSwitch,
+  UiTextarea,
+  UiVisuallyHidden,
+  stateOf,
+} from '@/components/ui'
+import { __, plural } from '@/i18n'
 import { api, ApiError, schedFetcher } from '@/api'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
@@ -38,9 +58,13 @@ const DEFAULTS: Form = {
 
 const loading = ref(true)
 const loadError = ref<unknown>(null)
-const form = ref<Form>({ ...DEFAULTS })
+const form = ref<Form | null>(null)
+const loaded = ref<Form | null>(null)
 const errors = ref<Partial<Record<keyof Form, string>>>({})
+const saveError = ref<unknown>(null)
 const saving = ref(false)
+const status = ref<'idle' | 'saved' | 'error'>('idle')
+const state = computed(() => stateOf({ loading: loading.value, data: form.value, error: loadError.value }))
 
 function normalise(r: Record<string, any> | null | undefined): Form {
   const x = r || {}
@@ -63,6 +87,8 @@ async function load() {
   loadError.value = null
   try {
     form.value = normalise(await api.get('admin.get_settings'))
+    loaded.value = { ...form.value }
+    status.value = 'idle'
   } catch (e) {
     loadError.value = e
   } finally {
@@ -71,11 +97,19 @@ async function load() {
 }
 onMounted(load)
 
+const dirty = computed(() => !!form.value && !!loaded.value && (Object.keys(DEFAULTS) as (keyof Form)[]).some((k) => String(form.value![k]) !== String(loaded.value![k])))
+watch(
+  form,
+  () => {
+    if (status.value !== 'idle' && dirty.value) status.value = 'idle'
+  },
+  { deep: true },
+)
+
 const ORIGIN = /^https?:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/i
 const originLines = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
 
-function validate(): boolean {
-  const f = form.value
+function validate(f: Form): Partial<Record<keyof Form, string>> {
   const e: Partial<Record<keyof Form, string>> = {}
   if (!f.default_timezone) e.default_timezone = __('Choose a time zone.')
   if (!/^\d{1,6}$/.test(f.default_min_notice_minutes.trim())) e.default_min_notice_minutes = __('Enter a whole number of minutes, 0 or more.')
@@ -83,17 +117,20 @@ function validate(): boolean {
   const url = f.privacy_policy_url.trim()
   if (url && !/^https:\/\/[^\s/]+\.[^\s/]+\S*$/i.test(url)) e.privacy_policy_url = __('Enter a full address starting with https://')
   const bad = originLines(f.embed_allowed_origins).find((o) => !ORIGIN.test(o))
-  if (bad) e.embed_allowed_origins = __('"{0}" is not a website address. Use one per line, like https://example.com (no path).', [bad])
-  errors.value = e
-  return Object.keys(e).length === 0
+  if (bad) e.embed_allowed_origins = __('{0} is not a website address. Use one per line, like https://example.com (no path).', [bad])
+  return e
 }
+const fieldErrorCount = computed(() => Object.keys(errors.value).length)
 
 async function save() {
-  if (!validate()) {
-    toast.error(__('Not saved. Fix the highlighted fields.'))
+  const f = form.value
+  if (!f) return
+  saveError.value = null
+  errors.value = validate(f)
+  if (fieldErrorCount.value) {
+    status.value = 'error'
     return
   }
-  const f = form.value
   saving.value = true
   try {
     const saved = await api.post('admin.save_settings', {
@@ -109,43 +146,63 @@ async function save() {
         embed_allowed_origins: originLines(f.embed_allowed_origins).join('\n'),
       },
     })
-    if (saved && typeof saved === 'object') form.value = normalise({ ...f, ...saved, show_powered_by: saved.show_powered_by ?? (f.show_powered_by ? 1 : 0), time_format: saved.time_format ?? f.time_format })
-    toast.success(__('Workspace settings saved'))
+    if (saved && typeof saved === 'object')
+      form.value = normalise({ ...f, ...saved, show_powered_by: saved.show_powered_by ?? (f.show_powered_by ? 1 : 0), time_format: saved.time_format ?? f.time_format })
+    loaded.value = { ...form.value! }
+    status.value = 'saved'
   } catch (e: any) {
     const fields = e instanceof ApiError ? e.data?.fields : null
-    if (fields && typeof fields === 'object') errors.value = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, String(v)]))
-    toast.error(__('Not saved. {0}', [errorMessage(e)]))
+    if (fields && typeof fields === 'object' && !Array.isArray(fields)) errors.value = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, String(v)]))
+    else saveError.value = e
+    status.value = 'error'
   } finally {
     saving.value = false
   }
 }
+const notSaved = computed(() =>
+  fieldErrorCount.value || (saveError.value instanceof ApiError && Array.isArray(saveError.value.data?.fields) && saveError.value.data.fields.length)
+    ? __('Not saved. Fix the fields marked above.')
+    : __('Not saved. {0}', [errorMessage(saveError.value)]),
+)
+const summaryTitle = computed(() => plural(fieldErrorCount.value || 1, 'Not saved: {0} field needs a change', 'Not saved: {0} fields need a change'))
 
-const formatTabs = computed(() => [
+const formatOptions = computed(() => [
   { value: '12 h', label: __('12 hour') },
   { value: '24 h', label: __('24 hour') },
 ])
 const weekOptions = computed(() => [
   { value: 'Monday', label: __('Monday') },
-  { value: 'Sunday', label: __('Sunday') },
   { value: 'Saturday', label: __('Saturday') },
+  { value: 'Sunday', label: __('Sunday') },
 ])
-const set = <K extends keyof Form>(k: K, v: Form[K]) => (form.value = { ...form.value, [k]: v })
+const zoneHelp = () =>
+  __('For booking pages, emails to invitees, and hosts who have not chosen their own.') +
+  ' ' +
+  __('Decides what “today” is on the Dashboard, Bookings and Reports for a signed-in person who has no host profile. Hosts and invitees always use their own time zone.')
+const set = <K extends keyof Form>(k: K, v: Form[K]) => form.value && (form.value = { ...form.value, [k]: v })
 
 // Demo data panel: Benchpress staff only (a demo site and a System Manager, decided by the server's demo_allowed).
 const showDemo = computed(() => session.demoAllowed && isSystemManager())
 const confirmOpen = ref(false)
 const withBranding = ref(false)
 const resetting = ref(false)
+const resetError = ref('')
+function askReset() {
+  resetError.value = ''
+  confirmOpen.value = true
+}
 async function resetDemo() {
   resetting.value = true
+  resetError.value = ''
   try {
     await schedFetcher({ url: 'benchpress_scheduler.demo.load.reset', method: 'POST', params: { with_branding: withBranding.value } })
     confirmOpen.value = false
+    // Kept (ux spec 44 section 10, row 31): the reset changes data on other screens; nothing here shows it.
     toast.success(__('Demo data reset'))
     if (withBranding.value) window.setTimeout(() => window.location.reload(), 800)
     else load()
   } catch (e) {
-    toast.error(__('Could not reset. {0}', [errorMessage(e)]))
+    resetError.value = __('Could not reset. {0}', [errorMessage(e)])
   } finally {
     resetting.value = false
   }
@@ -154,65 +211,176 @@ async function resetDemo() {
 
 <template>
   <div data-testid="page-workspace">
-    <PageHeader :title="__('Workspace')" :subtitle="__('Settings for the whole workspace')">
-      <template #actions>
-        <UiButton variant="primary" :label="__('Save')" :loading="saving" :disabled="loading || !!loadError" data-testid="save-workspace" @click="save" />
+    <PageHeader :title="__('General')" :subtitle="__('You set this up for the whole workspace. Hosts start from these defaults.')" />
+
+    <UiDataState :state="state" :label="__('Workspace settings')" data-testid="workspace-state" @retry="load">
+      <template #loading>
+        <UiVisuallyHidden>{{ __('Loading {0}', [__('Workspace')]) }}</UiVisuallyHidden>
+        <div class="grid max-w-[45rem] gap-6" aria-hidden="true">
+          <UiSkeleton v-for="n in 4" :key="n" :rows="1" height="h-36" :delay="1000" :announce="false" />
+        </div>
       </template>
-    </PageHeader>
-    <StateMessage v-if="loading" state="loading" :rows="6" />
-    <StateMessage v-else-if="loadError" state="error" :error="loadError" @retry="load" />
-    <div v-else class="grid max-w-3xl gap-4">
-      <UiPanel :title="__('Time')">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UiCombobox :model-value="form.default_timezone" :options="zoneOptions(form.default_timezone)" :label="__('Default time zone')" :clearable="false" :help="__('Decides what “today” is on the Dashboard, Bookings and Reports for a signed-in person who has no host profile. Hosts and invitees always use their own time zone.')" :error="errors.default_timezone" data-testid="f-timezone" @update:model-value="(v) => v && set('default_timezone', String(v))" />
-          <UiSelect :model-value="form.week_start" :options="weekOptions" :label="__('Week starts on')" :help="__('The first day of the week on booking pages, in weekly hours and in weekly booking limits.')" data-testid="f-week-start" @update:model-value="(v) => set('week_start', String(v))" />
-          <div>
-            <span class="form-label">{{ __('Time format') }}</span>
-            <UiTabs :model-value="form.time_format" :tabs="formatTabs" variant="segmented" :ariaLabel="__('Time format')" data-testid="f-time-format" @update:model-value="(v) => set('time_format', String(v) as Form['time_format'])" />
-            <p class="form-help">{{ __('For booking pages, emails to invitees, and hosts who have not chosen their own.') }}</p>
+
+      <UiForm
+        v-if="form"
+        :errors="errors"
+        :server-error="saveError"
+        :summary-title="summaryTitle"
+        class="grid max-w-[45rem] gap-6"
+        data-testid="workspace-form"
+        @submit="save"
+      >
+        <UiPanel :title="__('Booking pages')">
+          <div class="grid gap-5">
+            <div class="grid gap-5 sm:grid-cols-2">
+              <UiSelect
+                :model-value="form.week_start"
+                :options="weekOptions"
+                :label="__('Week starts on')"
+                :help="__('The first day of the week on booking pages, in weekly hours and in weekly booking limits.')"
+                data-testid="f-week-start"
+                @update:model-value="(v) => set('week_start', String(v))"
+              />
+              <UiRadioGroup
+                :model-value="form.time_format"
+                :options="formatOptions"
+                :label="__('Time format')"
+                orientation="horizontal"
+                name="time_format"
+                data-testid="f-time-format"
+                @update:model-value="(v: string) => set('time_format', v as Form['time_format'])"
+              />
+            </div>
+            <UiCombobox
+              :model-value="form.default_timezone"
+              :options="zoneOptions(form.default_timezone)"
+              :label="__('Default time zone')"
+              :clearable="false"
+              :help="zoneHelp()"
+              :error="errors.default_timezone"
+              data-testid="f-timezone"
+              @update:model-value="(v) => v && set('default_timezone', String(v))"
+            />
           </div>
-        </div>
-      </UiPanel>
+        </UiPanel>
 
-      <UiPanel :title="__('Booking rules')" :subtitle="__('Defaults for new event types')">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UiInput :model-value="form.default_min_notice_minutes" :label="__('Minimum notice')" suffix="min" inputmode="numeric" :help="__('How long before a start time people can still book.')" :error="errors.default_min_notice_minutes" data-testid="f-notice" @update:model-value="set('default_min_notice_minutes', $event)" />
-          <UiInput :model-value="form.default_window_days" :label="__('Booking window')" suffix="days" inputmode="numeric" :help="__('How far ahead people can book.')" :error="errors.default_window_days" data-testid="f-window" @update:model-value="set('default_window_days', $event)" />
-        </div>
-      </UiPanel>
-
-      <UiPanel :title="__('Booking pages')" :subtitle="__('What invitees see')">
-        <div class="grid gap-4">
-          <UiInput :model-value="form.privacy_policy_url" :label="__('Privacy policy address')" type="url" inputmode="url" placeholder="https://example.com/privacy" :error="errors.privacy_policy_url" data-testid="f-privacy" @update:model-value="set('privacy_policy_url', $event)" />
-          <div :class="errors.consent_text ? 'has-error' : ''">
-            <label for="ws-consent" class="form-label">{{ __('Consent text') }}</label>
-            <textarea id="ws-consent" :value="form.consent_text" rows="3" maxlength="500" class="form-input" data-testid="f-consent" @input="set('consent_text', ($event.target as HTMLTextAreaElement).value)"></textarea>
-            <p class="form-help">{{ __('When filled in, invitees must tick a box with this text before they book.') }}</p>
-            <p v-if="errors.consent_text" class="form-error">{{ errors.consent_text }}</p>
+        <UiPanel :title="__('Defaults for new event types')">
+          <div class="grid gap-5 sm:grid-cols-2">
+            <UiInput
+              :model-value="form.default_min_notice_minutes"
+              name="default_min_notice_minutes"
+              :label="__('Minimum notice')"
+              :suffix="__('min')"
+              inputmode="numeric"
+              class="tabular-nums"
+              :help="__('How long before a start time people can still book.')"
+              data-testid="f-notice"
+              @update:model-value="set('default_min_notice_minutes', $event)"
+            />
+            <UiInput
+              :model-value="form.default_window_days"
+              name="default_window_days"
+              :label="__('Booking window')"
+              :suffix="__('days')"
+              inputmode="numeric"
+              class="tabular-nums"
+              :help="__('How far ahead people can book.')"
+              data-testid="f-window"
+              @update:model-value="set('default_window_days', $event)"
+            />
           </div>
-          <UiSwitch :model-value="form.show_powered_by" :label="__('Show “Powered by Benchpress Scheduler”')" :help="__('A small line at the bottom of booking pages.')" data-testid="f-powered" @update:model-value="(v) => set('show_powered_by', v)" />
-          <div :class="errors.embed_allowed_origins ? 'has-error' : ''">
-            <label for="ws-origins" class="form-label">{{ __('Allowed websites') }}</label>
-            <textarea id="ws-origins" :value="form.embed_allowed_origins" rows="3" spellcheck="false" autocapitalize="none" placeholder="https://www.example.com" class="form-input font-mono text-sm" data-testid="f-origins" @input="set('embed_allowed_origins', ($event.target as HTMLTextAreaElement).value)"></textarea>
-            <p class="form-help" data-testid="origins-help">{{ __('One website per line, like https://www.example.com.') }} {{ __('Only these sites may show your booking page inside their own pages. Empty means no other site can.') }}</p>
-            <p v-if="errors.embed_allowed_origins" class="form-error" data-testid="origins-error">{{ errors.embed_allowed_origins }}</p>
+        </UiPanel>
+
+        <UiPanel :title="__('What invitees see')">
+          <div class="grid gap-5">
+            <UiTextarea
+              :model-value="form!.consent_text"
+              name="consent_text"
+              :label="__('Consent text')"
+              optional
+              :rows="3"
+              maxlength="500"
+              :help="__('When filled in, invitees must tick a box with this text before they book.')"
+              data-testid="f-consent"
+              @update:model-value="set('consent_text', $event)"
+            />
+            <UiInput
+              :model-value="form!.privacy_policy_url"
+              name="privacy_policy_url"
+              :label="__('Privacy policy address')"
+              optional
+              inputmode="url"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="https://example.com/privacy"
+              :help="__('A small line at the bottom of booking pages.')"
+              data-testid="f-privacy"
+              @update:model-value="set('privacy_policy_url', $event)"
+            />
+            <UiSwitch
+              :model-value="form!.show_powered_by"
+              :label="__('Show Powered by Benchpress Scheduler')"
+              data-testid="f-powered"
+              @update:model-value="(v) => set('show_powered_by', v)"
+            />
           </div>
+        </UiPanel>
+
+        <!-- 47 host 8: a card title like its three siblings; the field under it is the address list. -->
+        <UiPanel :title="__('Allowed websites')">
+          <UiField :label="__('Website addresses')" name="embed_allowed_origins" testid="origins" :help="__('One website per line, like https://www.example.com.')">
+            <p id="origins-help" class="text-sm text-ink-2" data-testid="origins-help">
+              {{ __('Only these sites may show your booking page inside their own pages. Empty means no other site can.') }}
+            </p>
+            <UiTextarea
+              :model-value="form!.embed_allowed_origins"
+              :rows="3"
+              spellcheck="false"
+              autocapitalize="none"
+              placeholder="https://www.example.com"
+              class="font-mono"
+              aria-describedby="origins-help"
+              data-testid="f-origins"
+              @update:model-value="set('embed_allowed_origins', $event)"
+            />
+          </UiField>
+        </UiPanel>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <UiButton type="submit" variant="primary" :label="__('Save')" :loading="saving" data-testid="save-workspace" />
+          <p role="status" aria-live="polite" class="min-w-0 text-sm" data-testid="workspace-status">
+            <span v-if="saving" class="sr-only">{{ __('Saving') }}</span>
+            <span v-else-if="status === 'saved'" class="inline-flex items-center gap-1.5 text-ink-2" data-testid="workspace-saved"
+              ><span class="lucide-check size-4 shrink-0 text-ok" aria-hidden="true"></span>{{ __('Saved') }}</span
+            >
+            <span v-else-if="status === 'error'" class="inline-flex items-start gap-1.5 font-medium text-danger" data-testid="workspace-not-saved"
+              ><span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span>{{ notSaved }}</span
+            >
+            <span v-else-if="dirty" class="text-ink-2" data-testid="workspace-unsaved">{{ __('Unsaved changes') }}</span>
+          </p>
         </div>
-      </UiPanel>
 
-      <UiPanel v-if="showDemo" :title="__('Demo data')" :subtitle="__('Only on demo sites')" data-testid="demo-panel">
-        <p class="text-sm text-ink-muted">{{ __('Remove the invented demo hosts, event types and bookings and load them again. Real data is not touched.') }}</p>
-        <div class="mt-3"><UiButton variant="outline" icon="lucide-rotate-ccw" :label="__('Reset demo data')" data-testid="demo-reset" @click="confirmOpen = true" /></div>
-      </UiPanel>
-    </div>
+        <UiPanel v-if="showDemo" :title="__('Demo data')" :subtitle="__('Only on demo sites')" data-testid="demo-panel">
+          <p class="text-sm text-ink-2">{{ __('Remove the invented demo hosts, event types and bookings and load them again. Real data is not touched.') }}</p>
+          <div class="mt-4"><UiButton variant="danger" icon="lucide-rotate-ccw" :label="__('Reset demo data')" data-testid="demo-reset" @click="askReset" /></div>
+        </UiPanel>
+      </UiForm>
+    </UiDataState>
 
-    <UiDialog v-model:open="confirmOpen" :title="__('Reset demo data?')" role="alertdialog" tone="warning" icon="lucide-rotate-ccw" size="sm" data-testid="demo-dialog">
-      <p class="text-sm text-ink-muted">{{ __('The demo hosts, event types and bookings are removed and loaded again. Demo sign-ins stay.') }}</p>
-      <div class="mt-3"><UiCheckbox v-model="withBranding" :label="__('Also reset the branding to Demo Co')" data-testid="demo-with-branding" /></div>
-      <template #actions>
-        <button type="button" class="btn btn-outline" @click="confirmOpen = false">{{ __('Cancel') }}</button>
-        <UiButton variant="primary" :label="__('Reset')" :loading="resetting" data-testid="demo-confirm" @click="resetDemo" />
-      </template>
-    </UiDialog>
+    <UiAlertDialog
+      v-model:open="confirmOpen"
+      :title="__('Reset demo data?')"
+      :description="__('The invented demo hosts, event types and bookings are removed and loaded again. Real data and demo sign-ins stay.')"
+      :confirm-label="__('Reset demo data')"
+      :cancel-label="__('Keep current data')"
+      :loading="resetting"
+      confirm-testid="demo-confirm"
+      cancel-testid="demo-keep"
+      data-testid="demo-dialog"
+      @confirm="resetDemo"
+    >
+      <UiCheckbox v-model="withBranding" :label="__('Also reset the branding to Demo Co')" data-testid="demo-with-branding" />
+      <p v-if="resetError" role="alert" class="mt-3 text-sm font-medium text-danger" data-testid="demo-error">{{ resetError }}</p>
+    </UiAlertDialog>
   </div>
 </template>

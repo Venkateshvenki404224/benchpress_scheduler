@@ -1,1 +1,0 @@
-import{_ as e,a}from"./StateScreens.vue_vue_type_script_setup_true_lang-Bv0Vg4qe.js";import{d as o,o as t,x as n,w as s,g as _}from"./index-vrjL74bg.js";const p=o({__name:"GuestHome",setup(r){return(c,m)=>(t(),n(a,null,{default:s(()=>[_(e,{kind:"notfound"})]),_:1}))}});export{p as default};

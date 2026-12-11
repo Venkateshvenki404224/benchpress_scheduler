@@ -41,6 +41,29 @@ USERS = {
 }
 USER_EMAILS = tuple(v[0] for v in USERS.values())
 
+# T-20 (plan §6.2): the people the demo story (step 5) and the timing run T7 invite through People. They are not
+# demo rows (the admin's invite makes them), so `reset` deletes these users and their host rows by address and
+# every rehearsal starts clean. None of them is ever one of the four core users above.
+STORY_INVITES = (
+	"demo.host4@" + DOMAIN,
+	"demo.invite1@" + DOMAIN,
+	"demo.invite2@" + DOMAIN,
+	"demo.invite3@" + DOMAIN,
+)
+STORY_HOST_NAME = "Demo Host Four"
+# Where the demo logos live: the shipped assets, and uploads of a demo logo file (story step 3 uploads
+# demo-logo-story.png, which Frappe stores as /files/demo-logo-story*.png). `default_branding` reads these.
+DEMO_LOGO_FILE_PREFIX = "demo-logo"
+DEMO_LOGO_URL_PREFIXES = (
+	"/assets/benchpress_scheduler/demo/",
+	"/files/" + DEMO_LOGO_FILE_PREFIX,
+	"/private/files/" + DEMO_LOGO_FILE_PREFIX,
+)
+# `reset` stamps User.last_login of the four core users at this invented time, so People shows them as signed in
+# and only a new invite reads "Invited, not signed in yet".
+LAST_LOGIN_DAYS_BEFORE = 7
+LAST_LOGIN_UTC_TIME = "09:00"
+
 # Weekly hours in the host's own zone. Host 2 has a 13:00 to 14:00 gap.
 HOURS = {
 	"default": (("09:00:00", "17:00:00"),),
@@ -55,7 +78,10 @@ EVENT_TYPES = {
 		"location_type": "Jitsi", "description": "A short call to get to know each other.", "color": "#0F766E"},
 	"support": {"owner": "team", "title": "Support call", "slug": "support-call", "kind": "Round robin", "duration_minutes": 30,
 		"location_type": "Jitsi", "hosts": (("host1", "Rotating"), ("host2", "Rotating"), ("host3", "Rotating")),
-		"description": "Answered by the next host in turn.", "color": "#00AB55"},
+		"description": "Answered by the next host in turn.", "color": "#00AB55", "assignment_method": "Round Robin",
+		# assignment rules plan §7 (A-07): optional, so a booking without it still goes to the next host in turn
+		"questions": ({"key": "product", "label": "Which product is this about?", "type": "dropdown", "required": 0,
+			"options": ("Hardware", "Software", "Billing")},)},
 	"interview": {"owner": "team", "title": "Team interview", "slug": "team-interview", "kind": "Collective", "duration_minutes": 30,
 		"location_type": "Jitsi", "hosts": (("host1", "Fixed"), ("host2", "Fixed")),
 		"description": "Two hosts join the same call.", "color": "#805DCA"},
@@ -65,6 +91,15 @@ EVENT_TYPES = {
 		"duration_minutes": 45, "requires_confirmation": 1, "location_type": "Jitsi",
 		"description": "The host confirms each request.", "color": "#E7515A"},
 }
+
+# Assignment rules plan §7 (A-07): one rule on the round robin "Support call". Bookings that answer Hardware take
+# turns between Demo Host Two and Demo Host Three; any other answer (or none) falls back to the event type's own
+# Round Robin over its three rotating hosts. `days` empty = every day. `reset` deletes and makes it again, so its
+# pointer (`last_host`) and the event type's (`rr_last_host`) start empty after every reset.
+ASSIGNMENT_RULES = (
+	{"title": "Hardware questions", "rule": "Round Robin", "priority": 10, "event_types": ("support",),
+	 "question_key": "product", "answer_values": ("Hardware",), "days": (), "hosts": ("host2", "host3")},
+)
 
 # Invitees. Order matters: invitee1 .. invitee9.
 def invitee(n: int) -> tuple[str, str]:
@@ -87,6 +122,12 @@ def previous_working_day(today: date, back: int) -> date:
 		if d.weekday() < 5:
 			back -= 1
 	return d
+
+
+def last_login_utc(today: date) -> datetime:
+	"""The invented last sign-in of the core users: the demo day minus 7 days, 09:00 UTC, as naive UTC."""
+	h, m = (int(x) for x in LAST_LOGIN_UTC_TIME.split(":"))
+	return datetime.combine(next_working_day(today) - timedelta(days=LAST_LOGIN_DAYS_BEFORE), time(h, m))
 
 
 def local_to_utc(day: date, hhmm: str, zone: str) -> datetime:

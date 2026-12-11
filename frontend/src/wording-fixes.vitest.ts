@@ -48,14 +48,16 @@ describe('time zone names', () => {
 const card = (o: Partial<Card> = {}): Card => ({ provider: 'google', scope: 'workspace', parts: ['calendar'], state: 'not_configured', account_label: '', verified_at: null, reason: '', redirect_uris: ['https://x/y'], dc: '', notes: 'Not yet verified live with a real Google account.', ...o })
 
 describe('plain Google / Zoho card for a Scheduler Admin', () => {
-  it('says Not connected and the onboarding sentence, never keys', () => {
-    expect(plainBadge(card()).label).toBe('Not connected')
-    expect(plainLine(card())).toBe('Benchpress connects this with you during onboarding.')
-    expect(plainLine(card({ provider: 'zoho', state: 'not_connected' }))).toBe('Sign in to link your Zoho account.')
+  // T-35: ux spec 44 §3 (Google and Zoho cards, admin who is not a System Manager) replaced the onboarding sentence:
+  // the admin now reads "Not configured" and who adds the keys. Only that line may say "keys"; it still names nobody.
+  it('says Not configured and who adds the keys, never developer words', () => {
+    expect(plainBadge(card()).label).toBe('Not configured')
+    expect(plainLine(card())).toBe('A System Manager adds these keys (Benchpress support on a hosted site). Until then hosts see Not configured.')
+    expect(plainLine(card({ provider: 'zoho', state: 'not_connected' }))).toBe("You sign in on Zoho's page, then come back here.")
     expect(plainLine(card({ state: 'not_connected' }))).toBe('Each host connects their own Google account on this page.')
     expect(plainBadge(card({ state: 'connected' })).label).toBe(badgeOf('connected').label)
     for (const s of ['not_configured', 'not_connected', 'connected', 'error', 'needs_reauth']) {
-      expect(plainLine(card({ state: s }))).not.toMatch(/key|client|OAuth|redirect|verified/i)
+      expect(plainLine(card({ state: s }))).not.toMatch(s === 'not_configured' ? /client|OAuth|redirect|verified/i : /key|client|OAuth|redirect|verified/i)
     }
   })
   it('a host reads no developer words either', () => {

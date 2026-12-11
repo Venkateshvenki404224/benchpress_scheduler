@@ -18,10 +18,11 @@ from frappe.utils import get_url
 
 from benchpress_scheduler.engine.validation import utcnow
 from benchpress_scheduler.integrations.base import ProviderError, log_error_redacted
+from benchpress_scheduler.notify.tokens import mail_tokens
 
 CONNECTION = "Scheduler Connection"
 BROKEN = ("Needs reauth", "Error")
-TEMPLATE = "benchpress_scheduler/notify/templates/calendar_reconnect.html"
+KIND = "calendar_reconnect"
 CHECK_JOB_ID = "sched-connection-check"
 
 
@@ -87,20 +88,28 @@ def _mail_host(name: str, now) -> bool:
 		frappe.db.rollback()  # email is not set up: try again on a later run
 		return False
 	mail._lang()
-	html = frappe.render_template(
-		TEMPLATE,
-		{
-			"brand": mail._brand(mail._settings()),
-			"host_name": mail.clean_text(host.display_name, 100),
-			"provider": conn.provider,
-			"integrations_url": get_url("/scheduler/integrations"),
-		},
-	)
+	subject = f"Connect your {conn.provider} account again"
+	ctx = {
+		"audience": "host",
+		"kind": KIND,
+		"lang": frappe.local.lang or "en",
+		"tok": mail_tokens(),
+		# a mail to the host alone: no "Powered by" line (ux spec §8.2 E-06)
+		"brand": {**mail._brand(mail._settings()), "show_powered_by": False},
+		"subject": subject,
+		"host_name": mail.clean_text(host.display_name, 100),
+		"provider": conn.provider,
+		"integrations_url": get_url("/scheduler/integrations"),
+	}
+	html = mail.render(KIND, ctx)
 	frappe.sendmail(
 		recipients=[address],
 		sender=sender,
-		subject=f"Connect your {conn.provider} account again",
+		subject=subject,
 		message=html,
+		content=html,
+		template=mail.template_name(KIND),
+		args=ctx,
 		reference_doctype=CONNECTION,
 		reference_name=name,
 		add_unsubscribe_link=0,

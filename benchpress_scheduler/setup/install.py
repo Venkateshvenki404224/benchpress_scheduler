@@ -4,6 +4,7 @@ and again on every migrate. Roles and defaults are created in code, never as fix
 import frappe
 
 from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE
+from benchpress_scheduler.notify.brand import DEFAULT_ACCENT, DEFAULT_PRIMARY
 
 ROLES = (HOST_ROLE, ADMIN_ROLE)
 
@@ -21,6 +22,7 @@ def _run():
 	ensure_roles()
 	ensure_system_defaults()
 	ensure_singles(site_zone)
+	move_untouched_default_accent()
 	sync_host_starts()
 	ensure_indexes()
 	frappe.db.commit()  # nosemgrep: install hook must persist before migrate continues
@@ -87,13 +89,24 @@ SETTINGS_DEFAULTS = {
 	"log_retention_days": 90,
 }
 
-# Plan §2.2 and docs/45-design-notes.md §8
+# Plan §2.2 and docs/45-design-notes.md §8. The colours come from design/brand-defaults.json (plan 40 D-18).
 BRANDING_DEFAULTS = {
+	"organisation_name": "Benchpress Scheduler",
+	"short_name": "Scheduler",
+	"primary_color": DEFAULT_PRIMARY,
+	"accent_color": DEFAULT_ACCENT,
+}
+
+# The install defaults before the redesign (plan 40 D-18), which are also the field defaults of
+# scheduler_branding.json that Frappe's init_singles stores on a fresh install (D-22 keeps them there).
+# This is the one place the old colour is named: `move_untouched_default_accent` compares against it.
+OLD_DEFAULTS = {
 	"organisation_name": "Benchpress Scheduler",
 	"short_name": "Scheduler",
 	"primary_color": "#0F766E",
 	"accent_color": "#3D9C94",
 }
+_LOGO_FIELDS = ("logo", "logo_dark", "favicon")
 
 # Search indexes of plan §2.5 that Frappe cannot express in the DocType JSON (composite).
 # Single-column ones are `search_index` on the field. Tables that do not exist yet (sdev's
@@ -150,6 +163,39 @@ def ensure_singles(site_zone=_UNSET):
 		site_zone = frappe.db.get_single_value("System Settings", "time_zone")
 	_ensure_single("Scheduler Settings", {**SETTINGS_DEFAULTS, "default_timezone": site_zone or FALLBACK_ZONE})
 	_ensure_single("Scheduler Branding", BRANDING_DEFAULTS)
+
+
+def branding_untouched(row: dict) -> bool:
+	"""True when nobody has changed the Branding record: the name, short name and both colours are exactly the old
+	install defaults and no logo (light or dark) or favicon is set. Colours compare without case."""
+	for key, old in OLD_DEFAULTS.items():
+		value = str(row.get(key) or "").strip()
+		if key.endswith("_color"):
+			value, old = value.upper(), old.upper()
+		if value != old:
+			return False
+	return not any(str(row.get(key) or "").strip() for key in _LOGO_FIELDS)
+
+
+def move_untouched_default_accent() -> bool:
+	"""Give an untouched Branding record the new default colours of design/brand-defaults.json (plan 40 D-18).
+
+	Runs from the `default_accent_untouched` patch (existing sites) and from `_run()` (after_install and
+	after_migrate), because on a fresh install Frappe stores the DocType JSON defaults before after_install and
+	patches do not run there. A record anybody named, recoloured or gave a logo is left as it is, so a tenant keeps
+	the colour they saved. Safe to run any number of times. Returns True when it moved the record."""
+	if not frappe.db.exists("DocType", "Scheduler Branding"):
+		return False
+	row = frappe.db.get_singles_dict("Scheduler Branding") or {}
+	if not branding_untouched(row):
+		return False
+	frappe.db.set_single_value(
+		"Scheduler Branding", {"primary_color": DEFAULT_PRIMARY, "accent_color": DEFAULT_ACCENT}
+	)
+	from benchpress_scheduler.branding import clear_cache
+
+	clear_cache()
+	return True
 
 
 def ensure_indexes():

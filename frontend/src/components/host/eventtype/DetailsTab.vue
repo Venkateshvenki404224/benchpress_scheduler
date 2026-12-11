@@ -1,12 +1,14 @@
 <script setup lang="ts">
-// Details tab: owner (new only), title, link name, description, kind, duration, colour, confirmation, secret link,
-// on/off, reminders (at the end, plan 4.1). Edits `form` in place; `errors` are shown beside their field.
+// Details tab (44-ux-spec.md section 6.2): owner (new only), title (the only required field), link name (follows the
+// title until the host edits it), duration (a list plus Custom minutes), kind, description, colour, confirmation,
+// secret link, on/off, then reminders. Edits `form` in place; `errors` show under their field, tied with
+// aria-describedby by the kit. A host in no team reads under Round robin and Collective who makes teams (section 3.6).
 import { __, plural } from '@/i18n'
 import { computed, ref, watch } from 'vue'
-import { UiInput, UiRadioGroup, UiSelect, UiSwitch } from '@/components/ui'
+import { UiButton, UiInput, UiNumberField, UiRadioGroup, UiSelect, UiSwitch, UiTextarea } from '@/components/ui'
 import { session } from '@/stores/session'
 import ColorSwatches from './ColorSwatches.vue'
-import { KINDS, TEAM_KINDS, ownableTeams, slugify, type EventTypeForm, type FieldErrors, type Kind } from './model'
+import { DURATION_PRESETS, KINDS, TEAM_KINDS, ownableTeams, slugify, type EventTypeForm, type FieldErrors, type Kind } from './model'
 
 export interface TeamLite {
   name: string
@@ -67,10 +69,17 @@ const kindOptions = computed(() =>
   KINDS.map((k) => {
     const teamOwned = props.form.owner_kind === 'Team'
     const blocked = (TEAM_KINDS.includes(k) && !teamOwned) || (!TEAM_KINDS.includes(k) && teamOwned)
+    const noTeam = !props.teams.length
     return {
       value: k,
       label: kindLabels[k],
-      help: blocked ? (teamOwned ? __('For one host only') : __('Needs a team')) : kindHelp[k],
+      help: blocked
+        ? teamOwned
+          ? __('For one host only')
+          : noTeam
+            ? __('Needs a team. A Scheduler admin in your workspace makes teams.')
+            : __('Needs a team')
+        : kindHelp[k],
       disabled: blocked,
       disabledReason: blocked && teamOwned
         ? __('Team links use Round robin or Collective. Choose Me as the owner for this.')
@@ -86,9 +95,14 @@ const kindOptions = computed(() =>
 )
 
 // Duration: presets plus "Custom" with a number field.
-const PRESETS = [15, 30, 45, 60, 90, 120]
-const customDuration = ref(!PRESETS.includes(props.form.duration_minutes))
-const durationOptions = computed(() => [...PRESETS.map((m) => ({ value: m, label: __('{0} min', [m]) })), { value: 'custom', label: __('Custom') }])
+const customDuration = ref(!DURATION_PRESETS.includes(props.form.duration_minutes))
+watch(
+  () => props.form.duration_minutes,
+  (m) => {
+    if (!customDuration.value && !DURATION_PRESETS.includes(m)) customDuration.value = true
+  },
+)
+const durationOptions = computed(() => [...DURATION_PRESETS.map((m) => ({ value: m, label: __('{0} min', [m]) })), { value: 'custom', label: __('Custom') }])
 const durationValue = computed(() => (customDuration.value ? 'custom' : props.form.duration_minutes))
 function setDuration(v: string | number | null) {
   if (v === 'custom') {
@@ -98,8 +112,9 @@ function setDuration(v: string | number | null) {
     props.form.duration_minutes = Number(v)
   }
 }
-function setCustomDuration(v: string) {
-  props.form.duration_minutes = v === '' ? NaN : Number(v)
+const customMinutes = computed(() => (Number.isFinite(props.form.duration_minutes) ? props.form.duration_minutes : null))
+function setCustomDuration(v: number | null) {
+  props.form.duration_minutes = v == null ? NaN : v
 }
 
 // Reminders
@@ -127,7 +142,7 @@ function addReminder() {
 </script>
 
 <template>
-  <div class="grid gap-5" data-testid="tab-details">
+  <div class="flex flex-col gap-6" data-testid="tab-details">
     <UiSelect
       v-if="isNew"
       :model-value="owner"
@@ -138,63 +153,72 @@ function addReminder() {
       data-testid="f-owner"
       @update:model-value="setOwner"
     />
-    <UiInput v-model="form.title" :label="__('Title')" maxlength="140" :error="errors.title" data-testid="f-title" autocomplete="off" />
-    <div>
+    <UiInput v-model="form.title" :label="__('Title')" name="title" maxlength="140" :error="errors.title" data-testid="f-title" autocomplete="off" />
+    <div class="flex flex-col gap-1">
       <UiInput
         :model-value="form.slug"
         :label="__('Link name')"
+        name="slug"
         :error="errors.slug"
-        :help="errors.slug ? undefined : __('Letters, numbers and dashes.')"
+        :help="__('Letters, numbers and dashes. It follows the title until you change it.')"
+        maxlength="50"
         data-testid="f-slug"
         autocomplete="off"
         spellcheck="false"
         @update:model-value="onSlug"
       />
-      <p class="mt-1 truncate text-xs text-ink-faint" data-testid="slug-prefix">{{ prefix }}{{ form.slug }}</p>
-    </div>
-    <div :class="errors.description ? 'has-error' : ''">
-      <label for="et-description" class="form-label">{{ __('Description') }} <span class="font-normal text-ink-faint">({{ __('Optional') }})</span></label>
-      <textarea id="et-description" v-model="form.description" class="form-input w-full" rows="3" maxlength="4000" data-testid="f-description" :aria-invalid="errors.description ? 'true' : undefined"></textarea>
-      <p v-if="errors.description" class="form-error">{{ errors.description }}</p>
+      <p class="break-all text-sm text-ink-2" data-testid="slug-prefix">{{ prefix }}{{ form.slug }}</p>
     </div>
 
-    <UiRadioGroup v-model="form.kind" :options="kindOptions" variant="cards" orientation="horizontal" :label="__('Kind')" :error="errors.kind" data-testid="f-kind" />
-
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid gap-4 sm:grid-cols-2">
       <UiSelect :model-value="durationValue" :options="durationOptions" :label="__('Duration')" :error="customDuration ? undefined : errors.duration_minutes" data-testid="f-duration" @update:model-value="setDuration" />
-      <UiInput
+      <UiNumberField
         v-if="customDuration"
-        :model-value="Number.isFinite(form.duration_minutes) ? form.duration_minutes : ''"
-        type="number"
-        inputmode="numeric"
-        min="5"
-        max="720"
+        :model-value="customMinutes"
+        :min="5"
+        :max="720"
+        :buttons="false"
+        :suffix="__('min')"
         :label="__('Minutes')"
+        name="duration_minutes"
         :error="errors.duration_minutes"
         data-testid="f-duration-custom"
         @update:model-value="setCustomDuration"
       />
     </div>
 
+    <UiRadioGroup v-model="form.kind" :options="kindOptions" variant="cards" orientation="horizontal" :label="__('Kind')" :error="errors.kind" data-testid="f-kind" />
+
+    <UiTextarea v-model="form.description" :label="__('Description')" name="description" optional :rows="3" maxlength="4000" :error="errors.description" data-testid="f-description" />
+
     <ColorSwatches v-model="form.color" :error="errors.color" />
 
-    <UiSwitch v-model="form.requires_confirmation" :label="__('Needs my confirmation')" :help="__('Invitees see \'Waiting for confirmation\' until you accept.')" data-testid="f-confirm" />
-    <UiSwitch v-model="form.is_secret" :label="__('Hide from my booking page')" :help="__('Only people who have the link can book. It is not listed.')" data-testid="f-secret" />
-    <UiSwitch v-model="form.is_active" :label="__('Active')" :help="__('When off, the link shows \'Page not found\'.')" data-testid="f-active" />
+    <div class="flex flex-col gap-3">
+      <UiSwitch v-model="form.requires_confirmation" :label="__('Needs my confirmation')" :help="__('You accept or decline each request before it is booked.')" data-testid="f-confirm" />
+      <UiSwitch v-model="form.is_secret" :label="__('Hide from my booking page')" :help="__('Only people who have the link can book. It is not listed.')" data-testid="f-secret" />
+      <UiSwitch v-model="form.is_active" :label="__('Active')" :help="__('When off, the link shows Page not found.')" data-testid="f-active" />
+    </div>
 
-    <section aria-labelledby="et-reminders" class="grid gap-2 border-t border-line pt-5" data-testid="reminders">
-      <h3 id="et-reminders" class="text-sm font-bold text-ink">{{ __('Reminders') }}</h3>
-      <p v-if="!form.reminders.length" class="text-sm text-ink-muted">{{ __('No reminders. Confirmation emails are always sent.') }}</p>
+    <section aria-labelledby="et-reminders" class="flex flex-col gap-3 border-t border-line pt-6" data-testid="reminders">
+      <h3 id="et-reminders" class="text-md font-semibold text-ink">{{ __('Reminders') }}</h3>
+      <p v-if="!form.reminders.length" class="text-sm text-ink-2">{{ __('No reminders. Confirmation emails are always sent.') }}</p>
       <div v-for="(r, i) in form.reminders" :key="i" class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]" :data-testid="'reminder-' + i">
-        <UiSelect v-model="r.minutes_before" :options="beforeOptions(r.minutes_before)" :label="__('Email reminder')" />
+        <UiSelect v-model="r.minutes_before" :options="beforeOptions(r.minutes_before)" :label="__('When')" />
         <UiSelect v-model="r.recipient" :options="WHO" :label="__('Send to')" />
-        <button type="button" class="btn btn-ghost btn-icon min-h-11 !w-11" :aria-label="__('Remove reminder')" @click="form.reminders.splice(i, 1)">
-          <span class="lucide-x size-4" aria-hidden="true"></span>
-        </button>
+        <UiButton variant="quiet" icon="lucide-x" :aria-label="__('Remove reminder')" @click="form.reminders.splice(i, 1)" />
       </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button type="button" class="btn btn-outline btn-sm max-lg:min-h-11" :disabled="reminderFull" :aria-describedby="reminderFull ? 'et-reminders-max' : undefined" data-testid="add-reminder" @click="addReminder"><span class="lucide-plus size-4" aria-hidden="true"></span>{{ __('Add reminder') }}</button>
-        <p v-if="reminderFull" id="et-reminders-max" class="form-help !mt-0" data-testid="reminders-max">{{ __('Up to 5 reminders.') }}</p>
+        <UiButton
+          variant="secondary"
+          size="sm"
+          icon="lucide-plus"
+          :label="__('Add reminder')"
+          :disabled="reminderFull"
+          :aria-describedby="reminderFull ? 'et-reminders-max' : undefined"
+          data-testid="add-reminder"
+          @click="addReminder"
+        />
+        <p v-if="reminderFull" id="et-reminders-max" class="text-sm text-ink-2" data-testid="reminders-max">{{ __('Up to 5 reminders.') }}</p>
       </div>
     </section>
   </div>

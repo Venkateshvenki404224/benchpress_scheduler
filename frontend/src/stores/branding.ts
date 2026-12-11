@@ -1,47 +1,33 @@
 // Branding and theme (design/reskin/tokens.md §4.3, §5, §8).
 //
 // Branding: boot.branding (the Scheduler Branding record; the public subset for guests) is applied ONCE before the
-// app mounts: tenant CSS variables for light and dark (brand.js derives every shade so any customer colour stays
-// readable), the favicon, document.title. The same record drives the host app and the booking pages.
+// app mounts: tenant CSS variables for light and dark (brand.js derives every shade from the one tenant colour, so any
+// customer colour stays readable; the stored accent_color drives nothing), the favicon, document.title. The same
+// record drives the host app and the booking pages.
 //
-// Theme: Light by default; Dark or System is the user's own choice, remembered per USER in this browser
-// (localStorage `sched-theme:<user>`; index.html has the matching no-flash line).
+// Theme: Dark by default (owner, 12 Dec 2026), for signed-in people and for invitees on the booking pages; Light or
+// System is the person's own choice, remembered per USER in this browser (localStorage `sched-theme:<user>`; index.html
+// has the matching no-flash line). An embed stays Light: it sits on the customer's own page.
 import { reactive } from 'vue'
 import { __ } from '@/i18n'
 import { boot } from '../boot'
 import { applyBranding, applyTheme, initialsOf, logoOf, markOf, shortNameOf, type ThemeMode } from '../design/brand.js'
+import brandDefaults from '../../../benchpress_scheduler/design/brand-defaults.json'
 
-// Defaults for any key the record leaves empty: the product name and the Vristo colours (brand.js would say "Care").
+// Defaults for any key the record leaves empty: the product name and the default tenant colour
+// (design/brand-defaults.json, the one source of the default; DESIGN.md Exports).
 const DEFAULTS = {
   organisation_name: 'Benchpress Scheduler',
   short_name: '',
   logo: '',
   logo_dark: '',
   favicon: '',
-  primary_color: '#0F766E',
+  primary_color: brandDefaults.primary_color,
   accent_color: '',
 }
 
 /** The Benchpress Scheduler icon: the mark of a workspace that has no branding of its own. */
 export const PRODUCT_MARK = '/assets/benchpress_scheduler/images/benchpress-scheduler.svg'
-
-const LEGACY_ACCENT = '#805DCA'
-const HEX6 = /^#[0-9a-fA-F]{6}$/
-
-/**
- * The accent that is actually used. An empty accent, or the old built-in purple (the install default, which nobody
- * chose), follows the primary as a lighter tint, so a page never shows two competing colours.
- */
-export function effectiveAccent(b: { primary_color?: string; accent_color?: string }): string {
-  const a = String(b.accent_color || '').toUpperCase()
-  const p = String(b.primary_color || '')
-  if (a && a !== LEGACY_ACCENT && HEX6.test(a)) return a
-  if (!HEX6.test(p)) return a || p
-  const n = parseInt(p.slice(1), 16)
-  const mix = (c: number) => Math.round(c + (255 - c) * 0.3)
-  const out = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(mix)
-  return '#' + out.map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()
-}
 
 function filled(b: Record<string, any>) {
   return Object.fromEntries(Object.entries(b || {}).filter(([, v]) => v !== null && v !== undefined && v !== ''))
@@ -53,11 +39,10 @@ const THEME_PREFIX = 'sched-theme:'
 function themeKey(): string {
   return THEME_PREFIX + (boot.user || 'Guest')
 }
-/** Signed-out invitees follow the device scheme (the Branding dark logo is for them); not inside an embed. */
+/** Dark by default everywhere (owner, 12 Dec 2026), except inside an embed: that sits on the customer's own page. */
 function defaultTheme(): ThemeMode {
-  const guest = (boot.user || 'Guest') === 'Guest'
   const embed = boot.embed === true || /^\/book\/e\//.test(window.location.pathname)
-  return guest && !embed ? 'system' : 'light'
+  return embed ? 'light' : 'dark'
 }
 function readTheme(): ThemeMode {
   try {
@@ -72,10 +57,7 @@ export const theme = reactive({ mode: readTheme() as ThemeMode, dark: false })
 
 /** Apply branding + the stored theme. Call once in main.ts before mounting. */
 export function installBranding(): void {
-  {
-    const b = { ...DEFAULTS, ...filled(boot.branding) }
-    applyBranding({ ...b, accent_color: effectiveAccent(b) })
-  }
+  applyBranding({ ...DEFAULTS, ...filled(boot.branding) })
   theme.dark = applyTheme(theme.mode, { remember: false })
   try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -89,7 +71,7 @@ export function installBranding(): void {
 /** Re-apply after the branding record is saved (the Branding screen calls this with the saved record). */
 export function updateBranding(next: Partial<typeof DEFAULTS>): void {
   Object.assign(brand, DEFAULTS, filled(next))
-  applyBranding({ ...brand, accent_color: effectiveAccent(brand) })
+  applyBranding({ ...brand })
   document.title = pageTitleFor('')
 }
 

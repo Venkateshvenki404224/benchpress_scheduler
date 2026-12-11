@@ -1,0 +1,7 @@
+{#- E-05 Reminder, invitee and host copy (ux spec §8.2). relative: "tomorrow", "in about 3 hours", "in 30 minutes". -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.html" -%}
+{%- block preheader %}{{ booking.event_title|e }} with {% if audience == 'host' %}{{ (invitee.name if invitee else '')|e }}{% else %}{{ host_names|e }}{% endif %}, {{ (relative or '')|e }}.{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}You have a meeting {{ (relative or 'soon')|e }}{% else %}Your meeting is {{ (relative or 'soon')|e }}{% endif %}{% endblock -%}
+{%- block people %}{{ booking.event_title|e }} with {% if audience == 'host' %}{{ (invitee.name if invitee else '')|e }}{% else %}{{ host_names|e }}{% endif %}.{% endblock -%}
+{%- block button %}{% if booking.join_url %}join{% elif audience == 'host' %}booking{% endif %}{% endblock -%}
+{%- block button_label %}{% if booking.join_url %}Join meeting{% elif audience == 'host' %}Open booking{% endif %}{% endblock -%}

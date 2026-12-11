@@ -223,15 +223,23 @@ def retry(name: str) -> dict:
 	return {"name": name, "queued": True}
 
 
-def status_for(booking_name: str) -> list[dict]:
-	"""What happened to each effect of a booking: ``[{kind, provider, status, reason, at}]``."""
+def status_for(booking_name: str, with_audience: bool = False) -> list[dict]:
+	"""What happened to each effect of a booking: ``[{kind, provider, status, reason, at}]``.
+
+	``with_audience`` adds ``audience`` to each row: ``"host"`` or ``"invitee"`` for a mail job (a host's mail
+	carries the host, see ``plan``), ``""`` for every other kind. The booking sheet uses it to say who an email is
+	for (T-50, 48-ceo-review M5).
+	"""
 	rows = frappe.get_all(
 		"Scheduler Job",
 		filters={"booking": booking_name},
-		fields=["kind", "provider", "status", "reason", "modified"],
+		fields=["kind", "provider", "status", "reason", "modified", "host"],
 		order_by="creation asc, name asc",
 	)
-	return [
-		{"kind": r.kind, "provider": r.provider or "", "status": r.status, "reason": r.reason or "", "at": r.modified}
-		for r in rows
-	]
+	out = []
+	for r in rows:
+		row = {"kind": r.kind, "provider": r.provider or "", "status": r.status, "reason": r.reason or "", "at": r.modified}
+		if with_audience:
+			row["audience"] = ("host" if r.host else "invitee") if r.kind == "mail" else ""
+		out.append(row)
+	return out

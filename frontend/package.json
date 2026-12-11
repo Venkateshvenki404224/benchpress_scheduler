@@ -7,17 +7,20 @@
     "dev": "vite",
     "build": "vite build && bash scripts/build-frontend.sh",
     "type-check": "vue-tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:kit": "node scripts/check-ui-kit.mjs",
+    "check:design": "node scripts/check-design.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check:selftest": "node scripts/check-ui-kit.mjs --self-test && node scripts/check-design.mjs --self-test && node scripts/check-bundle.mjs --self-test",
+    "check": "yarn type-check && yarn test && yarn check:selftest && yarn check:kit && yarn check:design"
   },
   "dependencies": {
     "frappe-ui": "1.1.0",
     "reka-ui": "2.12.0",
     "vue": "^3.5.22",
-    "vue-router": "^4.6.3",
-    "vue-sonner": "2.0.9"
+    "vue-router": "^4.6.3"
   },
   "devDependencies": {
-    "@tailwindcss/forms": "0.5.11",
     "@vitejs/plugin-vue": "^6.0.1",
     "@vue/test-utils": "^2.6.0",
     "autoprefixer": "^10.4.21",

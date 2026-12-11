@@ -1,4 +1,4 @@
-// Types for brand.js (plain ESM). R-05; OKLCH token layer added in T-08 (plan 40 D-16).
+// Types for brand.js (plain ESM). OKLCH token layer added in T-08 (plan 40 D-16); DESIGN.md tenant rule in T-12.
 export interface BrandingInput {
   organisation_name?: string
   short_name?: string
@@ -24,14 +24,16 @@ export interface Palette {
 export type ThemeMode = 'light' | 'dark' | 'system'
 
 export const DEFAULT_BRANDING: Required<Pick<BrandingInput, 'organisation_name' | 'short_name' | 'logo' | 'logo_dark' | 'favicon' | 'primary_color' | 'accent_color'>>
-export const SURFACES: Record<'light' | 'dark', { canvas: string; surface: string; subtle: string; ink: string }>
+/** brand-defaults.json `surfaces`: the grounds and ink of each mode in sRGB hex (= tokens.css). */
+export const SURFACES: Record<'light' | 'dark', { paper: string; 'paper-2': string; sunk: string; ink: string }>
+/** Text on the accent fill when it reaches 4.5:1 (brand-defaults.json on_fill). */
+export const ON_FILL: string
 export function hexToRgb(hex: string): [number, number, number] | null
 export function rgbToHex(rgb: [number, number, number]): string
 export function mix(a: string, b: string, t: number): string
 export function luminance(hex: string): number
 export function contrast(a: string, b: string): number
 export function toward(hex: string, target: string, bg: string, min: number): string
-export function triplet(hex: string): string
 export function brandPalette(primary: string, mode?: 'light' | 'dark'): Palette
 export function brandCss(branding?: BrandingInput): string
 /** OKLCH colour: l in 0..1, c chroma, h hue in degrees. */

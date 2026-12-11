@@ -1,0 +1,6 @@
+{#- E-05 Reminder, text twin (ux spec §8.2). Plain text: no escaping. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.txt" -%}
+{%- block heading %}{% if audience == 'host' %}You have a meeting {{ relative or 'soon' }}{% else %}Your meeting is {{ relative or 'soon' }}{% endif %}{% endblock -%}
+{%- block people %}{{ booking.event_title }} with {% if audience == 'host' %}{{ invitee.name if invitee else '' }}{% else %}{{ host_names }}{% endif %}.{% endblock -%}
+{%- block button %}{% if booking.join_url %}join{% elif audience == 'host' %}booking{% endif %}{% endblock -%}
+{%- block button_label %}{% if booking.join_url %}Join meeting{% elif audience == 'host' %}Open booking{% endif %}{% endblock -%}

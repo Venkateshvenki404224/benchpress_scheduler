@@ -34,6 +34,9 @@ export interface SchedBoot {
   demo_mode: boolean
   demo_allowed: boolean
   site_name?: string
+  /** The site language (System Settings `language`), e.g. 'en' or 'ar'. Both shells; additive key, T-24
+   *  (41-api-changes.md item 4). UiProvider uses it for Reka's locale and reading direction; '' or missing = 'en'. */
+  lang?: string
   // guest shell only
   privacy_url?: string
   consent_text?: string
@@ -71,6 +74,7 @@ export const boot: SchedBoot = {
   ...empty,
   ...raw,
   kind: raw.kind === 'guest' ? 'guest' : 'host',
+  lang: typeof raw.lang === 'string' && raw.lang ? raw.lang : 'en',
   roles: Array.isArray(raw.roles) ? raw.roles : [],
   host: raw.host || null,
   settings: { ...empty.settings, ...(raw.settings || {}) },

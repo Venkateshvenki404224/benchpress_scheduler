@@ -1,5 +1,20 @@
 {
-  "_about": "The one default tenant colour of Benchpress Scheduler (plan 40 D-18, REQ DS-08). Read by frontend/src/design/brand.js, stores/branding.ts, branding.py, setup/install.py, notify/brand.py and the tests. tokens.css holds the same accent as an OKLCH literal; a vitest checks they are equal. primary_color is the CEO's pick (42-direction-pick.md: oklch(51% 0.094 176)); accent_color, its lighter tint, is a placeholder until app/DESIGN.md (T-03) fixes it and T-12 writes it here. Tenants who saved a colour keep it.",
+  "_about": "The one default tenant colour of Benchpress Scheduler and the grounds the tenant contrast maths runs against (plan 40 D-18, REQ DS-08; values from app/DESIGN.md, Exports). Read by frontend/src/design/brand.js, stores/branding.ts, branding.py, setup/install.py, notify/brand.py and the tests. primary_color is the default accent (#067764, oklch(51% 0.094 176)); accent_color is its lighter tint (#479E8A, oklch(64% 0.09 176)); on_fill is the text on the accent fill when it reaches 4.5:1. surfaces are the paper, paper-2, sunk and ink tokens of tokens.css in sRGB hex, per mode; a vitest checks they equal tokens.css. Tenants who saved a colour keep it.",
   "primary_color": "#067764",
-  "accent_color": "#4C9D8A"
+  "accent_color": "#479E8A",
+  "on_fill": "#F8FDFC",
+  "surfaces": {
+    "light": {
+      "paper": "#F8F5F1",
+      "paper-2": "#FEFDFA",
+      "sunk": "#F1EDE8",
+      "ink": "#231F18"
+    },
+    "dark": {
+      "paper": "#100E0A",
+      "paper-2": "#191713",
+      "sunk": "#0A0806",
+      "ink": "#EBE7E2"
+    }
+  }
 }

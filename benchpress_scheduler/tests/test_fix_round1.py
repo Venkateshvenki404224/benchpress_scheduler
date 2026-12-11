@@ -1,4 +1,4 @@
-"""Fix round 1 (fdev): V-01, V-03, V-04, V-06, V-07, V-08, V-12.
+"""Fix round 1 (fdev): V-01, V-03, V-04, V-06, V-07, V-08, V-12 (V-12 rewritten for assignment rules, A-02).
 
 Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_fix_round1
 Fixtures use the t15 prefix of test_eng_roundrobin (committed, wiped before and after the class)."""
@@ -144,11 +144,13 @@ class TestFixRound1(TeamFixtures, IntegrationTestCase):
 		self.assertEqual(len(jobs), 1)
 
 	# V-12 -------------------------------------------------------------------------------------------
-	def test_booked_longest_ago_looks_past_thirty_days(self):
+	# V-12 checked the fair-share step "booked longest ago". Owner decision D-2 (assignment rules plan §2) removed
+	# that pick; the same history now changes nothing: the event type's Round Robin pointer decides, in list order.
+	def test_booking_history_no_longer_decides_the_round_robin_pointer_does(self):
 		ev = self.team_event("Round robin", [self.a, self.b])
 		self.seed(ev, self.a, created=NOW - timedelta(days=40))
 		self.seed(ev, self.b, created=NOW - timedelta(days=60), day_offset=3)
 		frappe.db.commit()  # nosemgrep
-		for i in range(8):
-			frappe.db.rollback()
-			self.assertEqual(eng.pick_round_robin(ev, [self.a.name, self.b.name], f"bk_uid{i}", NOW), self.b.name)
+		picks = [self.assigned_of(self.book(ev, T10.replace(hour=h), i=h).booking) for h in (10, 11, 14)]
+		self.assertEqual(picks, [self.a.name, self.b.name, self.a.name])
+		self.assertEqual(frappe.db.get_value("Scheduler Event Type", ev.name, "rr_last_host"), self.a.name)

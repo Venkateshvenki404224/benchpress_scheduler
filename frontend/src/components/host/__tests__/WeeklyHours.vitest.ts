@@ -24,6 +24,13 @@ describe('WeeklyHours', () => {
   })
   it('marks the day the server named', () => {
     const w = mount(WeeklyHours, { props: { modelValue: base, errorDay: 'Monday' } })
-    expect(w.get('[data-testid="day-Monday"]').classes()).toContain('bg-bc-danger-bg')
+    expect(w.get('[data-testid="day-Monday"]').attributes('data-invalid')).toBeDefined()
+  })
+
+  it('says on the end time when a range ends before it starts', () => {
+    const w = mount(WeeklyHours, { props: { modelValue: [{ day: 'Monday', start: '17:00', end: '09:00' }] } })
+    expect(w.get('[data-testid="range-end-error"]').text()).toContain('The end time must be after the start time.')
+    expect(w.get('[data-testid="range-end"]').attributes('aria-invalid')).toBe('true')
+    expect(w.get('[data-testid="day-switch-Monday"]').attributes('aria-label')).toBe('Monday available')
   })
 })

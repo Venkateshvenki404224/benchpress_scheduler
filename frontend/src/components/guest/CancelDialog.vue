@@ -1,47 +1,56 @@
 <script setup lang="ts">
-// 'Cancel this booking?' dialog (owner fe2, T-34) on UiDialog (reka-ui). The reason is optional and plain text
-// (max 1000). Nothing is sent until the button is pressed; the parent does the POST and shows `error`.
-//   <CancelDialog v-model:open="o" :busy="b" :error="e" @confirm="(reason) => cancel(reason)" />
+// "Cancel this booking?" on the manage page (owner fe2, T-32; ux spec 44 §9 row 5, §7.1). Built on UiAlertDialog
+// (Reka AlertDialog, APG alert dialog): focus starts on the safe button ("Keep booking"), Escape and the safe button
+// close it with nothing done, the backdrop does nothing, focus returns to the button that opened it.
+// The reason is optional plain text, at most 500 characters (the server's limit, api/public.py cancel_booking).
+// Nothing is sent until the danger button is pressed; the parent does the POST, closes the dialog when it is done
+// and shows `error` here on a failure (the dialog stays open and the typed reason is kept).
+//   <CancelDialog v-model:open="o" :busy="b" :error="e" :who="hostNames" :pending="isRequest" @confirm="cancel" />
 import { ref, watch } from 'vue'
 import { __ } from '@/i18n'
-import { UiDialog } from '@/components/ui'
+import { UiAlertDialog, UiTextarea } from '@/components/ui'
 
-const props = defineProps<{ open: boolean; busy?: boolean; error?: string; title?: string }>()
+const props = defineProps<{ open: boolean; busy?: boolean; error?: string; who?: string; pending?: boolean }>()
 const emit = defineEmits<{ 'update:open': [boolean]; confirm: [string] }>()
+
+const REASON_MAX = 500
 const reason = ref('')
 watch(
   () => props.open,
   (o) => o && (reason.value = ''),
 )
+function setOpen(v: boolean) {
+  if (!props.busy) emit('update:open', v)
+}
 </script>
 
 <template>
-  <UiDialog
+  <UiAlertDialog
     :open="open"
-    :title="title || __('Cancel this booking?')"
-    size="sm"
-    icon="lucide-calendar-x"
-    tone="danger"
-    role="alertdialog"
+    :title="pending ? __('Cancel this request?') : __('Cancel this booking?')"
+    :description="__('{0} is told, and the time is free for someone else.', [who || __('The host')])"
+    :confirm-label="pending ? __('Cancel request') : __('Cancel booking')"
+    :cancel-label="pending ? __('Keep request') : __('Keep booking')"
+    :loading="busy"
+    confirm-testid="cancel-confirm"
+    cancel-testid="cancel-keep"
     data-testid="cancel-dialog"
-    @update:open="(v: boolean) => !busy && emit('update:open', v)"
+    @update:open="setOpen"
+    @confirm="emit('confirm', reason.trim().slice(0, REASON_MAX))"
   >
-    <p class="text-sm text-ink-muted">{{ __('The host is told, and the time is freed for someone else.') }}</p>
-    <label for="cancel-reason" class="form-label mt-4">{{ __('Reason') }} <span class="font-normal text-ink-muted">({{ __('optional') }})</span></label>
-    <textarea
-      id="cancel-reason"
+    <UiTextarea
       v-model="reason"
-      rows="3"
-      maxlength="1000"
-      class="form-textarea w-full text-base"
+      :label="__('Reason')"
+      :help="__('Up to 500 characters.')"
+      optional
+      name="reason"
+      :rows="3"
+      size="touch"
+      :maxlength="REASON_MAX"
       data-testid="cancel-reason"
-    ></textarea>
-    <p v-if="error" class="form-error mt-2" role="alert" data-testid="cancel-error">{{ error }}</p>
-    <template #actions>
-      <button type="button" class="btn btn-outline min-h-11" :disabled="busy" data-testid="cancel-keep" @click="emit('update:open', false)">{{ __('Keep booking') }}</button>
-      <button type="button" class="btn btn-danger min-h-11" :disabled="busy" data-testid="cancel-confirm" @click="emit('confirm', reason.trim())">
-        {{ busy ? __('Cancelling') : __('Cancel booking') }}
-      </button>
-    </template>
-  </UiDialog>
+    />
+    <p v-if="error" class="mt-3 flex items-start gap-2 text-sm text-danger" role="alert" data-testid="cancel-error">
+      <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span>{{ error }}
+    </p>
+  </UiAlertDialog>
 </template>

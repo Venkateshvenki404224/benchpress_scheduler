@@ -1,0 +1,22 @@
+{#- E-04 Cancelled, text twin (ux spec §8.2): Cancelled, Declined and Expired by booking.status. Plain text: no escaping. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.txt" -%}
+{%- set st = booking.status if booking.status in ('Declined', 'Expired') else 'Cancelled' -%}
+{%- block heading %}{% if st == 'Declined' %}Request declined{% elif st == 'Expired' %}Request expired{% elif audience == 'host' %}Booking cancelled{% else %}Meeting cancelled{% endif %}{% endblock -%}
+{%- block people %}
+{%- if audience == 'host' %}
+{%- if st == 'Declined' %}The request for {{ booking.event_title }} from {{ invitee.name if invitee else '' }} was declined.
+{%- elif st == 'Expired' %}The request for {{ booking.event_title }} from {{ invitee.name if invitee else '' }} was not answered in time, so it was withdrawn.
+{%- elif invitee and who_cancelled == invitee.name %}{{ invitee.name }} cancelled {{ booking.event_title }}.
+{%- else %}{{ who_cancelled or 'The host' }} cancelled {{ booking.event_title }} with {{ invitee.name if invitee else '' }}.{% endif %}
+{%- else %}
+{%- if st == 'Declined' %}{{ host_names }} declined your request for {{ booking.event_title }}.
+{%- elif st == 'Expired' %}{{ host_names }} did not answer your request for {{ booking.event_title }} in time, so it was withdrawn.
+{%- else %}Your meeting {{ booking.event_title }}{% if host_names %} with {{ host_names }}{% endif %} is cancelled.{% endif %}
+{%- endif %}
+{%- endblock -%}
+{%- block button %}{% if audience == 'host' %}booking{% elif book_again_url %}book_again{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Open booking{% elif book_again_url %}Book another time{% endif %}{% endblock -%}
+{%- block rows %}
+{%- if audience == 'host' %}{{ [self.invitee_line()|trim, self.reason_line()|trim, self.where_line()|trim, self.answers_lines()|trim]|select|join('\n') }}
+{%- else %}{{ [self.reason_line()|trim, self.where_line()|trim]|select|join('\n') }}{% endif %}
+{%- endblock -%}

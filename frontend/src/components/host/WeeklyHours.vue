@@ -1,9 +1,13 @@
 <script setup lang="ts">
-// Weekly hours editor: one row per weekday with a switch, one or more ranges (15-minute UiSelect options) and
-// "Copy to" (popover with day checkboxes). Value is the API shape [{day, start: 'HH:MM', end: 'HH:MM'}].
-// Overlap and start >= end are refused by the server, which names the day; `errorDay` marks that row.
+// Weekly hours editor (ux spec 44 section 6.3, T-34): one row per weekday from the workspace's week start. Each row
+// has the day's switch (named "{0} available"), the day name, and either "Unavailable" or its ranges: a start and an
+// end UiSelect on a 15-minute grid with "to" between them and a "Remove range" icon button; then "Add a range" and
+// "Copy {0} to other days" (a UiPopover with day checkboxes and Apply). Value is the API shape
+// [{day, start: 'HH:MM', end: 'HH:MM'}]. A range that ends before it starts says so on its end time (UiSelect error,
+// tied with aria-describedby). Overlaps are refused by the server, which names the day; `errorDay` marks that row.
+// Kit only: UiSwitch, UiSelect, UiButton, UiPopover, UiCheckbox.
 import { computed, ref } from 'vue'
-import { UiCheckbox, UiPopover, UiSelect, UiSwitch } from '@/components/ui'
+import { UiButton, UiCheckbox, UiPopover, UiSelect, UiSwitch } from '@/components/ui'
 import { __ } from '@/i18n'
 
 export interface HourRange {
@@ -22,10 +26,11 @@ const days = computed(() => {
 })
 
 const pad = (n: number) => String(n).padStart(2, '0')
+// Times are written by Intl in the viewer's locale; the host's own 12 or 24 hour choice wins.
+const timeFmt = computed(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: !!props.hour12, timeZone: 'UTC' }))
 function label(t: string): string {
   const [h, m] = t.split(':').map(Number)
-  if (!props.hour12) return `${pad(h)}:${pad(m)}`
-  return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`
+  return timeFmt.value.format(new Date(Date.UTC(2000, 0, 1, h || 0, m || 0)))
 }
 const options = computed(() => {
   const o = []
@@ -44,6 +49,7 @@ function optsFor(cur: string) {
 }
 
 const rangesOf = (d: string) => props.modelValue.map((r, i) => ({ ...r, i })).filter((r) => r.day === d).sort((a, b) => norm(a.start).localeCompare(norm(b.start)))
+const backwards = (r: HourRange) => !!r.start && !!r.end && norm(r.end) <= norm(r.start)
 function commit(list: HourRange[]) {
   emit('update:modelValue', list.map((r) => ({ day: r.day, start: norm(r.start), end: norm(r.end) })))
 }
@@ -81,41 +87,68 @@ const toggleTarget = (d: string, on: boolean | 'indeterminate') => {
 </script>
 
 <template>
-  <ul class="divide-y divide-line rounded-md border border-line" data-testid="weekly-hours">
+  <ul class="divide-y divide-line" data-testid="weekly-hours">
     <li
       v-for="d in days"
       :key="d"
-      class="flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:gap-4"
-      :class="errorDay === d ? 'bg-bc-danger-bg' : ''"
+      class="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-2.5 sm:flex sm:flex-wrap"
+      :class="errorDay === d ? '-mx-3 rounded-control bg-danger-soft px-3' : ''"
+      :data-invalid="errorDay === d ? '' : undefined"
       :data-testid="'day-' + d"
     >
-      <div class="w-40 shrink-0">
-        <UiSwitch :model-value="rangesOf(d).length > 0" :label="dayLabel(d)" :data-testid="'day-switch-' + d" @update:model-value="setDay(d, $event)" />
+      <div class="col-start-1 row-start-1 shrink-0 sm:w-36">
+        <UiSwitch
+          :model-value="rangesOf(d).length > 0"
+          :label="dayLabel(d)"
+          :aria-label="__('{0} available', [dayLabel(d)])"
+          :data-testid="'day-switch-' + d"
+          @update:model-value="setDay(d, $event)"
+        />
       </div>
-      <div class="min-w-0 flex-1">
-        <p v-if="!rangesOf(d).length" class="flex min-h-11 items-center text-sm text-ink-muted">{{ __('Unavailable') }}</p>
-        <div v-for="r in rangesOf(d)" :key="r.i" class="mb-2 flex flex-wrap items-center gap-2" :data-testid="'range-' + d">
-          <UiSelect :model-value="norm(r.start)" :options="optsFor(r.start)" size="touch" class="w-32" :aria-label="__('{0} start', [dayLabel(d)])" data-testid="range-start" @update:model-value="set(r.i, 'start', $event)" />
-          <span class="text-ink-muted" aria-hidden="true">-</span>
-          <UiSelect :model-value="norm(r.end)" :options="optsFor(r.end)" size="touch" class="w-32" :aria-label="__('{0} end', [dayLabel(d)])" data-testid="range-end" @update:model-value="set(r.i, 'end', $event)" />
-          <button type="button" class="btn btn-outline btn-sm min-h-11 min-w-11" :aria-label="__('Remove range on {0}', [dayLabel(d)])" data-testid="range-remove" @click="remove(r.i)">
-            <span class="lucide-trash-2 size-4" aria-hidden="true"></span>
-          </button>
+
+      <!-- Below 640 px the ranges take their own line under the day; an off day keeps "Unavailable" beside it. -->
+      <div class="grid min-w-0 gap-2" :class="rangesOf(d).length ? 'max-sm:col-span-2 max-sm:row-start-2' : 'max-sm:col-start-2 max-sm:row-start-1'">
+        <p v-if="!rangesOf(d).length" class="flex min-h-9 items-center text-sm text-ink-2 [@media(pointer:coarse)]:min-h-11">{{ __('Unavailable') }}</p>
+        <div v-for="r in rangesOf(d)" :key="r.i" class="flex flex-wrap items-start gap-2" :data-testid="'range-' + d">
+          <UiSelect
+            :model-value="norm(r.start)"
+            :options="optsFor(r.start)"
+            class="w-28 sm:w-32"
+            :aria-label="__('{0} start', [dayLabel(d)])"
+            data-testid="range-start"
+            @update:model-value="set(r.i, 'start', $event)"
+          />
+          <span class="flex min-h-9 items-center text-sm text-ink-2 [@media(pointer:coarse)]:min-h-11">{{ __('to') }}</span>
+          <UiSelect
+            :model-value="norm(r.end)"
+            :options="optsFor(r.end)"
+            class="w-28 sm:w-32"
+            :aria-label="__('{0} end', [dayLabel(d)])"
+            :error="backwards(r) ? __('The end time must be after the start time.') : undefined"
+            data-testid="range-end"
+            @update:model-value="set(r.i, 'end', $event)"
+          />
+          <UiButton variant="quiet" icon="lucide-x" :aria-label="__('Remove range on {0}', [dayLabel(d)])" data-testid="range-remove" @click="remove(r.i)" />
         </div>
       </div>
-      <div v-if="rangesOf(d).length" class="flex shrink-0 items-center gap-1">
-        <button type="button" class="btn btn-outline btn-sm min-h-11" :aria-label="__('Add a range on {0}', [dayLabel(d)])" data-testid="range-add" @click="addRange(d)">
-          <span class="lucide-plus size-4" aria-hidden="true"></span>
-        </button>
+
+      <div v-if="rangesOf(d).length" class="col-start-2 row-start-1 flex shrink-0 items-center gap-1">
+        <UiButton variant="quiet" icon="lucide-plus" :aria-label="__('Add a range on {0}', [dayLabel(d)])" data-testid="range-add" @click="addRange(d)" />
         <UiPopover :open="copyOpen === d" :title="__('Copy {0} to', [dayLabel(d)])" align="end" @update:open="openCopy(d, $event)">
           <template #trigger>
-            <button type="button" class="btn btn-outline btn-sm min-h-11" :aria-label="__('Copy {0} to other days', [dayLabel(d)])" data-testid="range-copy">
-              <span class="lucide-copy size-4" aria-hidden="true"></span>
-            </button>
+            <UiButton variant="quiet" icon="lucide-copy" :aria-label="__('Copy {0} to other days', [dayLabel(d)])" data-testid="range-copy" />
           </template>
-          <div class="grid gap-1 p-3">
-            <UiCheckbox v-for="t in ALL.filter((x) => x !== d)" :key="t" :model-value="copyTo.includes(t)" :label="dayLabel(t)" :data-testid="'copy-to-' + t" @update:model-value="toggleTarget(t, $event)" />
-            <button type="button" class="btn btn-primary btn-sm mt-2 min-h-11" :disabled="!copyTo.length" data-testid="copy-apply" @click="applyCopy(d)">{{ __('Apply') }}</button>
+          <div class="grid w-56 gap-1">
+            <p class="pb-1 text-sm font-medium text-ink">{{ __('Copy {0} to', [dayLabel(d)]) }}</p>
+            <UiCheckbox
+              v-for="t in ALL.filter((x) => x !== d)"
+              :key="t"
+              :model-value="copyTo.includes(t)"
+              :label="dayLabel(t)"
+              :data-testid="'copy-to-' + t"
+              @update:model-value="toggleTarget(t, $event)"
+            />
+            <UiButton variant="primary" class="mt-3" :label="__('Apply')" :disabled="!copyTo.length" data-testid="copy-apply" @click="applyCopy(d)" />
           </div>
         </UiPopover>
       </div>

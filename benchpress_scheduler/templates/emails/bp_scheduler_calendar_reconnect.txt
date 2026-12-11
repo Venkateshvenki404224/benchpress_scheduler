@@ -1,0 +1,12 @@
+{#- E-06 Connect the calendar again, text twin (ux spec §8.2). Host only. Plain text: no escaping. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.txt" -%}
+{%- block heading %}Connect your {{ provider }} calendar again{% endblock -%}
+{%- block people %}{{ provider }} no longer accepts the connection to your account.{% endblock -%}
+{%- block body %}Until you connect it again, people can book times when your calendar is busy, and new bookings are not added to your calendar. Your booking links keep working.{% endblock -%}
+{%- block well %}{% endblock -%}
+{%- block button %}integrations{% endblock -%}
+{%- block button_label %}Open Integrations{% endblock -%}
+{%- block after_action %}On the Integrations page, choose Sign in again on the {{ provider }} card.{% endblock -%}
+{%- block rows %}{% endblock -%}
+{%- block calendar_line %}{% endblock -%}
+{%- block manage %}{% endblock -%}

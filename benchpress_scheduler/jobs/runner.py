@@ -106,13 +106,13 @@ def _resolve(kind: str, provider: str | None):
 def _precheck(job) -> dict | None:
 	"""Honest skips: nothing is connected, so there is nothing to do and nothing to retry."""
 	if job.kind == "crm" and not state.workspace_zoho_connection():
-		return {"status": "Skipped", "reason": "Zoho not connected"}
+		return {"status": "Skipped", "reason": "Zoho is not connected."}
 	if job.kind == "calendar" and not state.host_calendar_connection(job.host):
-		return {"status": "Skipped", "reason": "host has no calendar connected"}
+		return {"status": "Skipped", "reason": "The host has no calendar connected."}
 	if job.kind == "meeting":
 		conn = state.get_connection(job.provider, "Host", state.host_user(job.host)) if job.provider else None
 		if not conn or not conn["has_refresh_token"]:
-			return {"status": "Skipped", "reason": f"host has no {job.provider or 'meeting'} account connected"}
+			return {"status": "Skipped", "reason": f"The host has no {job.provider or 'meeting'} account connected."}
 	return None
 
 

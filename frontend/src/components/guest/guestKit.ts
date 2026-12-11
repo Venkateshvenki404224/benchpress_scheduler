@@ -1,10 +1,9 @@
-// Small helpers shared by the public pages (owner fe2): embed detection, robots meta, readable text on a colour,
-// location words, safe URLs. No secrets, no host data.
+// Small helpers shared by the public pages (owner fe2): embed detection, robots meta, location and kind words,
+// safe colours and URLs. No secrets, no host data.
 import { onBeforeUnmount, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { boot } from '@/boot'
 import { __ } from '@/i18n'
-import { contrast, hexToRgb } from '@/design/brand.js'
 
 export const SLUG_RE = /^[a-z0-9-]{1,80}$/
 
@@ -33,14 +32,8 @@ export function useNoindex(flag: () => boolean): void {
   onBeforeUnmount(drop)
 }
 
-const DARK = '#0E1726'
-const LIGHT = '#FFFFFF'
-
-/** Text colour for a label on `hex`: white or near-black, whichever reaches 4.5:1 (one always does). */
-export function readableOn(hex: string): string {
-  if (!hexToRgb(hex)) return LIGHT
-  return contrast(LIGHT, hex) >= contrast(DARK, hex) ? LIGHT : DARK
-}
+// readableOn() was removed in close-out (T-30/T-51): no page called it since T-31, and the text on a tenant colour
+// is brand.js brandPalette's `fg` (tested for 4.5:1 on every vector in design/__tests__/brand-vectors.vitest.ts).
 
 /** A colour the server sent, or '' when it is not a #rrggbb value (never put unchecked text into a style). */
 export function safeColor(value: unknown): string {
@@ -77,6 +70,23 @@ export function locationLabel(type: string | undefined): string {
       return __('In person')
     default:
       return type || ''
+  }
+}
+
+/** The event type's kind in plain words; '' for one-on-one (the usual case says nothing). */
+export function kindLabel(kind: string | undefined): string {
+  switch ((kind || '').toLowerCase()) {
+    case '':
+    case 'one-on-one':
+      return ''
+    case 'group':
+      return __('Group')
+    case 'round robin':
+      return __('Round robin')
+    case 'collective':
+      return __('Collective')
+    default:
+      return kind || ''
   }
 }
 

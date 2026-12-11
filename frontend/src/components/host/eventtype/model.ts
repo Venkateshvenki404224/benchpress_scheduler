@@ -20,12 +20,27 @@ export interface QuestionRow {
   /** True until saved: only then does the key follow the label. */
   isNew?: boolean
 }
+/** A team event type's host. The row order is the turn order of a round robin type (and its tie-break under Load
+ * balancing). Priority and weight are gone (assignment rules, owner decision D-2): the server keeps the columns and
+ * reads nothing from them, so the form neither shows nor sends them. */
 export interface EventHostRow {
   host: string
   display_name: string
   role: 'Fixed' | 'Rotating'
-  priority: 'High' | 'Medium' | 'Low'
-  weight: number
+}
+/** How a round robin type picks a host (assignment rules plan §3). Stored values; shown via methodLabel(). */
+export type AssignmentMethod = 'Round Robin' | 'Load Balancing'
+export const ASSIGNMENT_METHODS: AssignmentMethod[] = ['Round Robin', 'Load Balancing']
+/** The stored method in sentence case for the screen (assignment rules 44-ux §0.1): "Round robin", "Load balancing". */
+export function methodLabel(value: string): string {
+  return value === 'Load Balancing' ? __('Load balancing') : value === 'Round Robin' ? __('Round robin') : value
+}
+/** The booking sheet's "Assigned by" value (44-ux §6) from host.get_booking `assigned_by`; '' when there is none. */
+export function assignedByText(a: { rule?: string; deleted?: boolean; method?: string } | null | undefined): string {
+  if (!a) return ''
+  if (a.deleted) return a.rule ? __('Rule: {0} (deleted)', [a.rule]) : __('A rule that was deleted')
+  if (a.rule) return __('Rule: {0}', [a.rule])
+  return a.method ? methodLabel(a.method) : ''
 }
 export interface ReminderRow {
   minutes_before: number
@@ -44,6 +59,8 @@ export interface EventTypeForm {
   slug_auto: boolean
   description: string
   kind: Kind
+  /** Round robin only: how the host is picked (the server ignores it for the other kinds). */
+  assignment_method: AssignmentMethod
   duration_minutes: number
   color: string
   is_active: boolean
@@ -71,6 +88,8 @@ export interface EventTypeForm {
   owner_label: string
 }
 
+/** The Duration list; anything else is "Custom" with a number field. */
+export const DURATION_PRESETS = [15, 30, 45, 60, 90, 120]
 export const KINDS: Kind[] = ['One-on-one', 'Round robin', 'Collective', 'Group']
 export const TEAM_KINDS: Kind[] = ['Round robin', 'Collective']
 export const QUESTION_TYPES: QuestionType[] = ['short text', 'long text', 'email', 'phone', 'dropdown', 'radio', 'checkboxes', 'checkbox']
@@ -85,6 +104,9 @@ export function swatch(key: string): string {
   return (SWATCHES.find((s) => s.key === key) || SWATCHES[0]).value
 }
 
+/** "Enter a colour like <the first event type swatch>." (the example comes from swatches.json, not a literal). */
+export const colourMessage = () => __('Enter a colour like {0}.', [SWATCHES[0].value])
+
 export function blankForm(): EventTypeForm {
   return {
     name: '',
@@ -95,6 +117,7 @@ export function blankForm(): EventTypeForm {
     slug_auto: false,
     description: '',
     kind: 'One-on-one',
+    assignment_method: 'Round Robin',
     duration_minutes: 30,
     color: swatch('indigo'),
     is_active: true,
@@ -184,6 +207,7 @@ export function fromServer(rec: Record<string, any> | null | undefined): EventTy
     slug_auto: false,
     description: String(r.description || ''),
     kind: (KINDS as string[]).includes(r.kind) ? r.kind : b.kind,
+    assignment_method: (ASSIGNMENT_METHODS as string[]).includes(r.assignment_method) ? r.assignment_method : b.assignment_method,
     duration_minutes: num(r.duration_minutes, b.duration_minutes),
     color: HEX_RE.test(r.color || '') ? String(r.color).toUpperCase() : b.color,
     is_active: r.is_active === undefined ? true : flag(r.is_active),
@@ -206,8 +230,6 @@ export function fromServer(rec: Record<string, any> | null | undefined): EventTy
       host: String(h.host || ''),
       display_name: String(h.display_name || h.host_name || h.host || ''),
       role: h.role === 'Fixed' ? 'Fixed' : 'Rotating',
-      priority: ['High', 'Medium', 'Low'].includes(h.priority) ? h.priority : 'Medium',
-      weight: num(h.weight, 100),
     })),
     questions: (r.questions || []).map((q: any) => ({
       key: String(q.key || ''),
@@ -238,6 +260,7 @@ export function toPayload(f: EventTypeForm): Record<string, any> {
     title: f.title.trim(),
     description: f.description.trim(),
     kind: f.kind,
+    assignment_method: f.assignment_method,
     duration_minutes: Math.round(f.duration_minutes),
     color: f.color.toUpperCase(),
     is_active: f.is_active ? 1 : 0,
@@ -256,7 +279,7 @@ export function toPayload(f: EventTypeForm): Record<string, any> {
     location_type: f.location_type,
     location_value: needsValue(f.location_type) ? f.location_value.trim() : '',
     fallback_location: isProviderLocation(f.location_type) ? f.fallback_location : 'None',
-    hosts: team ? f.hosts.map((h) => ({ host: h.host, role: h.role, priority: h.priority, weight: h.weight })) : [],
+    hosts: team ? f.hosts.map((h) => ({ host: h.host, role: h.role })) : [],
     questions: f.questions.map((q) => ({
       key: q.key,
       label: q.label.trim(),
@@ -281,7 +304,7 @@ export function tabOf(field: string): TabKey {
   if (['buffer_before_min', 'buffer_after_min', 'min_notice_minutes', 'window_days', 'max_per_day', 'max_per_week', 'per_email_active_cap', 'seats', 'show_seats_left', 'schedule'].includes(field)) return 'limits'
   if (['location_type', 'location_value', 'fallback_location'].includes(field)) return 'location'
   if (field === 'questions' || field.startsWith('questions.')) return 'questions'
-  if (field === 'hosts' || field.startsWith('hosts.')) return 'team'
+  if (field === 'hosts' || field.startsWith('hosts.') || field === 'assignment_method') return 'team'
   return 'details'
 }
 
@@ -299,7 +322,7 @@ export function validate(f: EventTypeForm): FieldErrors {
   else if (!SLUG_RE.test(f.slug)) e.slug = __('Use 3 to 50 letters, numbers and dashes. Start and end with a letter or number.')
   if (f.description.length > 4000) e.description = __('Use 4000 characters or fewer.')
   if (!Number.isInteger(f.duration_minutes) || f.duration_minutes < 5 || f.duration_minutes > 720) e.duration_minutes = __('Enter a whole number of minutes from 5 to 720.')
-  if (!HEX_RE.test(f.color)) e.color = __('Enter a colour like #4361EE.')
+  if (!HEX_RE.test(f.color)) e.color = colourMessage()
   if (f.owner_kind === 'Team' && !f.team) e.team = __('Choose a team.')
   const int = (k: keyof EventTypeForm, min: number, max: number, msg: string) => {
     const v = f[k] as number
@@ -327,10 +350,78 @@ export function validate(f: EventTypeForm): FieldErrors {
     if (CHOICE_TYPES.includes(q.type) && cleanOptions(q.options).length < 1) e[`questions.${i}.options`] = __('Add at least one choice.')
   })
   if (f.owner_kind === 'Team' && TEAM_KINDS.includes(f.kind) && f.hosts.length === 0) e.hosts = __('Add at least one host.')
-  f.hosts.forEach((h, i) => {
-    if (!Number.isInteger(h.weight) || h.weight < 1 || h.weight > 1000) e[`hosts.${i}.weight`] = __('Enter 1 to 1000.')
-  })
+  if (!ASSIGNMENT_METHODS.includes(f.assignment_method)) e.assignment_method = __('Choose how the host is picked.')
   return e
+}
+
+/** The words a field goes by in the editor's error summary ("{label}: {message}", 44-ux-spec.md section 6.0). */
+export function fieldLabel(field: string): string {
+  const m = /^(questions|hosts)\.(\d+)\.(\w+)$/.exec(field)
+  if (m) {
+    const n = Number(m[2]) + 1
+    if (m[1] === 'hosts') return __('Host {0}', [n])
+    return m[3] === 'options' ? __('Question {0} choices', [n]) : __('Question {0}', [n])
+  }
+  const LABELS: Record<string, string> = {
+    team: __('Who is this for?'),
+    title: __('Title'),
+    slug: __('Link name'),
+    description: __('Description'),
+    kind: __('Kind'),
+    assignment_method: __('How the host is picked'),
+    duration_minutes: __('Duration'),
+    color: __('Colour'),
+    schedule: __('Schedule'),
+    buffer_before_min: __('Buffer before'),
+    buffer_after_min: __('Buffer after'),
+    min_notice_minutes: __('Minimum notice'),
+    window_days: __('Booking window (days ahead)'),
+    max_per_day: __('Daily limit'),
+    max_per_week: __('Weekly limit'),
+    per_email_active_cap: __('Open bookings per email'),
+    seats: __('Seats'),
+    location_type: __('Where do you meet?'),
+    location_value: __('Location details'),
+    fallback_location: __('If the video link cannot be created'),
+    questions: __('Questions'),
+    hosts: __('Hosts'),
+  }
+  return LABELS[field] || field
+}
+
+/** The data-testid of the control that holds a field, so the editor can move focus to it. */
+export function fieldTestid(field: string): string {
+  const m = /^(questions|hosts)\.(\d+)\.(\w+)$/.exec(field)
+  if (m) {
+    if (m[1] === 'hosts') return 'host-remove-' + m[2]
+    return m[3] === 'options' ? `q-option-${m[2]}-0` : 'q-label-' + m[2]
+  }
+  const IDS: Record<string, string> = {
+    team: 'f-owner',
+    title: 'f-title',
+    slug: 'f-slug',
+    description: 'f-description',
+    kind: 'f-kind',
+    assignment_method: 'f-assignment-method',
+    color: 'color-hex',
+    schedule: 'f-schedule',
+    buffer_before_min: 'f-buffer-before',
+    buffer_after_min: 'f-buffer-after',
+    min_notice_minutes: 'f-notice',
+    window_days: 'f-window',
+    max_per_day: 'f-max-day',
+    max_per_week: 'f-max-week',
+    per_email_active_cap: 'f-email-cap',
+    seats: 'f-seats',
+    location_type: 'f-location',
+    location_value: 'f-location-value',
+    fallback_location: 'f-fallback',
+    questions: 'add-question',
+    hosts: 'host-add',
+  }
+  // A preset duration is always valid, so a duration error sits on the custom minutes field.
+  if (field === 'duration_minutes') return 'f-duration-custom'
+  return IDS[field] || 'f-title'
 }
 
 /** Map a server INVALID error ({message, data.fields: [name]}) onto fields: every named field shows the message. */

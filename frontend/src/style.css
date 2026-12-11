@@ -3,48 +3,19 @@
  * axes: warm paper/IBM Plex Sans/tenant teal · posture: restrained · contrast: pass · v2.0.0 */
 @import './design/tokens.css';
 @import './design/base.css' layer(base);
-@import 'vue-sonner/style.css';
-@import './design/care.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /*
- * Benchpress Scheduler SPA stylesheet (plan 40 D-09, 31 section 2.4.1).
+ * Benchpress Scheduler SPA stylesheet (plan 40 D-09, D-15, D-17; 31 section 2.4.1).
  *
- * Order matters with Tailwind 3: the stamp and the imports of tokens.css and base.css sit above the @tailwind
- * directives (they live in care.css for now); an @import below them would be dropped without an error.
- * - design/tokens.css: the new design tokens (the only file with literals). brand.js overrides the accent group.
- * - design/base.css: the new base rules, in Tailwind's base layer (after Preflight, under the utilities).
- * - vue-sonner's own CSS (the toaster layout; UiToaster styles each toast with our classes). Goes in T-10.
- * - design/care.css: the old theme, kept while pages move to the new kit one at a time (D-09). T-47 deletes it,
- *   the old Tailwind preset and the migration block below in one change.
- * Old fonts are served from app/benchpress_scheduler/public/fonts/ (vite.config.ts rewrites their path).
+ * Order matters with Tailwind 3: the stamp and the imports sit above the @tailwind directives; an @import below them
+ * would be dropped without an error.
+ * - design/tokens.css: the design tokens, the only file with literals, and the one face (IBM Plex Sans, served from
+ *   app/benchpress_scheduler/public/fonts/). brand.js overrides the accent group from the tenant's colour.
+ * - design/base.css: the base rules, in Tailwind's base layer (after Preflight, under the utilities).
+ * - Utilities come from src/design/tailwind.theme.js through tailwind.config.js; there is no apply directive and no
+ *   component class here: screens use the src/components/ui kit.
  */
-
-/* ---------------------------------------------------------------- D-09 migration block (T-47 deletes it) */
-
-/* base.css sets the new face, measure and wrapping on bare elements. Until every page is on the kit, the old pages
- * keep care.css's look: these rules come after base.css in the same layer and give the old values back. */
-@layer base {
-  html { scrollbar-color: auto; }
-  body { font-family: inherit; caret-color: auto; }
-  h1, h2, h3 { font-family: inherit; text-wrap: wrap; }
-  p { text-wrap: wrap; }
-  p:not([class]) { max-width: none; }
-  a { text-decoration-thickness: auto; text-underline-offset: auto; }
-  time { font-variant-numeric: normal; }
-}
-
-/* ---------------------------------------------------------------- SPA-only additions */
-
-/* vue-sonner, unstyled toasts (UiToaster): in the collapsed stack the toasts behind the front one are clamped to
- * its height; fade their content so a multi-line toast does not spill out. */
-[data-sonner-toast][data-expanded='false'][data-front='false'] > * {
-  opacity: 0;
-}
-[data-sonner-toast][data-mounted='true'][data-expanded='true'] {
-  height: auto;
-}
-
-@layer components {
-  /* The skip link: visible only on keyboard focus. */
-  .bc-skip { @apply sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-bc-toast focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-bc-focus; }
-}

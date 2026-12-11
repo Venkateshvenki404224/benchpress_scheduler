@@ -31,9 +31,11 @@ EVENT_SCALARS = (
 	"requires_confirmation", "schedule", "buffer_before_min", "buffer_after_min", "min_notice_minutes",
 	"window_days", "max_per_day", "max_per_week", "per_email_active_cap", "seats", "show_seats_left",
 	"location_type", "location_value", "fallback_location",
+	"assignment_method",  # Round Robin / Load Balancing: how a round robin type picks a host (assignment rules A-03)
 )
+ASSIGNMENT_METHODS = ("Round Robin", "Load Balancing")
 EVENT_ROW_FIELDS = {
-	"hosts": ("host", "role", "priority", "weight"),
+	"hosts": ("host", "role"),  # priority and weight stay in the table but are no longer read or written (D-2)
 	"questions": ("key", "label", "type", "required", "options"),
 	"reminders": ("minutes_before", "recipient"),
 }
@@ -365,7 +367,7 @@ def _event_full(doc) -> dict:
 	)
 	names = _host_display_names(h.host for h in doc.hosts or [])
 	out["hosts"] = [
-		{"host": h.host, "display_name": names.get(h.host, ""), "role": h.role, "priority": h.priority, "weight": h.weight}
+		{"host": h.host, "display_name": names.get(h.host, ""), "role": h.role}
 		for h in doc.hosts or []
 	]
 	out["questions"] = [
@@ -435,6 +437,8 @@ def save_event_type(event_type: dict):
 			if wanted != mine and not is_admin():
 				sched_error("FORBIDDEN", frappe._("You do not have access to this."))
 			doc.host = wanted
+	if data.get("assignment_method") not in (None, "", *ASSIGNMENT_METHODS):
+		invalid(frappe._("Choose how the host is picked."), ["assignment_method"])
 	_apply_event_payload(doc, data)
 	doc.save() if doc.get("name") and not doc.is_new() else doc.insert()
 	return _event_full(doc)
@@ -720,6 +724,24 @@ def _answer_rows(doc, data: dict) -> list[dict]:
 	return rows
 
 
+def _assigned_by(doc) -> dict | None:
+	"""Who picked the host of a round robin booking (44-ux §6), for hosts and admins only (never on a guest
+	page): `{"rule": title}` for a rule; `{"rule": title, "deleted": True}` for a rule deleted since (its
+	title is kept on the booking; `rule` is "" if it was never known); `{"method": "Round Robin" | "Load
+	Balancing"}` when the event type's own method picked. None for the other kinds."""
+	if doc.kind != "Round robin":
+		return None
+	if doc.assignment_rule:
+		title = frappe.db.get_value("Scheduler Assignment Rule", doc.assignment_rule, "title")
+		if title:
+			return {"rule": title}
+		return {"rule": doc.assignment_rule_title or "", "deleted": True}
+	if doc.assignment_rule_title:
+		return {"rule": doc.assignment_rule_title, "deleted": True}
+	method = frappe.db.get_value("Scheduler Event Type", doc.event_type, "assignment_method")
+	return {"method": method if method in ASSIGNMENT_METHODS else "Round Robin"}
+
+
 @frappe.whitelist(methods=["GET"])
 def get_booking(uid: str):
 	require_role()
@@ -736,6 +758,7 @@ def get_booking(uid: str):
 		"no_show_at": _tz.iso_z(doc.no_show_at_utc) if doc.no_show_at_utc else "",
 		"created_by": doc.created_by or "",
 		"expires_at": _tz.iso_z(doc.expires_at_utc) if doc.expires_at_utc else "",
+		"assigned_by": _assigned_by(doc),
 	}
 	history = [
 		{
@@ -750,7 +773,7 @@ def get_booking(uid: str):
 	]
 	integrations = [
 		{**i, "at": _tz.iso_z(i["at"]) if isinstance(i.get("at"), datetime) else i.get("at")}
-		for i in outbox.status_for(doc.name)
+		for i in outbox.status_for(doc.name, with_audience=True)
 	]
 	return {"booking": booking, "history": history, "integrations": integrations}
 
@@ -988,18 +1011,36 @@ def save_team(team: dict):
 	doc.save() if not doc.is_new() else doc.insert()
 	return _team_dict(doc)
 
+# Words of docs/assignment-rules/44-ux.md §3 (assignment rules plan §4, engine/assign.py). The frontend keeps the
+# same words as its fallback. No admin is named in any of them.
 RULE_TEXT = (
-	"Who gets the meeting: of the people free at that time we pick the highest priority, then the person with "
-	"the fewest bookings for their weight in the last 30 days, then whoever was booked longest ago. "
-	"A tie after that is a random pick."
+	"Who gets the meeting: assignment rules are checked first, highest priority first. A rule fits by event type, "
+	"the day of the meeting and the invitee's answer, and picks one of its own hosts who is free at that time. "
+	"If no rule fits, the event type picks from its own rotating hosts: Round robin takes turns in list order, "
+	"Load balancing picks the free host with the fewest upcoming meetings."
 )
+RULE_TEXTS = {
+	"Round Robin": (
+		"Who gets the meeting: the rotating hosts take turns in the order of this list. A host who is busy at the "
+		"time the invitee picks is skipped, and the turn goes to the next free host. Hosts marked Always included "
+		"join every meeting."
+	),
+	"Load Balancing": (
+		"Who gets the meeting: of the rotating hosts free at the time the invitee picks, the one with the fewest "
+		"upcoming meetings, counting all their event types. If two have the same number, the one higher in this "
+		"list gets it. Hosts marked Always included join every meeting."
+	),
+}
+RULES_TEXT = "Assignment rules are checked first. A rule can send the booking to other hosts by the invitee's answer or the day."
 RR_COUNTED = ("Pending", "Confirmed", "Completed", "No-show")
 
 
 @frappe.whitelist(methods=["GET"])
 def get_team_counts(name: str, days: int = 30):
-	"""Plan §2.7 count per rotating host of the team's round-robin event types: bookings assigned to the
-	host (role Assigned) in a counted status whose `created_at_utc` is within `days` days."""
+	"""Count per rotating host of the team's round-robin event types: bookings assigned to the host (role
+	Assigned) in a counted status whose `created_at_utc` is within `days` days. Rows: host, display_name,
+	confirmed (event-host priority and weight are no longer read: owner decision D-2). Also the words of
+	44-ux §3: `rule_text` (general), `rule_texts` (by assignment method) and `rules_text`."""
 	require_role()
 	try:
 		days = int(days)
@@ -1016,18 +1057,18 @@ def get_team_counts(name: str, days: int = 30):
 		limit=500,
 	)
 	events = [e.name for e in events]
-	meta: dict[str, dict] = {}
+	members: dict[str, None] = {}
 	for h in frappe.db.get_values(
 		"Scheduler Event Host",
 		{"parent": ("in", events or [""]), "parenttype": "Scheduler Event Type", "role": "Rotating"},
-		["parent", "host", "priority", "weight"],
+		["parent", "host"],
 		as_dict=True,
 		order_by="parent asc, idx asc",
 	):
-		meta.setdefault(h.host, {"priority": h.priority or "Medium", "weight": int(h.weight or 100)})
+		members.setdefault(h.host, None)
 	for m in team.members or []:  # a member who rotates nowhere yet is still listed
-		meta.setdefault(m.host, {"priority": "Medium", "weight": 100})
-	counts = {h: 0 for h in meta}
+		members.setdefault(m.host, None)
+	counts = {h: 0 for h in members}
 	if events:
 		B, H = frappe.qb.DocType(BOOKING), frappe.qb.DocType("Scheduler Booking Host")
 		found = (
@@ -1044,19 +1085,10 @@ def get_team_counts(name: str, days: int = 30):
 		for r in found:
 			if r.host in counts:
 				counts[r.host] += 1
-	labels = _host_display_names(meta)
-	rows = [
-		{
-			"host": h,
-			"display_name": labels.get(h, ""),
-			"priority": m["priority"],
-			"weight": m["weight"],
-			"confirmed": counts[h],
-		}
-		for h, m in meta.items()
-	]
+	labels = _host_display_names(members)
+	rows = [{"host": h, "display_name": labels.get(h, ""), "confirmed": counts[h]} for h in members]
 	rows.sort(key=lambda r: (r["display_name"] or "", r["host"]))
-	return {"rule_text": RULE_TEXT, "rows": rows}
+	return {"rule_text": RULE_TEXT, "rule_texts": dict(RULE_TEXTS), "rules_text": RULES_TEXT, "rows": rows}
 
 
 # -- admin-first setup state (plan §3.1; T-06 contract, T-18 computes it) --------------------------------

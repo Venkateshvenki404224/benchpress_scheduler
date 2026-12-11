@@ -163,7 +163,7 @@ class TestCreate(CrmCase):
 		frappe.delete_doc("Scheduler Connection", self.conn, force=True, ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep
 		_, job = self.run_crm()
-		self.assertEqual((job.status, job.reason), ("Skipped", "Zoho not connected"))
+		self.assertEqual((job.status, job.reason), ("Skipped", "Zoho is not connected."))
 
 	@responses.activate
 	def test_a_connection_needing_reauth_fails_with_a_clear_reason(self):

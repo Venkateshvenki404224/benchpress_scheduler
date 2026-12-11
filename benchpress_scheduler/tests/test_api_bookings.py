@@ -376,8 +376,18 @@ class TestTeamCounts(Base):
 	def test_counts_the_assigned_host_and_gives_the_rule(self):
 		w = self.w
 		res = self.call("manager", "get_team_counts", name=w.team.name)
-		self.assertIn("fewest bookings for their weight", res["rule_text"])
+		# assignment rules (44-ux §3): the general text, one text per method and the rules line; no fair-share words
+		self.assertIn("assignment rules are checked first, highest priority first", res["rule_text"])
+		self.assertEqual(set(res["rule_texts"]), {"Round Robin", "Load Balancing"})
+		self.assertIn("take turns in the order of this list", res["rule_texts"]["Round Robin"])
+		self.assertIn("the fewest upcoming meetings", res["rule_texts"]["Load Balancing"])
+		self.assertTrue(res["rules_text"].startswith("Assignment rules are checked first."))
+		for text in (res["rule_text"], res["rules_text"], *res["rule_texts"].values()):
+			self.assertNotIn("weight", text)
+			self.assertNotIn("random", text)
 		by = {r["host"]: r for r in res["rows"]}
+		for r in res["rows"]:
+			self.assertEqual(set(r), {"host", "display_name", "confirmed"})
 		self.assertEqual(set(by), {w.host_m.name, w.host_a.name})
 		self.assertEqual(by[w.team_booking_host]["confirmed"], 1)
 		self.assertEqual(sum(r["confirmed"] for r in res["rows"]), 1)

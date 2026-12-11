@@ -41,8 +41,22 @@ jobs:
           cache: yarn
           cache-dependency-path: frontend/yarn.lock
       - run: yarn install --frozen-lockfile
+      - name: Type check (vue-tsc)
+        run: yarn type-check
       - name: Unit tests (Vitest)
         run: yarn test
+      # T-14 (plan 40 §10.3, 31 §2.6): the check scripts prove their own rules first, then check the app.
+      - name: Check scripts self-test
+        run: yarn check:selftest
+      - name: Kit check (every control is a Ui* component on Reka UI)
+        run: yarn check:kit
+      - name: Design check (tokens only; no banned words in the built files)
+        run: yarn check:design
+      - name: Build (vite build + www/book.html and CSP nonces)
+        run: yarn build
+      - name: Bundle budget (guest booking and host dashboard closures)
+        run: yarn check:bundle
+      # sloplint (Hallmark) lives in the project's .claude/, outside this repo: it runs at the gate on the host (R-25).
 
   server:
     name: Server tests

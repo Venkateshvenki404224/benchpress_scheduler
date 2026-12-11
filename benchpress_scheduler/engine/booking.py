@@ -12,10 +12,11 @@ Public functions
 - public_view(booking) -> PublicBooking dict (plan §3.2)
 - set_join_url / set_external / set_calendar_event: the only way a job writes back to a booking
 - resolve_event_ref(event_ref) -> Scheduler Event Type | None
-- pick_round_robin(...): the published rule of plan §2.7
+- who gets a round robin meeting: engine/assign.py (assignment rules plan §4), called by `_pick`
 
 Locking order (never changes, so two creates cannot deadlock each other): the Scheduler Host rows of the
-event type, sorted by name, in ONE `ORDER BY name FOR UPDATE`; then the booking rows. Between the lock and
+event type, sorted by name, in ONE `ORDER BY name FOR UPDATE`; for round robin then the event type row and
+its assignment rule rows (engine/assign.lock_pointers: the pointers); then the booking rows. Between the lock and
 the commit no provider is called: only `jobs.outbox.plan` (database rows) and `integrations.jitsi.new_room_url`
 (no HTTP). External free/busy is read BEFORE the lock.
 
@@ -25,17 +26,16 @@ All datetimes are naive UTC.
 from __future__ import annotations
 
 import json
-import random
 import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import frappe
-from frappe.query_builder.functions import Max
 from frappe.utils import validate_email_address
 
 from benchpress_scheduler.api._common import invalid, sched_error
+from benchpress_scheduler.engine import assign as _assign
 from benchpress_scheduler.engine import slots as _slots
 from benchpress_scheduler.engine import tokens as _tokens
 from benchpress_scheduler.engine import tz as _tz
@@ -50,9 +50,6 @@ EVENT = "Scheduler Event Type"
 HOST = "Scheduler Host"
 LOCK_WAIT_SECONDS = 5
 DEFAULT_PENDING_HOURS = 48
-RR_WINDOW = timedelta(days=30)
-RR_COUNTED = ("Pending", "Confirmed", "Completed", "No-show")
-_PRIORITY_RANK = {"High": 0, "Medium": 1, "Low": 2}
 _KEY_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _EVENT_REF = re.compile(r"^(?:h/([a-z0-9-]{1,80})/([a-z0-9-]{1,80})|t/([a-z0-9-]{1,80})/([a-z0-9-]{1,80}))$")
 _ANSWER_MAX = 1000
@@ -359,63 +356,26 @@ def _pending_expiry(start, now) -> datetime:
 
 
 # ---------------------------------------------------------------------------------- round robin pick
-def pick_round_robin(ev, candidates: list[str], uid: str, now: datetime, keep: str | None = None) -> str:
-	"""Plan §2.7. Among `candidates` (free rotating hosts): highest priority; lowest count of bookings of
-	this event type assigned in the last 30 days divided by weight; assigned longest ago; then a random pick
-	seeded by the booking uid. Reads bookings with locking reads, so call it inside the lock."""
-	if keep and keep in candidates:
-		return keep
-	rows = {r.host: r for r in ev.get("hosts") or [] if r.host in candidates}
-	pool = [h for h in candidates if h in rows] or list(candidates)
-	best = min(_PRIORITY_RANK.get(rows[h].priority or "Medium", 1) if h in rows else 1 for h in pool)
-	pool = [h for h in pool if (_PRIORITY_RANK.get(rows[h].priority or "Medium", 1) if h in rows else 1) == best]
-	if len(pool) == 1:
-		return pool[0]
-	B, H = frappe.qb.DocType(BOOKING), frappe.qb.DocType("Scheduler Booking Host")
-	found = (
-		frappe.qb.from_(B)
-		.join(H)
-		.on((H.parent == B.name) & (H.parenttype == BOOKING))
-		.select(H.host, B.created_at_utc)
-		.where(B.event_type == ev.name)
-		.where(H.role == "Assigned")
-		.where(H.host.isin(pool))
-		.where(B.status.isin(list(RR_COUNTED)))
-		.where(B.created_at_utc >= now - RR_WINDOW)
-		.for_update()
-		.run(as_dict=True)
+def _pick(ev, usable, *, start, answers, uid, now, rule_names, keep=None) -> tuple[str, str | None]:
+	"""Assignment rules plan §4: engine/assign.pick_host over the free rotating hosts. Inside the lock, after
+	assign.lock_pointers. Nobody free (cannot happen for a slot find_slot accepted) is SLOT_TAKEN."""
+	roles = dict(_event_host_roles(ev))
+	rotating = [h for h in usable if roles.get(h) == "rotating"]
+	host, rule = _assign.pick_host(
+		ev, rotating, start_utc=start, answers=answers, uid=uid, now=now, keep=keep, rule_names=rule_names
 	)
-	count = {h: 0 for h in pool}
-	last: dict[str, datetime] = {}
-	# "booked longest ago" looks at every earlier assignment, not only the last 30 days (plan §2.7 step 3)
-	ever = (
-		frappe.qb.from_(B)
-		.join(H)
-		.on((H.parent == B.name) & (H.parenttype == BOOKING))
-		.select(H.host, Max(B.created_at_utc).as_("last_at"))
-		.where(B.event_type == ev.name)
-		.where(H.role == "Assigned")
-		.where(H.host.isin(pool))
-		.where(B.status.isin(list(RR_COUNTED)))
-		.groupby(H.host)
-		.run(as_dict=True)
-	)
-	for r in ever:
-		last[r.host] = r.last_at
-	for r in found:
-		count[r.host] += 1
+	if not host:
+		sched_error("SLOT_TAKEN", frappe._("That time is no longer available. Please pick another."))
+	return host, rule
 
-	def score(h):
-		weight = int(rows[h].weight or 100) if h in rows else 100
-		return count[h] / max(weight, 1)
 
-	low = min(score(h) for h in pool)
-	pool = [h for h in pool if score(h) == low]
-	if len(pool) > 1:
-		gap = {h: (now - last[h]).total_seconds() if h in last else float("inf") for h in pool}
-		top = max(gap.values())
-		pool = [h for h in pool if gap[h] == top]
-	return random.Random(uid).choice(sorted(pool))
+def _stored_answers(doc) -> dict:
+	"""The booking's saved answers (clean_answers output) for a new pick on reschedule; {} if unreadable."""
+	try:
+		data = json.loads(doc.answers) if doc.get("answers") else {}
+	except (TypeError, ValueError):
+		return {}
+	return data if isinstance(data, dict) else {}
 
 
 def _host_rows(ev, slot_hosts: list[str], assigned: str | None) -> list[dict]:
@@ -516,12 +476,15 @@ def create(
 		sched_error("SLOT_TAKEN", frappe._("That time is no longer available. Please pick another."))
 	# 2. external free/busy, BEFORE the lock
 	busy_hosts = _external_conflicts(ev, hosts, start, end)
+	rule_names = _assign.rules_for(ev.name) if ev.kind == "Round robin" else []
 
 	token = _tokens.new_token()
 
 	def work():
-		# 3. lock the Scheduler Host rows (sorted), 5 s wait
+		# 3. lock the Scheduler Host rows (sorted), 5 s wait; round robin: then the pointers
 		_lock_hosts(hosts)
+		if ev.kind == "Round robin":
+			_assign.lock_pointers(ev.name, rule_names)
 		# 4a. the key, with a locking read: a duplicate submit that waited for the lock finds the winner
 		if idempotency_key:
 			won = _key_row(idempotency_key, for_update=True)
@@ -541,13 +504,13 @@ def create(
 			invalid(frappe._("You already have a seat in this session."), ["email"])
 		if cap and len(mine) >= cap:
 			sched_error("EMAIL_CAP", frappe._("You already have the most bookings allowed for this meeting type."))
-		# 5. round robin pick, inside the lock
+		# 5. round robin pick (assignment rules, then the event type's method), inside the lock
 		doc = frappe.new_doc(BOOKING)
 		doc.booking_uid = "bk_" + secrets.token_hex(12)
 		assigned = None
 		if ev.kind == "Round robin":
-			rotating = [h for h in usable if dict(_event_host_roles(ev)).get(h) == "rotating"]
-			assigned = pick_round_robin(ev, rotating, doc.booking_uid, now)
+			assigned, rule = _pick(ev, usable, start=start, answers=answers, uid=doc.booking_uid, now=now, rule_names=rule_names)
+			doc.assignment_rule = rule
 		# 6. insert
 		pending = bool(ev.requires_confirmation) and created_by == "Invitee"
 		loc = _location(ev)
@@ -682,10 +645,13 @@ def _reschedule(name, start, key, actor, now, expected_hash) -> BookingResult:
 	end = start + (pre.end_utc - pre.start_utc)  # keeps the booked length even if the type changed
 	ignore = (pre.start_utc, pre.end_utc)
 	busy_hosts = _external_conflicts(ev, hosts, start, end, ignore=ignore)
+	rule_names = _assign.rules_for(ev.name) if ev.kind == "Round robin" else []
 	token = _tokens.new_token()
 
 	def work():
 		_lock_hosts(hosts)
+		if ev.kind == "Round robin":
+			_assign.lock_pointers(ev.name, rule_names)
 		doc = frappe.get_doc(BOOKING, name, for_update=True)
 		if expected_hash and not _tokens.matches_hash(expected_hash, doc.manage_token_hash):
 			raise _TokenRotated
@@ -706,8 +672,10 @@ def _reschedule(name, start, key, actor, now, expected_hash) -> BookingResult:
 		old_key = doc.session_key
 		keep = next((r.host for r in doc.hosts if r.role == "Assigned"), None)
 		if ev.kind == "Round robin":
-			rotating = [h for h in usable if dict(_event_host_roles(ev)).get(h) == "rotating"]
-			assigned = pick_round_robin(ev, rotating, doc.booking_uid, now, keep=keep)
+			answers = _stored_answers(doc)
+			assigned, rule = _pick(ev, usable, start=start, answers=answers, uid=doc.booking_uid, now=now, rule_names=rule_names, keep=keep)
+			if assigned != keep:  # picked again: remember what picked the new host; a kept host keeps its line
+				doc.assignment_rule, doc.assignment_rule_title = rule, None
 			before = {r.host: (r.calendar_provider or "", r.calendar_event_id or "") for r in doc.hosts}
 			doc.set("hosts", [])
 			for r in _host_rows(ev, usable, assigned):

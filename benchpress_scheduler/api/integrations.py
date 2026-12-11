@@ -524,13 +524,15 @@ def disconnect_mail():
 
 JOB_PAGE_SIZE = 25
 JOB_STATUSES = ("Queued", "Running", "Sending", "Sent", "Skipped", "Failed", "Retrying", "Dead")
-JOB_FIELDS = ["name", "kind", "provider", "action", "booking_uid", "status", "reason", "attempts", "response_code", "response_excerpt", "modified"]
+JOB_FIELDS = ["name", "kind", "provider", "action", "booking_uid", "status", "reason", "attempts", "response_code", "response_excerpt", "modified", "host"]
 # The log screen sends lowercase provider words; job rows hold mixed case and an empty provider for mail.
 JOB_PROVIDER_KINDS = {"email": "mail", "mail": "mail", "webhook": "webhook", "webhooks": "webhook"}
 
 
 def _job_row(row) -> dict:
-	"""One log row. Free text goes through the redactor again, so nothing secret can show even if it was stored."""
+	"""One log row. Free text goes through the redactor again, so nothing secret can show even if it was stored.
+	``audience`` says who a mail job wrote to: "host" (a host's mail carries the host, jobs/outbox.plan), "invitee",
+	or "" for every other kind (T-53, asked by T-52 for 47 host 3 and 48 M7; the host id itself is not returned)."""
 	return {
 		"name": row["name"],
 		"kind": row["kind"],
@@ -543,6 +545,7 @@ def _job_row(row) -> dict:
 		"response_code": row.get("response_code") or 0,
 		"response_excerpt": redact_text(row.get("response_excerpt") or ""),
 		"modified": _iso(row["modified"]),
+		"audience": (("host" if row.get("host") else "invitee") if row["kind"] == "mail" else ""),
 	}
 
 

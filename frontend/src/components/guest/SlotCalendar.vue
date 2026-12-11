@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// Step 1: the month calendar (UiCalendar) over the slot store. Days without times are disabled; the arrows stay
-// inside the booking window (minValue/maxValue). Changing the month emits `month` so the page loads that month once.
+// Step 1: the month calendar (owner fe2, T-31; ux spec 44 §4.1 item 3) over the slot store, through UiCalendar
+// (Reka Calendar). Days without times are disabled and say why in their name; the arrows stay inside the booking
+// window (minValue/maxValue); 44 px cells; the month is announced by UiCalendar's polite month line. Tapping the
+// selected day keeps it. Changing the month emits `update:month`, so the page loads that month once.
 import { UiCalendar } from '@/components/ui'
 import { __ } from '@/i18n'
 
@@ -27,7 +29,7 @@ const emit = defineEmits<{ 'update:date': [string | null]; 'update:month': [stri
     :time-zone="tz"
     :week-starts-on="weekStart"
     :loading="loading"
-    size="lg"
+    size="touch"
     :aria-label="__('Choose a date')"
     data-testid="slot-calendar"
     @update:model-value="(v: string | null) => emit('update:date', v)"

@@ -16,7 +16,7 @@ def delete_webhook(name: str) -> None:
 	frappe.db.set_value(
 		"Scheduler Job",
 		{"webhook": name, "status": ("in", ("Queued", "Retrying"))},
-		{"status": "Skipped", "reason": "subscription deleted"},
+		{"status": "Skipped", "reason": "The subscription was deleted."},
 	)
 	frappe.db.set_value("Scheduler Job", {"webhook": name}, "webhook", None)
 	frappe.delete_doc("Scheduler Webhook", name, ignore_permissions=True, force=True)  # plan 8.2: admin checked by the caller

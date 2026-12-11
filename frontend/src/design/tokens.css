@@ -4,13 +4,102 @@
  * Colours are full oklch(L% C H) values. Tailwind reads these names through src/design/tailwind.theme.js; tenant
  * branding (src/design/brand.js, brandVars) overrides the accent group at run time from the Branding record.
  *
- * Scaffolded with `theme.mjs scaffold --custom --scope app --redesign full --dir src/design`, then filled.
- * VALUES ARE PROVISIONAL (T-08): the names are fixed (plan 40 section 2.3); the values are direction A "Timetable"
- * as picked in docs/ui-redesign/42-direction-pick.md, with every neutral on one hue (80) in both modes. app/DESIGN.md
- * (T-03) locks the final values and T-12 writes them here. The default accent equals design/brand-defaults.json
- * after conversion, and every accent token equals brandVars(default, mode) (tenant maths still on the old surfaces
- * until T-12): a vitest checks both.
+ * The values are exactly those of app/DESIGN.md (T-03, locked; written here in T-12). Change DESIGN.md first, then
+ * this file: design/__tests__/tokens.vitest.ts fails when a token DESIGN.md names is missing here or differs. The
+ * default accent equals design/brand-defaults.json after conversion, and every accent token equals
+ * brandVars(default, mode).
  */
+
+/* ---------------------------------------------------------------- the one family: IBM Plex Sans
+ * IBM's own published split woff2 files, unchanged (npm @ibm/plex-sans 2.0.0, fonts/split/woff2; SIL OFL 1.1 with
+ * the Reserved Font Name "Plex", app/benchpress_scheduler/public/fonts/OFL-IBMPlexSans.txt). 400, 500 and 600 only.
+ * Latin1 covers English and Western European text; Latin2 and Latin3 load only when a page shows their letters.
+ * Served from /assets/benchpress_scheduler/fonts/; app/frontend/index.html preloads the three Latin1 files. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Regular-Latin2.woff2") format("woff2");
+  unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Regular-Latin3.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+01CD-01DC, U+1E0C-1E0D, U+1E12-1E13, U+1E24-1E25, U+1E36-1E37, U+1E3C-1E3D, U+1E40-1E47, U+1E4A-1E4B, U+1E62-1E63, U+1E6C-1E6D, U+1E70-1E71, U+1E92-1E93, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Medium-Latin1.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Medium-Latin2.woff2") format("woff2");
+  unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-Medium-Latin3.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+01CD-01DC, U+1E0C-1E0D, U+1E12-1E13, U+1E24-1E25, U+1E36-1E37, U+1E3C-1E3D, U+1E40-1E47, U+1E4A-1E4B, U+1E62-1E63, U+1E6C-1E6D, U+1E70-1E71, U+1E92-1E93, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-SemiBold-Latin2.woff2") format("woff2");
+  unicode-range: U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192, U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259, U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/assets/benchpress_scheduler/fonts/IBMPlexSans-SemiBold-Latin3.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+01CD-01DC, U+1E0C-1E0D, U+1E12-1E13, U+1E24-1E25, U+1E36-1E37, U+1E3C-1E3D, U+1E40-1E47, U+1E4A-1E4B, U+1E62-1E63, U+1E6C-1E6D, U+1E70-1E71, U+1E92-1E93, U+1EA0-1EF9, U+20AB;
+}
+
+/* Fallback metrics: Arial scaled to Plex's width and line box, so the swap from the fallback to Plex moves nothing.
+ * Measured with fontTools on IBMPlexSans-Regular-Latin1.woff2 against Arial (average advance of a mixed sample,
+ * hhea ascent 1025, descent 275, line gap 0 on 1000 units). Not a second family: it draws no glyph of its own. */
+@font-face {
+  font-family: "IBM Plex Sans Fallback";
+  src: local("Arial"), local("ArialMT");
+  size-adjust: 101.19%;
+  ascent-override: 101.3%;
+  descent-override: 27.18%;
+  line-gap-override: 0%;
+}
+
 :root {
   color-scheme: light;
 
@@ -25,9 +114,9 @@
 
   /* Accent: the default tenant colour (design/brand-defaults.json). brand.js writes the tenant's own values. */
   --color-accent: oklch(50.93382% 0.09368 176.205);
-  --color-accent-ink: oklch(100.00000% 0.00000 0.000);
+  --color-accent-ink: oklch(99.00117% 0.00544 183.034); /* #F8FDFC, near-white on the fill (5.34:1) */
   --color-accent-text: oklch(50.93382% 0.09368 176.205);
-  --color-accent-soft: oklch(94.96202% 0.01175 190.440);
+  --color-accent-soft: oklch(95.13304% 0.03013 175.941);
   --color-accent-strong: oklch(50.93382% 0.09368 176.205);
   --color-focus: oklch(50.93382% 0.09368 176.205);
   --color-ramp-1: oklch(93.03998% 0.09321 176.352);
@@ -44,6 +133,9 @@
   --color-danger: oklch(50% 0.15 28);
   --color-danger-soft: oklch(95% 0.025 28);
 
+  /* Backdrop behind UiDialog, UiAlertDialog and UiDrawer only (ux request, T-04; added in T-10) */
+  --color-scrim: oklch(24% 0.014 80 / 0.4);
+
   /* Names the scaffold's base rules and the linter read, kept as aliases of the names above */
   --color-paper-3: var(--color-sunk);
   --color-muted: var(--color-ink-2);
@@ -51,9 +143,9 @@
   --color-error: var(--color-danger);
   --color-success: var(--color-ok);
 
-  /* Type: one family (42-direction-pick.md), self-hosted in T-12; its default digits are tabular */
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-figures: var(--font-sans); /* no second family: Plex digits are already tabular */
+  /* Type: one family, IBM Plex Sans (@font-face above), then its metric-matched fallback and the system sans.
+   * Plex digits are all one width; times and counts also set tabular-nums for the fallback face. */
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: var(--font-sans);
   --font-display: var(--font-sans);
   --font-outlier: var(--font-sans);
@@ -88,11 +180,11 @@
   --color-ink-2: oklch(74% 0.01 80);
 
   --color-accent: oklch(50.93382% 0.09368 176.205);
-  --color-accent-ink: oklch(100.00000% 0.00000 0.000);
-  --color-accent-text: oklch(64.09712% 0.08258 180.789);
-  --color-accent-soft: oklch(26.66315% 0.03801 218.389);
-  --color-accent-strong: oklch(63.05230% 0.08387 180.901);
-  --color-focus: oklch(64.09712% 0.08258 180.789);
+  --color-accent-ink: oklch(99.00117% 0.00544 183.034);
+  --color-accent-text: oklch(58.89023% 0.09383 176.234);
+  --color-accent-soft: oklch(27.09662% 0.03982 176.356);
+  --color-accent-strong: oklch(63.43374% 0.09384 175.789);
+  --color-focus: oklch(58.89023% 0.09383 176.234);
   --color-ramp-1: oklch(30.09311% 0.05619 176.159);
   --color-ramp-2: oklch(39.89795% 0.07334 176.199);
   --color-ramp-3: oklch(50.94403% 0.09349 176.174);
@@ -105,6 +197,8 @@
   --color-warn-soft: oklch(28% 0.04 75);
   --color-danger: oklch(74% 0.13 28);
   --color-danger-soft: oklch(28% 0.05 28);
+
+  --color-scrim: oklch(5% 0.008 80 / 0.6);
 
   /* No elevation in dark: surfaces separate by paper steps and hairlines */
   --shadow-1: none;

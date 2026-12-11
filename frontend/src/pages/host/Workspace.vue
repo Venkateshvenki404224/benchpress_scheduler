@@ -379,7 +379,7 @@ async function resetDemo() {
       data-testid="demo-dialog"
       @confirm="resetDemo"
     >
-      <UiCheckbox v-model="withBranding" :label="__('Also reset the branding to Demo Co')" data-testid="demo-with-branding" />
+      <UiCheckbox v-model="withBranding" :label="__('Also reset the branding to the demo brand')" data-testid="demo-with-branding" />
       <p v-if="resetError" role="alert" class="mt-3 text-sm font-medium text-danger" data-testid="demo-error">{{ resetError }}</p>
     </UiAlertDialog>
   </div>

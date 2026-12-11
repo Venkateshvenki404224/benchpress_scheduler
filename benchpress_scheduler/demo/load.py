@@ -8,7 +8,7 @@
 
 `reset` is also the whitelisted method behind the Reset button (POST, System Manager only). `default_branding` and
 `first_run` are command-line only (not whitelisted). `reset` also deletes the story invites (data.STORY_INVITES,
-users and host rows) and stamps `last_login` of the four core users; a Branding nobody named comes back as Demo Co.
+users and host rows) and stamps `last_login` of the four core users; a Branding nobody named comes back as the demo brand (Benchpress).
 "Support call" has the optional question `product` and the assignment rule "Hardware questions" (data.ASSIGNMENT_RULES,
 assignment rules plan §7); a wipe deletes every rule that lists a demo event type or host, so both Round Robin
 pointers start empty after each reset.
@@ -354,13 +354,15 @@ def _is_demo_logo(url) -> bool:
 
 
 def _branding_is_demo(doc) -> bool:
-	"""Demo data, not a person's own: the name starts with "Demo Co" (the loaded name and the one the story types),
+	"""Demo data, not a person's own: the name is the demo's (Benchpress), or starts with "Demo Co" (the earlier demo
+	name and the one the story types),
 	or nobody named it (empty or the default name) and the logo is a demo asset or an uploaded demo-logo* file.
 	A record a person named otherwise is never touched, whatever its logo."""
 	from benchpress_scheduler.setup.install import BRANDING_DEFAULTS
 
 	name = (doc.organisation_name or "").strip()
-	if name.startswith(D.WORKSPACE_NAME):
+	# exactly the demo name: "Benchpress Scheduler" is the factory default, not demo data
+	if name == D.WORKSPACE_NAME or name.startswith(D.LEGACY_DEMO_NAME_PREFIX):
 		return True
 	return name in ("", BRANDING_DEFAULTS["organisation_name"]) and _is_demo_logo(doc.logo)
 
@@ -485,8 +487,8 @@ def _load_branding() -> None:
 	doc.logo = D.LOGO
 	doc.logo_dark = D.LOGO_DARK
 	doc.favicon = D.FAVICON
-	doc.primary_color = "#0F766E"  # the teal of the demo logo (plan §7 step 3)
-	doc.accent_color = "#3D9C94"  # a lighter tint of the primary
+	doc.primary_color = D.BRAND_COLOR  # the blue of the Benchpress logo (owner, 12 Dec 2026)
+	doc.accent_color = D.BRAND_ACCENT
 	doc.email_footer_text = D.FOOTER
 	doc.save(ignore_permissions=True)
 
@@ -895,7 +897,7 @@ def default_branding() -> dict:
 
 	    bench --site <site> execute benchpress_scheduler.demo.load.default_branding
 
-	Only when the record is demo data: the name starts with "Demo Co", or the logo is a demo asset or a
+	Only when the record is demo data: the name is Benchpress or starts with "Demo Co", or the logo is a demo asset or a
 	/files/demo-logo* upload. Then it also deletes the File rows named demo-logo* that belong to Branding.
 	A record a person named otherwise is left exactly as it is. System Manager only, demo sites only."""
 	_guard()
@@ -911,7 +913,7 @@ def default_branding() -> dict:
 	if out["branding"]:
 		print(f"Branding set back to the default; {out['logo_files']} demo logo file(s) removed.")
 	else:
-		print("Nothing was changed. Branding is not demo data (its name does not start with Demo Co).")
+		print("Nothing was changed. Branding is not demo data (its name is not the demo's).")
 	return out
 
 

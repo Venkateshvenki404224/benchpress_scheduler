@@ -1,4 +1,5 @@
-"""T-38: the demo data, as plain Python. All of it is invented (Demo Co, demo.*@example.com).
+"""T-38: the demo data, as plain Python. The people and bookings are invented (demo.*@example.com); the workspace is
+branded Benchpress (owner, 12 Dec 2026; it was the invented "Demo Co").
 
 Nothing here touches the database. `load.py` reads these tables and builds the rows.
 Passwords are never part of this file: the loader reads SCHED_DEMO_PASSWORD from the environment.
@@ -10,10 +11,15 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 DOMAIN = "example.com"
-WORKSPACE_NAME = "Demo Co"
+WORKSPACE_NAME = "Benchpress"
+# The demo's earlier name and the name the demo story types ("Demo Co Consulting"): Branding that starts with it is
+# still demo data, so a reset may replace it.
+LEGACY_DEMO_NAME_PREFIX = "Demo Co"
+BRAND_COLOR = "#104CF8"  # the blue of the Benchpress logo
+BRAND_ACCENT = "#348CFC"  # its lighter blue
 LOGO = "/assets/benchpress_scheduler/demo/demo-logo.png"
 LOGO_DARK = "/assets/benchpress_scheduler/demo/demo-logo-dark.png"
-FAVICON = "/assets/benchpress_scheduler/demo/demo-mark.svg"  # the square mark: sidebar, tab icon
+FAVICON = "/assets/benchpress_scheduler/demo/demo-mark.png"  # the square Benchpress "B": sidebar, tab icon
 # Invented illustrated avatars (not photos), one per demo user key. Applied to User.user_image and Scheduler Host.photo.
 AVATARS = {
 	"admin": "/assets/benchpress_scheduler/demo/demo-avatar-1.png",

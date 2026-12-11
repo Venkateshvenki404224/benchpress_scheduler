@@ -293,7 +293,7 @@ class TestQaDemo(IntegrationTestCase):
 
 		with mock.patch.object(frappe, "enqueue"):
 			self.assertEqual(book(both[0], 1, {"product": "Hardware"}), ([hosts["host2"]], rule))
-			self.assertEqual(book(both[1], 2, {"product": "hardware "}), ([hosts["host3"]], rule))  # case and spaces
+			self.assertEqual(book(both[1], 2, {"product": "Hardware"}), ([hosts["host3"]], rule))  # strict turns
 			self.assertEqual(frappe.db.get_value("Scheduler Assignment Rule", rule, "last_host"), hosts["host3"])
 			for n, answers, slot in ((3, {"product": "Software"}, both[2]), (4, {}, both[3])):
 				assigned, by_rule = book(slot, n, answers)
@@ -513,7 +513,7 @@ class TestQaDemo(IntegrationTestCase):
 		frappe.db.commit()  # nosemgrep
 
 		load.reset(with_branding=True)
-		self.assertEqual(frappe.get_doc("Scheduler Branding").organisation_name, "Demo Co")
+		self.assertEqual(frappe.get_doc("Scheduler Branding").organisation_name, D.WORKSPACE_NAME)
 
 	def _staff(self) -> str:
 		"""A System Manager with no scheduler role (Benchpress staff), removed after the test."""

@@ -26,7 +26,7 @@ defineEmits<{ accept: [row: BookingRow]; decline: [row: BookingRow] }>()
 function zone(): string {
   const tz = session.host?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone
   try {
-    new Intl.DateTimeFormat('en', { timeZone: tz })
+    new Intl.DateTimeFormat(undefined, { timeZone: tz }) // only checks the zone; the viewer's locale, never a pinned one
     return tz
   } catch {
     return 'UTC'

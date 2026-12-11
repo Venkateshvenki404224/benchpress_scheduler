@@ -29,6 +29,14 @@
  *   ring    keyboard focus ring. Same as `text` (>= 4.5:1, so it passes the 3:1 focus rule with margin).
  *
  * Plain ESM, no imports, no DOM access at module load: Node can import it (the contrast check does).
+ *
+ * Benchpress Scheduler design system (plan 40 D-09, D-16; 31 D4, 2.4.3). The contrast maths above stays in sRGB,
+ * because WCAG 2.2 defines contrast on sRGB relative luminance (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance).
+ * Each final colour is then written as an OKLCH token for src/design/tokens.css's names:
+ *   brandVars(primary, mode) -> { '--color-accent': 'oklch(L% C H)', ... }   L and C with 5 decimals, H with 3,
+ *   which round-trips to the same 8-bit sRGB colour (vitest in design/__tests__).
+ * Until the last kit ticket (T-47) brandCss() writes BOTH the old --bc-* triplets and the new --color-* values
+ * (dual write), so pages move to the new tokens one at a time.
  */
 
 /** Used for any key the site's record leaves empty: our product name and Vristo's own colours. */
@@ -120,7 +128,127 @@ export function brandPalette(primary, mode = 'light') {
   return { fill, fg, text, light, strong, ring: text }
 }
 
-/** CSS text with the tenant variables for both modes. */
+// ------------------------------------------------------------------ OKLCH (CSS Color 4, D65)
+// Forward matrices from CSS Color 4 sample code (https://www.w3.org/TR/css-color-4/#color-conversion-code):
+// linear sRGB -> XYZ (D65) -> LMS -> OKLab. The way back uses their exact inverses, computed once below, so a
+// colour written as OKLCH returns to the same sRGB value. Only used to WRITE tokens; contrast is never computed here.
+const LIN_SRGB_TO_XYZ = [
+  [506752 / 1228815, 87881 / 245763, 12673 / 70218],
+  [87098 / 409605, 175762 / 245763, 12673 / 175545],
+  [7918 / 409605, 87881 / 737289, 1001167 / 1053270],
+]
+const XYZ_TO_LMS = [
+  [0.819022437996703, 0.3619062600528904, -0.1288737815209879],
+  [0.0329836539323885, 0.9292868615863434, 0.0361446663506424],
+  [0.0481771893596242, 0.2642395317527308, 0.6335478284694309],
+]
+const LMSG_TO_OKLAB = [
+  [0.210454268309314, 0.7936177747023054, -0.0040720430116193],
+  [1.9779985324311684, -2.42859224204858, 0.450593709617411],
+  [0.0259040424655478, 0.7827717124575296, -0.8086757549230774],
+]
+/** Inverse of a 3x3 matrix (cofactors over the determinant). */
+function inverse3([[a, b, c], [d, e, f], [g, h, i]]) {
+  const A = e * i - f * h
+  const B = -(d * i - f * g)
+  const C = d * h - e * g
+  const det = a * A + b * B + c * C
+  return [
+    [A / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+    [B / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+    [C / det, -(a * h - b * g) / det, (a * e - b * d) / det],
+  ]
+}
+const XYZ_TO_LIN_SRGB = inverse3(LIN_SRGB_TO_XYZ)
+const LMS_TO_XYZ = inverse3(XYZ_TO_LMS)
+const OKLAB_TO_LMSG = inverse3(LMSG_TO_OKLAB)
+const mul = (m, v) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
+const toLinear = (c) => (Math.abs(c) <= 0.04045 ? c / 12.92 : Math.sign(c) * ((Math.abs(c) + 0.055) / 1.055) ** 2.4)
+const toGamma = (c) => (Math.abs(c) <= 0.0031308 ? c * 12.92 : Math.sign(c) * (1.055 * Math.abs(c) ** (1 / 2.4) - 0.055))
+
+/** '#RRGGBB' -> { l, c, h }: l in 0..1, c chroma, h hue in degrees (0 for a grey). null for a bad hex. */
+export function hexToOklch(hex) {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return null
+  const lms = mul(XYZ_TO_LMS, mul(LIN_SRGB_TO_XYZ, rgb.map((v) => toLinear(v / 255)))).map(Math.cbrt)
+  const [l, a, b] = mul(LMSG_TO_OKLAB, lms)
+  const c = Math.sqrt(a * a + b * b)
+  const h = c < 1e-7 ? 0 : ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
+  return { l, c, h }
+}
+
+/** { l, c, h } -> unrounded sRGB channels 0..255 (may fall outside 0..255 when the colour is out of gamut). */
+export function oklchToRgb({ l, c, h }) {
+  const r = (h * Math.PI) / 180
+  const lms = mul(OKLAB_TO_LMSG, [l, c * Math.cos(r), c * Math.sin(r)]).map((v) => v * v * v)
+  return mul(XYZ_TO_LIN_SRGB, mul(LMS_TO_XYZ, lms)).map((v) => toGamma(v) * 255)
+}
+
+/** True when { l, c, h } is inside sRGB (with a small tolerance for rounding). */
+export function inGamut(lch) {
+  return oklchToRgb(lch).every((v) => v >= -0.5 && v <= 255.5)
+}
+
+/** { l, c, h } -> '#RRGGBB' (clamped into sRGB). */
+export function oklchToHex(lch) {
+  return rgbToHex(oklchToRgb(lch))
+}
+
+/** 'oklch(52.1% 0.09 180)' (also 0.521 for L) -> { l, c, h }; null when it is not an oklch() value. */
+export function parseOklch(text) {
+  const m = /^\s*oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*(?:\/\s*[\d.]+%?\s*)?\)\s*$/i.exec(String(text || ''))
+  if (!m) return null
+  return { l: m[2] ? Number(m[1]) / 100 : Number(m[1]), c: Number(m[3]), h: Number(m[4]) }
+}
+
+/** '#RRGGBB' -> 'oklch(L% C H)' with 5, 5 and 3 decimals: the precision that returns the same 8-bit colour. */
+export function oklchCss(hex) {
+  const o = hexToOklch(hex)
+  if (!o) return ''
+  const c = Number(o.c.toFixed(5))
+  return `oklch(${(o.l * 100).toFixed(5)}% ${c.toFixed(5)} ${(c === 0 ? 0 : o.h).toFixed(3)})`
+}
+
+/** The chart ramp's lightness steps (OKLCH L), lowest value first. Tenant hue and chroma are kept (31 2.4.3). */
+export const RAMP_STEPS = {
+  light: [0.93, 0.84, 0.73, 0.61, 0.49],
+  dark: [0.3, 0.4, 0.51, 0.63, 0.76],
+}
+
+/** One ramp step: the tenant's hue and chroma at lightness `l`, with chroma lowered only as far as sRGB needs. */
+function rampStep(base, l) {
+  let c = base.c
+  while (c > 0 && !inGamut({ l, c, h: base.h })) c = Math.max(0, c - 0.002)
+  return oklchToHex({ l, c, h: base.h })
+}
+
+/**
+ * The tenant colours of one mode in hex, under the new token names. Same derivation as brandPalette (unchanged
+ * sRGB maths); the ramp adds five steps for charts and the heatmap.
+ */
+export function brandTokens(primary, mode = 'light') {
+  const p = brandPalette(primary, mode)
+  const base = hexToOklch(p.fill)
+  const out = {
+    '--color-accent': p.fill,
+    '--color-accent-ink': p.fg,
+    '--color-accent-text': p.text,
+    '--color-accent-soft': p.light,
+    '--color-accent-strong': p.strong,
+    '--color-focus': p.ring,
+  }
+  RAMP_STEPS[mode].forEach((l, i) => {
+    out[`--color-ramp-${i + 1}`] = rampStep(base, l)
+  })
+  return out
+}
+
+/** brandTokens as CSS values: every colour as oklch(L% C H) (5/5/3 decimals). */
+export function brandVars(primary, mode = 'light') {
+  return Object.fromEntries(Object.entries(brandTokens(primary, mode)).map(([k, v]) => [k, oklchCss(v)]))
+}
+
+/** CSS text with the tenant variables for both modes: the old --bc-* triplets and the new --color-* tokens. */
 export function brandCss(branding = {}) {
   const b = { ...DEFAULT_BRANDING, ...stripEmpty(branding) }
   const block = (mode) => {
@@ -136,6 +264,7 @@ export function brandCss(branding = {}) {
       `--bc-accent: ${triplet(a.fill)};`,
       `--bc-accent-fg: ${triplet(a.fg)};`,
       `--bc-accent-text: ${triplet(a.text)};`,
+      ...Object.entries(brandVars(b.primary_color, mode)).map(([k, v]) => `${k}: ${v};`),
     ].join(' ')
   }
   return `:root { ${block('light')} }\n.dark { ${block('dark')} }`

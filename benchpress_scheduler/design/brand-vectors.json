@@ -1,0 +1,309 @@
+{
+  "_about": "Shared tenant-colour contrast vectors (plan 40 gate 12). Read by the vitest of frontend/src/design/brand.js and by the pytest of notify/brand.py. For each tenant colour, `expected` gives the derived colours (sRGB hex, the values brandVars writes as OKLCH) and pass: true for every check below, in light and dark.",
+  "surfaces": "Checked against brand.js SURFACES (canvas, surface, subtle per mode). T-12 moves the maths to the new paper tokens; regenerate `expected` then.",
+  "thresholds": {
+    "text": 4.5,
+    "control_edge": 3
+  },
+  "checks": {
+    "text": [
+      "accent_text on canvas, surface and subtle",
+      "accent_ink on accent",
+      "accent_strong on accent_soft and on surface"
+    ],
+    "control_edge": [
+      "accent on canvas",
+      "focus on canvas, surface and subtle"
+    ]
+  },
+  "vectors": [
+    {
+      "name": "new default",
+      "hex": "#067764",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#067764",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#067764",
+          "accent_soft": "#E6F1F0",
+          "accent_strong": "#067764",
+          "focus": "#067764"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#067764",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#4C9D8F",
+          "accent_soft": "#0C2A32",
+          "accent_strong": "#479A8C",
+          "focus": "#4C9D8F"
+        }
+      }
+    },
+    {
+      "name": "PWA theme colour",
+      "hex": "#0F8C80",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#0E8478",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#0E7E73",
+          "accent_soft": "#E7F4F2",
+          "accent_strong": "#0D7B71",
+          "focus": "#0E7E73"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#0E8478",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#359E94",
+          "accent_soft": "#0E2E38",
+          "accent_strong": "#3AA197",
+          "focus": "#359E94"
+        }
+      }
+    },
+    {
+      "name": "amber, too light for white text",
+      "hex": "#F59E0B",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#C98209",
+          "accent_ink": "#0E1726",
+          "accent_text": "#9D6507",
+          "accent_soft": "#FEF5E7",
+          "accent_strong": "#9D6507",
+          "focus": "#9D6507"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#F59E0B",
+          "accent_ink": "#0E1726",
+          "accent_text": "#F59E0B",
+          "accent_soft": "#3C3221",
+          "accent_strong": "#F59E0B",
+          "focus": "#F59E0B"
+        }
+      }
+    },
+    {
+      "name": "old default, demo tenant colour",
+      "hex": "#0F766E",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#0F766E",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#0F766E",
+          "accent_soft": "#E7F1F1",
+          "accent_strong": "#0F766E",
+          "focus": "#0F766E"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#0F766E",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#529C97",
+          "accent_soft": "#0E2A34",
+          "accent_strong": "#4D9A94",
+          "focus": "#529C97"
+        }
+      }
+    },
+    {
+      "name": "indigo",
+      "hex": "#4361EE",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#4361EE",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#4361EE",
+          "accent_soft": "#ECEFFD",
+          "accent_strong": "#425FE9",
+          "focus": "#4361EE"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#4361EE",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#748AF2",
+          "accent_soft": "#19264E",
+          "accent_strong": "#7087F2",
+          "focus": "#748AF2"
+        }
+      }
+    },
+    {
+      "name": "red",
+      "hex": "#E7515A",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#E7515A",
+          "accent_ink": "#0E1726",
+          "accent_text": "#C2444C",
+          "accent_soft": "#FDEEEF",
+          "accent_strong": "#BD424A",
+          "focus": "#C2444C"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#E7515A",
+          "accent_ink": "#0E1726",
+          "accent_text": "#EA666E",
+          "accent_soft": "#392330",
+          "accent_strong": "#EA666E",
+          "focus": "#EA666E"
+        }
+      }
+    },
+    {
+      "name": "purple",
+      "hex": "#805DCA",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#805DCA",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#805DCA",
+          "accent_soft": "#F2EFFA",
+          "accent_strong": "#7B59C2",
+          "focus": "#805DCA"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#805DCA",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#9C81D6",
+          "accent_soft": "#252547",
+          "accent_strong": "#9C81D6",
+          "focus": "#9C81D6"
+        }
+      }
+    },
+    {
+      "name": "bright green",
+      "hex": "#00AB55",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#00A452",
+          "accent_ink": "#0E1726",
+          "accent_text": "#008241",
+          "accent_soft": "#E6F7EE",
+          "accent_strong": "#007F3F",
+          "focus": "#008241"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#00AB55",
+          "accent_ink": "#0E1726",
+          "accent_text": "#00AB55",
+          "accent_soft": "#0B352F",
+          "accent_strong": "#05AD58",
+          "focus": "#00AB55"
+        }
+      }
+    },
+    {
+      "name": "pale yellow",
+      "hex": "#FFEB3B",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#9E9225",
+          "accent_ink": "#0E1726",
+          "accent_text": "#7A711C",
+          "accent_soft": "#FFFDEB",
+          "accent_strong": "#80761E",
+          "focus": "#7A711C"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#FFEB3B",
+          "accent_ink": "#0E1726",
+          "accent_text": "#FFEB3B",
+          "accent_soft": "#3E412A",
+          "accent_strong": "#FFEB3B",
+          "focus": "#FFEB3B"
+        }
+      }
+    },
+    {
+      "name": "near black",
+      "hex": "#111111",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#111111",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#111111",
+          "accent_soft": "#E7E7E7",
+          "accent_strong": "#111111",
+          "focus": "#111111"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#5D5D5D",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#929292",
+          "accent_soft": "#0F1622",
+          "accent_strong": "#838383",
+          "focus": "#929292"
+        }
+      }
+    },
+    {
+      "name": "magenta",
+      "hex": "#C2347F",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#C2347F",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#C2347F",
+          "accent_soft": "#F9EBF2",
+          "accent_strong": "#BE337C",
+          "focus": "#C2347F"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#C2347F",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#D36DA3",
+          "accent_soft": "#321D38",
+          "accent_strong": "#D269A0",
+          "focus": "#D36DA3"
+        }
+      }
+    },
+    {
+      "name": "slate",
+      "hex": "#3B4A5A",
+      "expected": {
+        "light": {
+          "pass": true,
+          "accent": "#3B4A5A",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#3B4A5A",
+          "accent_soft": "#EBEDEF",
+          "accent_strong": "#3B4A5A",
+          "focus": "#3B4A5A"
+        },
+        "dark": {
+          "pass": true,
+          "accent": "#53606E",
+          "accent_ink": "#FFFFFF",
+          "accent_text": "#89929C",
+          "accent_soft": "#172130",
+          "accent_strong": "#828B95",
+          "focus": "#89929C"
+        }
+      }
+    }
+  ]
+}

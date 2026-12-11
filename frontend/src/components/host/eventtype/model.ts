@@ -2,6 +2,8 @@
 // server sends (a few stub field names differ from the DocType), the payload sent back, client-side validation and the
 // field -> tab map used to mark tabs that hold an error. No Vue here, so it is unit-tested directly.
 import { __ } from '@/i18n'
+// Every pickable colour lives in one data file (plan 40 §2.4, D-19); the editor and lib/templates.ts read it by key.
+import swatchData from '../../../../../benchpress_scheduler/design/swatches.json'
 
 export type Kind = 'One-on-one' | 'Group' | 'Collective' | 'Round robin'
 export type LocationType = 'Jitsi' | 'Custom link' | 'Phone' | 'In person' | 'Google Meet' | 'Zoho Meeting'
@@ -36,6 +38,10 @@ export interface EventTypeForm {
   team: string
   title: string
   slug: string
+  /** Client only, never sent. True while the link address is the one derived from the title (a new event type, the
+   * host has not typed in the link field). toPayload then leaves `slug` out, so the server picks a free one and a
+   * repeated title gets "-2" instead of an error (30 G9). The editor sets it for a new form; editing the field clears it. */
+  slug_auto: boolean
   description: string
   kind: Kind
   duration_minutes: number
@@ -71,16 +77,13 @@ export const QUESTION_TYPES: QuestionType[] = ['short text', 'long text', 'email
 export const CHOICE_TYPES: QuestionType[] = ['dropdown', 'radio', 'checkboxes']
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/
 export const HEX_RE = /^#[0-9a-fA-F]{6}$/
-export const SWATCHES: { value: string; label: string }[] = [
-  { value: '#4361EE', label: 'Indigo' },
-  { value: '#0F8C80', label: 'Teal' },
-  { value: '#00AB55', label: 'Green' },
-  { value: '#E2751A', label: 'Orange' },
-  { value: '#D63A43', label: 'Red' },
-  { value: '#805DCA', label: 'Purple' },
-  { value: '#506690', label: 'Slate' },
-  { value: '#C2347F', label: 'Pink' },
-]
+/** Event type colours, from design/swatches.json `event_type`. Labels are English source strings: show them via __(). */
+export const SWATCHES: { key: string; value: string; label: string }[] = swatchData.event_type.map((s) => ({ key: s.key, value: s.value.toUpperCase(), label: s.label }))
+
+/** An event type colour by its swatches.json key ('indigo', 'teal' ...). An unknown key falls back to the first swatch. */
+export function swatch(key: string): string {
+  return (SWATCHES.find((s) => s.key === key) || SWATCHES[0]).value
+}
 
 export function blankForm(): EventTypeForm {
   return {
@@ -89,10 +92,11 @@ export function blankForm(): EventTypeForm {
     team: '',
     title: '',
     slug: '',
+    slug_auto: false,
     description: '',
     kind: 'One-on-one',
     duration_minutes: 30,
-    color: '#4361EE',
+    color: swatch('indigo'),
     is_active: true,
     is_secret: false,
     requires_confirmation: false,
@@ -177,6 +181,7 @@ export function fromServer(rec: Record<string, any> | null | undefined): EventTy
     team: String(r.team || ''),
     title: String(r.title || ''),
     slug: String(r.slug || ''),
+    slug_auto: false,
     description: String(r.description || ''),
     kind: (KINDS as string[]).includes(r.kind) ? r.kind : b.kind,
     duration_minutes: num(r.duration_minutes, b.duration_minutes),
@@ -221,13 +226,16 @@ export function fromServer(rec: Record<string, any> | null | undefined): EventTy
   }
 }
 
+/** True when save_event_type gets the link address: always for a saved event type, and for a new one only when the
+ * host edited the link field (30 G9). Otherwise the server derives a free one from the title. */
+export const sendsSlug = (f: EventTypeForm): boolean => !!f.name || !f.slug_auto
+
 /** What save_event_type receives (plan §2.3 names; checkboxes as 0/1; nothing display-only). */
 export function toPayload(f: EventTypeForm): Record<string, any> {
   const team = f.owner_kind === 'Team'
   const out: Record<string, any> = {
     owner_kind: f.owner_kind,
     title: f.title.trim(),
-    slug: f.slug.trim(),
     description: f.description.trim(),
     kind: f.kind,
     duration_minutes: Math.round(f.duration_minutes),
@@ -258,6 +266,7 @@ export function toPayload(f: EventTypeForm): Record<string, any> {
     })),
     reminders: f.reminders.map((m) => ({ minutes_before: m.minutes_before, recipient: m.recipient })),
   }
+  if (sendsSlug(f)) out.slug = f.slug.trim()
   if (f.name) out.name = f.name
   if (team) out.team = f.team
   return out
@@ -283,7 +292,10 @@ export function validate(f: EventTypeForm): FieldErrors {
   const e: FieldErrors = {}
   if (!f.title.trim()) e.title = __('Enter a title.')
   else if (f.title.length > 140) e.title = __('Use 140 characters or fewer.')
-  if (!f.slug.trim()) e.slug = __('Enter a link name.')
+  // A derived link address is not sent (see sendsSlug), so it is not checked: the server makes a valid one.
+  if (!sendsSlug(f)) {
+    /* the server picks the link address */
+  } else if (!f.slug.trim()) e.slug = __('Enter a link name.')
   else if (!SLUG_RE.test(f.slug)) e.slug = __('Use 3 to 50 letters, numbers and dashes. Start and end with a letter or number.')
   if (f.description.length > 4000) e.description = __('Use 4000 characters or fewer.')
   if (!Number.isInteger(f.duration_minutes) || f.duration_minutes < 5 || f.duration_minutes > 720) e.duration_minutes = __('Enter a whole number of minutes from 5 to 720.')

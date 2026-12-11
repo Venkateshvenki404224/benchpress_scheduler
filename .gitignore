@@ -12,3 +12,6 @@ frontend/node_modules/
 .pytest_cache/
 .ruff_cache/
 # Built frontend and www entries ARE tracked (plan §8.3-5); do not ignore them here.
+# UI redesign T-06: the answer-key records of plan 40 §3.8 (local evidence, not shipped)
+/_api_keys_before.json
+/_api_keys_after.json

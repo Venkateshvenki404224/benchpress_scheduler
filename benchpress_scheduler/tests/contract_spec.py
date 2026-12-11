@@ -55,6 +55,8 @@ SPEC = [
 	("host", "get_team", ("GET",), "HA", "name: str", {"name": "TEAM-DEMO-0001"}),
 	("host", "save_team", ("POST",), "HA", "team: dict", {"team": {"title": "Demo Sales"}}),
 	("host", "get_team_counts", ("GET",), "HA", "name: str, days: int = 30", {"name": "TEAM-DEMO-0001"}),
+	# T-06 (UI redesign, plan 40 §3.1): admin-first setup state
+	("host", "get_setup_state", ("GET",), "HA", "", {}),
 	# --- api/admin.py (plan §3.4)
 	("admin", "get_settings", ("GET",), "A", "", {}),
 	("admin", "save_settings", ("POST",), "A", "settings: dict", {"settings": {"week_start": "Monday"}}),
@@ -65,6 +67,9 @@ SPEC = [
 	("admin", "make_me_host", ("POST",), "A", "", {}),
 	("admin", "set_host_active", ("POST",), "A", "name: str, active: bool", {"name": "HOST-DEMO-0001", "active": True}),
 	("admin", "get_health", ("GET",), "A", "", {}),
+	# T-06 (UI redesign, plan 40 §3.2, §3.3): invite states and Resend; computed for real from T-19 (tests/test_invite_states.py)
+	("admin", "list_invite_states", ("GET",), "A", "", {}),
+	("admin", "resend_invite", ("POST",), "A", "name: str", {"name": "HOST-DEMO-0001"}),
 	# --- api/integrations.py (plan §3.5)
 	("integrations", "get_cards", ("GET",), "HA", "", {}),
 	("integrations", "get_location_options", ("GET",), "HA", "", {}),

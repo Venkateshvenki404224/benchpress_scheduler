@@ -1,0 +1,74 @@
+{
+  "_about": "The only exceptions to \"no raw control outside src/components/ui\" (plan 40 D-07, REQ RK-09). README.md has the same table; scripts/check-ui-kit.mjs (T-14) reads this file and checks the two match. Paths are relative to app/frontend.",
+  "exceptions": [
+    {
+      "id": "a",
+      "elements": [
+        "table",
+        "caption",
+        "thead",
+        "tbody",
+        "tfoot",
+        "tr",
+        "th",
+        "td"
+      ],
+      "files": [
+        "src/components/ui/UiTable.vue"
+      ],
+      "what": "A native <table> inside UiTable",
+      "reason": "The APG table pattern is the native table; Reka has no table part."
+    },
+    {
+      "id": "b",
+      "elements": [
+        "input[type=file]"
+      ],
+      "files": [
+        "src/components/ui/UiFileField.vue"
+      ],
+      "what": "A visually hidden native <input type=\"file\"> inside UiFileField, driven by a UiButton",
+      "reason": "Reka has no upload part; the browser file picker needs the native input."
+    },
+    {
+      "id": "c",
+      "elements": [
+        "*"
+      ],
+      "files": [
+        "../benchpress_scheduler/public/embed.js"
+      ],
+      "scanned": false,
+      "what": "The embed loader public/embed.js",
+      "reason": "Plain JavaScript that runs on the customer's own page, outside the Vue app; it is not under src/ and is not scanned."
+    },
+    {
+      "id": "d",
+      "elements": [
+        "svg",
+        "rect[tabindex]",
+        "[role=tooltip]"
+      ],
+      "files": [
+        "src/components/host/reports/BookingsChart.vue"
+      ],
+      "what": "The SVG bar chart, its focusable bars and its own tooltip",
+      "reason": "A chart is drawn, not a control; each bar is focusable with a full text label and the tooltip repeats it."
+    },
+    {
+      "id": "e",
+      "elements": [
+        "form",
+        "label",
+        "a"
+      ],
+      "files": [
+        "src/components/ui/UiForm.vue",
+        "src/components/ui/UiField.vue",
+        "src/components/ui/UiLink.vue"
+      ],
+      "what": "Native <form>, <label> and <a> (plain text links in prose), rendered only through UiForm, UiField and UiLink",
+      "reason": "Native semantics are the accessible pattern; the wrappers own them so pages never write the raw tags."
+    }
+  ]
+}

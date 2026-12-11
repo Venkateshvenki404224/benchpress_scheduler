@@ -185,7 +185,7 @@ class TestRoleMatrix(QACase):
 	"""Every method of plan §3 for guest, no-role user, host, other host, team manager, admin, System Manager."""
 
 	def test_matrix_covers_every_method_and_persona(self):
-		self.assertEqual(len(SPEC), 62)
+		self.assertEqual(len(SPEC), 65)  # 62 + the three T-06 methods of the UI redesign (plan 40 §3.1 to §3.3)
 		self.assertEqual(len(PERSONAS), 7)
 
 	def test_every_method_for_every_persona(self):

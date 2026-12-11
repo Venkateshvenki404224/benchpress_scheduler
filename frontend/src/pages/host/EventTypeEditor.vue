@@ -134,6 +134,7 @@ async function load() {
     } else {
       await support
       const base = blankForm()
+      base.slug_auto = true // derived from the title until the host edits the link field (model.ts sendsSlug)
       try {
         const d = await api.get<{ min_notice_minutes?: number; window_days?: number }>('host.get_event_defaults')
         if (Number.isFinite(Number(d?.min_notice_minutes))) base.min_notice_minutes = Number(d.min_notice_minutes)

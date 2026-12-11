@@ -1,0 +1,2702 @@
+{
+ "v": 1,
+ "at": "2026-12-11T11:23:18.787Z",
+ "scope": "app",
+ "summary": {
+  "fails": 27,
+  "reflex": 20,
+  "warns": 32
+ },
+ "files": {
+  "frontend/src/App.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/ForbiddenPage.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "forbidden"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/NotFoundPage.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "not-found"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/NoticeCard.vue": {
+   "handlers": [
+    "@click=\"logout()\"",
+    "@click=\"router.push('/')\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "go-home"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/OfflineBanner.vue": {
+   "handlers": [
+    "@click=\"ping()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "offline-banner",
+    "online-banner"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/PageHeader.vue": {
+   "handlers": [
+    "@click=\"emit('back')\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "back.testid"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/ScreenPlaceholder.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "placeholder"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/common/StateMessage.vue": {
+   "handlers": [
+    "@click=\"$emit('retry')\"",
+    "@retry=\"queue.reload()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/BookingForm.vue": {
+   "handlers": [
+    "@blur=\"touch('email')\"",
+    "@blur=\"touch('name')\"",
+    "@blur=\"touch('q:' + q.key)\"",
+    "@click=\"emit('back')\"",
+    "@input=\"s.answers[q.key] = ($event.target as HTMLTextAreaElement).value\"",
+    "@submit.prevent=\"onSubmit\"",
+    "@update:model-value=\"(v: boolean | 'indeterminate') => ((s.answers[q.key] = v === true ? 'Yes' : 'No'), touch('q:' + q.key))\"",
+    "@update:model-value=\"(v: boolean | 'indeterminate') => toggle(q.key, o, v)\"",
+    "@update:model-value=\"(v: string | null) => ((s.answers[q.key] = v ?? ''), touch('q:' + q.key))\"",
+    "@update:model-value=\"(v: string | number | null) => ((s.answers[q.key] = v ?? ''), touch('q:' + q.key))\"",
+    "@update:model-value=\"(v: string) => (s.answers[q.key] = v)\""
+   ],
+   "links": [],
+   "fields": [
+    "website"
+   ],
+   "hooks": [
+    "'bf-q-' + q.key",
+    "bf-consent",
+    "bf-email",
+    "bf-error",
+    "bf-name",
+    "bf-privacy",
+    "bf-submit",
+    "booking-form",
+    "form-back",
+    "form-when"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/CancelDialog.vue": {
+   "handlers": [
+    "@click=\"emit('confirm', reason.trim())\"",
+    "@click=\"emit('update:open', false)\"",
+    "@confirm=\"(reason) => cancel(reason)\"",
+    "@update:open=\"(v: boolean) => !busy && emit('update:open', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "cancel-confirm",
+    "cancel-dialog",
+    "cancel-error",
+    "cancel-keep",
+    "cancel-reason"
+   ],
+   "ids": [
+    "cancel-reason"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/guest/CaptchaCheck.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "bf-captcha",
+    "bf-captcha-error"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/Confirmation.vue": {
+   "handlers": [
+    "@click=\"download\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "conf-calendar",
+    "conf-cancel",
+    "conf-google",
+    "conf-heading",
+    "conf-ics",
+    "conf-join",
+    "conf-links",
+    "conf-outlook",
+    "conf-replay",
+    "conf-reschedule",
+    "conf-status",
+    "conf-sub",
+    "conf-what",
+    "conf-when",
+    "conf-who",
+    "confirmation"
+   ],
+   "ids": [
+    "add-cal",
+    "booked-heading"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/guest/GuestShell.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "guest-header",
+    "guest-shell",
+    "offline-banner",
+    "powered-by"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/HostHeader.vue": {
+   "handlers": [
+    "@error=\"broken = true\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "host-header"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/SlotCalendar.vue": {
+   "handlers": [
+    "@update:model-value=\"(v: string | null) => emit('update:date', v)\"",
+    "@update:month=\"(m: string) => emit('update:month', m)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "slot-calendar"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/SlotList.vue": {
+   "handlers": [
+    "@click=\"emit('pick', s.start)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "slot",
+    "slot-list"
+   ],
+   "ids": [
+    "slot-heading"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/guest/StateScreens.vue": {
+   "handlers": [
+    "@action=\"firstOpenDate()\"",
+    "@action=\"nextMonth()\"",
+    "@click=\"emit('action')\""
+   ],
+   "links": [
+    "firstOpenDate()",
+    "nextMonth()"
+   ],
+   "fields": [],
+   "hooks": [
+    "'state-' + kind",
+    "state-action",
+    "state-loading"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/guest/ZonePicker.vue": {
+   "handlers": [
+    "@click=\"close\"",
+    "@click=\"open\"",
+    "@focus=\"loadCombobox\"",
+    "@keydown.esc.stop=\"close\"",
+    "@keydown=\"early\"",
+    "@pointerenter=\"loadCombobox\"",
+    "@touchstart.passive=\"loadCombobox\"",
+    "@update:model-value=\"onFormat\"",
+    "@update:model-value=\"pick\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'clock-' + f",
+    "zone-change",
+    "zone-line",
+    "zone-picker",
+    "zone-search"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/BookingDrawer.vue": {
+   "handlers": [
+    "@click=\"accept\"",
+    "@click=\"dialog = ''\"",
+    "@click=\"dialog === 'decline' ? decline() : cancel()\"",
+    "@click=\"openDialog('cancel')\"",
+    "@click=\"openDialog('decline')\"",
+    "@click=\"openDialog('reschedule')\"",
+    "@escape-key-down=\"(e: Event) => dialog && e.preventDefault()\"",
+    "@interact-outside=\"(e: Event) => dialog && e.preventDefault()\"",
+    "@pick=\"reschedule\"",
+    "@retry=\"load\"",
+    "@update:model-value=\"setNoShow\"",
+    "@update:open=\"(v) => !v && (dialog = '')\"",
+    "@update:open=\"(v) => !v && close()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'confirm-' + dialog",
+    "accept",
+    "answer-label",
+    "booking-drawer",
+    "cancel",
+    "confirm-message",
+    "confirm-yes",
+    "decline",
+    "drawer-actions",
+    "drawer-answers",
+    "drawer-body",
+    "drawer-close",
+    "drawer-forbidden",
+    "drawer-history",
+    "drawer-integrations",
+    "drawer-missing",
+    "drawer-no-show",
+    "drawer-no-show-badge",
+    "drawer-status",
+    "drawer-time",
+    "history-action",
+    "integration-name",
+    "integration-status",
+    "no-show-switch",
+    "reschedule"
+   ],
+   "ids": [
+    "bk-msg"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/host/BookingMiniList.vue": {
+   "handlers": [
+    "@click=\"$emit('accept', r)\"",
+    "@click=\"$emit('decline', r)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'accept-' + r.uid",
+    "'booking-row-' + r.uid",
+    "'decline-' + r.uid",
+    "row-invitee",
+    "seat-count",
+    "zone-note"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/BookingTable.vue": {
+   "handlers": [
+    "@click=\"$emit('accept', r)\"",
+    "@click=\"$emit('decline', r)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'accept-' + r.uid",
+    "'booking-card-' + r.uid",
+    "'booking-row-' + r.uid",
+    "'decline-' + r.uid",
+    "'open-' + r.uid",
+    "booking-table",
+    "no-show-badge",
+    "seat-count",
+    "zone-note"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/BrandForm.vue": {
+   "handlers": [
+    "@change=\"onFile(s, $event)\"",
+    "@click=\"inputs[s.key]?.click()\"",
+    "@click=\"set(s.key, '')\"",
+    "@input=\"set('email_footer_text', ($event.target as HTMLTextAreaElement).value)\"",
+    "@update:model-value=\"(v) => v && set(c.key, v)\"",
+    "@update:model-value=\"set('organisation_name', $event)\"",
+    "@update:model-value=\"set('short_name', $event)\"",
+    "@update:model-value=\"set(c.key, typedHex($event).toUpperCase())\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'choose-' + s.key",
+    "'colour-' + c.key",
+    "'file-' + s.key",
+    "'hex-' + c.key",
+    "'img-' + s.key",
+    "'remove-' + s.key",
+    "'slot-' + s.key",
+    "brand-form",
+    "f-footer",
+    "f-org-name",
+    "f-short-name"
+   ],
+   "ids": [
+    "bf-footer"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/host/DashboardWarnings.vue": {
+   "handlers": [],
+   "links": [
+    "/integrations"
+   ],
+   "fields": [],
+   "hooks": [
+    "calendar-banner",
+    "calendar-banner-open",
+    "calendars-banner",
+    "dashboard-warnings",
+    "demo-note",
+    "email-banner",
+    "email-banner-open",
+    "mail-failed-banner",
+    "mail-failed-open",
+    "scheduler-banner"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/DateFilter.vue": {
+   "handlers": [
+    "@click=\"emit('update:modelValue', '')\"",
+    "@update:model-value=\"pick\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'date-' + label"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/DateOverrides.vue": {
+   "handlers": [
+    "@click=\"add\"",
+    "@click=\"remove(o.i)\"",
+    "@update:model-value=\"set(o.i, 'end', $event)\"",
+    "@update:model-value=\"set(o.i, 'start', $event)\"",
+    "@update:model-value=\"setClosed(o.i, !!$event)\"",
+    "@update:open=\"(v: boolean) => !v && reset()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "date-overrides",
+    "no-overrides",
+    "override-add",
+    "override-apply",
+    "override-closed",
+    "override-date",
+    "override-end",
+    "override-error",
+    "override-form",
+    "override-new-closed",
+    "override-range",
+    "override-remove",
+    "override-row",
+    "override-start"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/OnboardingChecklist.vue": {
+   "handlers": [
+    "@click=\"dismiss\"",
+    "@click=\"dismissNoHost\"",
+    "@click=\"go(r)\"",
+    "@click=\"router.push('/people')\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'step-' + r.key",
+    "checklist",
+    "checklist-dismiss",
+    "checklist-dismissed",
+    "checklist-done",
+    "checklist-no-host",
+    "checklist-no-host-dismiss",
+    "checklist-no-host-open"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/ProfileForm.vue": {
+   "handlers": [
+    "@change=\"onFile\"",
+    "@click=\"fileInput?.click()\"",
+    "@click=\"set('photo', '')\"",
+    "@input=\"set('bio', ($event.target as HTMLTextAreaElement).value)\"",
+    "@update:model-value=\"set('display_name', $event)\"",
+    "@update:model-value=\"set('slug', $event.toLowerCase())\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "f-bio",
+    "f-display-name",
+    "f-slug",
+    "photo-choose",
+    "photo-file",
+    "photo-img",
+    "photo-remove",
+    "profile-form"
+   ],
+   "ids": [
+    "pf-bio"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/host/ReschedulePicker.vue": {
+   "handlers": [
+    "@click=\"chosen = s.start\"",
+    "@click=\"emit('pick', chosen)\"",
+    "@click=\"emit('update:open', false)\"",
+    "@retry=\"load\"",
+    "@update:open=\"(v) => emit('update:open', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'slot-' + s.start",
+    "no-slots",
+    "reschedule-confirm",
+    "reschedule-dialog",
+    "reschedule-error"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/TeamCounts.vue": {
+   "handlers": [
+    "@click=\"load(true)\"",
+    "@retry=\"load()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'count-' + r.host",
+    "team-counts",
+    "team-counts-refresh",
+    "team-counts-table",
+    "team-rule"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/WeeklyHours.vue": {
+   "handlers": [
+    "@click=\"addRange(d)\"",
+    "@click=\"applyCopy(d)\"",
+    "@click=\"remove(r.i)\"",
+    "@update:model-value=\"set(r.i, 'end', $event)\"",
+    "@update:model-value=\"set(r.i, 'start', $event)\"",
+    "@update:model-value=\"setDay(d, $event)\"",
+    "@update:model-value=\"toggleTarget(t, $event)\"",
+    "@update:open=\"openCopy(d, $event)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'copy-to-' + t",
+    "'day-' + d",
+    "'day-switch-' + d",
+    "'range-' + d",
+    "copy-apply",
+    "range-add",
+    "range-copy",
+    "range-end",
+    "range-remove",
+    "range-start",
+    "weekly-hours"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/ColorSwatches.vue": {
+   "handlers": [
+    "@update:model-value=\"onType\"",
+    "@update:model-value=\"pick\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "color-dot",
+    "color-hex",
+    "color-swatches"
+   ],
+   "ids": [
+    "et-color-label"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/DetailsTab.vue": {
+   "handlers": [
+    "@click=\"addReminder\"",
+    "@click=\"form.reminders.splice(i, 1)\"",
+    "@update:model-value=\"onSlug\"",
+    "@update:model-value=\"setCustomDuration\"",
+    "@update:model-value=\"setDuration\"",
+    "@update:model-value=\"setOwner\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'reminder-' + i",
+    "add-reminder",
+    "f-active",
+    "f-confirm",
+    "f-description",
+    "f-duration",
+    "f-duration-custom",
+    "f-kind",
+    "f-owner",
+    "f-secret",
+    "f-slug",
+    "f-title",
+    "reminders",
+    "reminders-max",
+    "slug-prefix",
+    "tab-details"
+   ],
+   "ids": [
+    "et-description",
+    "et-reminders",
+    "et-reminders-max"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/EventTypeCard.vue": {
+   "handlers": [
+    "@click=\"emit('copy')\"",
+    "@update:model-value=\"(v: boolean) => emit('toggle', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'active-' + row.name",
+    "'copy-' + row.name",
+    "'et-card-' + row.name",
+    "'menu-' + row.name",
+    "card-link",
+    "card-meta",
+    "card-title",
+    "off-badge"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/LimitsTab.vue": {
+   "handlers": [
+    "@update:model-value=\"(v: string) => setInt('per_email_active_cap', v)\"",
+    "@update:model-value=\"(v: string) => setInt('seats', v)\"",
+    "@update:model-value=\"(v: string) => setInt('window_days', v)\"",
+    "@update:model-value=\"(v: string) => setLimit('max_per_day', v)\"",
+    "@update:model-value=\"(v: string) => setLimit('max_per_week', v)\"",
+    "@update:model-value=\"setAmount\"",
+    "@update:model-value=\"setUnit\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "f-buffer-after",
+    "f-buffer-before",
+    "f-email-cap",
+    "f-max-day",
+    "f-max-week",
+    "f-notice",
+    "f-notice-unit",
+    "f-schedule",
+    "f-seats",
+    "f-seats-left",
+    "f-window",
+    "seats-note",
+    "tab-limits"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/LocationTab.vue": {
+   "handlers": [
+    "@update:model-value=\"(v: string) => (form.location_type = v as LocationType)\""
+   ],
+   "links": [
+    "/integrations"
+   ],
+   "fields": [],
+   "hooks": [
+    "connect-note",
+    "f-fallback",
+    "f-location",
+    "f-location-value",
+    "tab-location"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/QuestionEditor.vue": {
+   "handlers": [
+    "@click=\"add\"",
+    "@click=\"addOption(q)\"",
+    "@click=\"move(i, -1)\"",
+    "@click=\"move(i, 1)\"",
+    "@click=\"remove(i)\"",
+    "@click=\"removeOption(q, k)\"",
+    "@update:model-value=\"(v) => onType(q, v)\"",
+    "@update:model-value=\"(v: string) => setLabel(q, i, v)\"",
+    "@update:model-value=\"(v: string) => setOption(q, k, v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'fixed-' + f.k",
+    "'q-add-option-' + i",
+    "'q-down-' + i",
+    "'q-label-' + i",
+    "'q-options-' + i",
+    "'q-remove-' + i",
+    "'q-required-' + i",
+    "'q-type-' + i",
+    "'q-up-' + i",
+    "'question-' + i",
+    "`q-option-${i}-${k}`",
+    "add-question",
+    "q-label-${props.form.questions.length - 1}",
+    "questions-empty",
+    "tab-questions"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/eventtype/ShareTab.vue": {
+   "handlers": [
+    "@click=\"copy(floatingSnippet, __('Code copied'))\"",
+    "@click=\"copy(link, __('Link copied'))\"",
+    "@click=\"copy(popupSnippet, __('Code copied'))\"",
+    "@click=\"copy(snippet, __('Code copied'))\"",
+    "@focus=\"($event.target as HTMLInputElement).select()\"",
+    "@focus=\"($event.target as HTMLTextAreaElement).select()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "copy-embed",
+    "copy-floating",
+    "copy-link",
+    "copy-popup",
+    "share-embed",
+    "share-embed-sites",
+    "share-floating",
+    "share-link",
+    "share-popup",
+    "share-preview",
+    "tab-share"
+   ],
+   "ids": [
+    "et-share-embed",
+    "et-share-floating",
+    "et-share-link",
+    "et-share-popup"
+   ],
+   "scripts": [
+    "${window.location.origin}/assets/benchpress_scheduler/embed.js"
+   ]
+  },
+  "frontend/src/components/host/eventtype/TeamTab.vue": {
+   "handlers": [
+    "@click=\"form.hosts.splice(i, 1)\"",
+    "@update:model-value=\"(v: string) => (h.weight = v === '' ? NaN : Number(v))\"",
+    "@update:model-value=\"add\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'host-' + i",
+    "'host-priority-' + i",
+    "'host-remove-' + i",
+    "'host-role-' + i",
+    "'host-weight-' + i",
+    "host-add",
+    "hosts-empty",
+    "rule-text",
+    "tab-team"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/CalendarSelect.vue": {
+   "handlers": [
+    "@click=\"save\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'cal-select-' + provider",
+    "cal-check",
+    "cal-destination",
+    "cal-save"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/ClientForm.vue": {
+   "handlers": [
+    "@submit.prevent=\"save\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'client-form-' + card.provider",
+    "client-error",
+    "client-id",
+    "client-save",
+    "client-secret",
+    "zoho-dc"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/CrmSettings.vue": {
+   "handlers": [
+    "@submit.prevent=\"save\"",
+    "@update:model-value=\"(v: boolean) => (form.crm_trigger_workflows = v ? 1 : 0)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "crm-cancel",
+    "crm-error",
+    "crm-lead-source",
+    "crm-mode",
+    "crm-save",
+    "crm-settings",
+    "crm-settings-note",
+    "crm-workflows"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/HealthPanel.vue": {
+   "handlers": [
+    "@click=\"load\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'health-' + c.key",
+    "health-error",
+    "health-open-log",
+    "health-panel",
+    "health-summary"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/IntegrationCard.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'card-' + card.provider",
+    "card-badge",
+    "card-line",
+    "card-parts"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/JobLogTable.vue": {
+   "handlers": [
+    "@click=\"emit('retry', row)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "job-reason",
+    "job-retry",
+    "job-status"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/MailLine.vue": {
+   "handlers": [
+    "@click=\"connect\"",
+    "@click=\"disconnect\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "mail-connect",
+    "mail-disconnect",
+    "mail-line"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/RedirectUris.vue": {
+   "handlers": [
+    "@click=\"copy(u)\"",
+    "@focus=\"($event.target as HTMLInputElement).select()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "copy-redirect",
+    "redirect-none",
+    "redirect-uri",
+    "redirect-uris"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/SecretDialog.vue": {
+   "handlers": [
+    "@click=\"copy(secret)\"",
+    "@click=\"emit('update:open', false)\"",
+    "@focus=\"($event.target as HTMLInputElement).select()\"",
+    "@update:open=\"(v: boolean) => emit('update:open', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "secret-copy",
+    "secret-dialog",
+    "secret-done",
+    "secret-value"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/SetupLinks.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'setup-link-' + l.key",
+    "'setup-links-' + provider"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/WebhookDialog.vue": {
+   "handlers": [
+    "@click=\"emit('update:open', false)\"",
+    "@submit.prevent=\"save\"",
+    "@update:model-value=\"(v: boolean | 'indeterminate') => toggle(e.value, v)\"",
+    "@update:open=\"(v: boolean) => emit('update:open', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'webhook-event-' + e.value",
+    "webhook-active",
+    "webhook-dialog",
+    "webhook-error",
+    "webhook-save",
+    "webhook-url",
+    "webhook-url-error"
+   ],
+   "ids": [
+    "wh-url"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/host/integrations/WebhooksPanel.vue": {
+   "handlers": [
+    "@click=\"add\"",
+    "@click=\"confirmDelete\"",
+    "@click=\"deleting = h\"",
+    "@click=\"deleting = null\"",
+    "@click=\"edit(h)\"",
+    "@click=\"rotate(h)\"",
+    "@click=\"sendTest(h)\"",
+    "@retry=\"load\"",
+    "@saved=\"onSaved\"",
+    "@update:open=\"(v: boolean) => !v && (deleting = null)\"",
+    "@update:open=\"secretToggle\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'webhook-' + h.name",
+    "webhook-add",
+    "webhook-delete",
+    "webhook-delete-confirm",
+    "webhook-delete-dialog",
+    "webhook-dupes",
+    "webhook-edit",
+    "webhook-paused",
+    "webhook-rotate",
+    "webhook-row-url",
+    "webhook-test",
+    "webhook-test-result",
+    "webhooks",
+    "webhooks-empty",
+    "webhooks-error"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/reports/BookingsChart.vue": {
+   "handlers": [
+    "@blur=\"hover = null\"",
+    "@focus=\"hover = b.i\"",
+    "@mouseenter=\"hover = b.i\"",
+    "@mouseleave=\"hover = null\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'bar-' + b.date",
+    "bookings-chart",
+    "chart-tooltip"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/reports/BreakdownTable.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "testid",
+    "testid + '-row'"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/host/reports/Heatmap.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "heatmap"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/shell/AppHeader.vue": {
+   "handlers": [
+    "@click=\"toggleSidebar\"",
+    "@click=\"toggleTheme\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "brand-name",
+    "role-chip",
+    "sidebar-toggle",
+    "theme-toggle"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/shell/AppShell.vue": {
+   "handlers": [
+    "@click=\"closeDrawer\""
+   ],
+   "links": [
+    "#main"
+   ],
+   "fields": [],
+   "hooks": [],
+   "ids": [
+    "main"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/shell/AppSidebar.vue": {
+   "handlers": [
+    "@click=\"collapseSidebar\""
+   ],
+   "links": [
+    "/"
+   ],
+   "fields": [],
+   "hooks": [
+    "'nav-' + s.section",
+    "brand-home",
+    "sidebar-collapse"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/shell/BrandMark.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/shell/UserMenu.vue": {
+   "handlers": [],
+   "links": [
+    "/desk"
+   ],
+   "fields": [],
+   "hooks": [
+    "user-menu"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiBadge.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiButton.vue": {
+   "handlers": [
+    "@click=\"save\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiCalendar.vue": {
+   "handlers": [
+    "@update:model-value=\"onSelect\"",
+    "@update:placeholder=\"onPlaceholder\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiCheckbox.vue": {
+   "handlers": [
+    "@update:model-value=\"(v: boolean | 'indeterminate') => $emit('update:modelValue', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [
+    "inputId"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiCombobox.vue": {
+   "handlers": [
+    "@click=\"clear\"",
+    "@focus=\"onFocus\"",
+    "@mouseup=\"onMouseUp\"",
+    "@update:model-value=\"onPick\"",
+    "@update:model-value=\"onQuery\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "combo-option",
+    "combo-option-label"
+   ],
+   "ids": [
+    "inputId"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiDialog.vue": {
+   "handlers": [
+    "@escape-key-down=\"guard\"",
+    "@interact-outside=\"guard\"",
+    "@pointer-down-outside=\"guard\"",
+    "@update:open=\"setOpen\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiEmptyState.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiInput.vue": {
+   "handlers": [
+    "@input=\"emit('update:modelValue', ($event.target as HTMLInputElement).value)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "vf-pulse"
+   ],
+   "ids": [
+    "inputId"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiMenu.vue": {
+   "handlers": [
+    "@select=\"it.onSelect && it.onSelect()\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "it.testid"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiPanel.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiPopover.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiRadioGroup.vue": {
+   "handlers": [
+    "@update:model-value=\"(v) => $emit('update:modelValue', String(v))\""
+   ],
+   "links": [],
+   "fields": [
+    "name"
+   ],
+   "hooks": [],
+   "ids": [
+    "errId",
+    "helpId",
+    "legendId",
+    "optId(i)"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiSelect.vue": {
+   "handlers": [
+    "@update:model-value=\"onPick\""
+   ],
+   "links": [],
+   "fields": [
+    "name"
+   ],
+   "hooks": [],
+   "ids": [
+    "inputId"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiSkeleton.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiSwitch.vue": {
+   "handlers": [
+    "@update:model-value=\"(v: boolean) => $emit('update:modelValue', v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [
+    "inputId"
+   ],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiTable.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "rowTestid ? rowTestid(row, i) : undefined"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiTabs.vue": {
+   "handlers": [
+    "@update:model-value=\"(v) => $emit('update:modelValue', String(v))\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiToaster.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/components/ui/UiTooltip.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/guest/BookingPage.vue": {
+   "handlers": [
+    "@action=\"bk.setMonth(addMonth(bk.month, 1))\"",
+    "@action=\"bk.state === 'outside' ? bk.showFirstOpenDate() : onOtherTimes()\"",
+    "@action=\"retryInit\"",
+    "@action=\"retryMonth\"",
+    "@back=\"onBack\"",
+    "@pick=\"onPick\"",
+    "@submit=\"onSubmit\"",
+    "@update:date=\"onDate\"",
+    "@update:hour12=\"bk.setHour12\"",
+    "@update:month=\"(m: string) => bk.setMonth(m)\"",
+    "@update:tz=\"bk.setZone\""
+   ],
+   "links": [
+    "bk.setMonth(addMonth(bk.month, 1))",
+    "bk.state === 'outside' ? bk.showFirstOpenDate() : onOtherTimes()",
+    "retryInit",
+    "retryMonth"
+   ],
+   "fields": [],
+   "hooks": [
+    "booking-page",
+    "chosen-time",
+    "details",
+    "details-text",
+    "details-toggle",
+    "event-title",
+    "summary"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/guest/GuestHome.vue": {
+   "handlers": [],
+   "links": [],
+   "fields": [],
+   "hooks": [],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/guest/HostPage.vue": {
+   "handlers": [
+    "@action=\"load\""
+   ],
+   "links": [
+    "load"
+   ],
+   "fields": [
+    "data.host.display_name",
+    "data?.host?.display_name"
+   ],
+   "hooks": [
+    "event-card",
+    "host-page"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/guest/ManageBooking.vue": {
+   "handlers": [
+    "@action=\"load\"",
+    "@action=\"loadMonth(month, true)\"",
+    "@click=\"(cancelError = ''), (cancelOpen = true)\"",
+    "@click=\"backToSummary\"",
+    "@click=\"backToTimes\"",
+    "@click=\"reschedule\"",
+    "@click=\"startReschedule\"",
+    "@confirm=\"cancelBooking\"",
+    "@pick=\"onPick\"",
+    "@update:date=\"onDate\"",
+    "@update:hour12=\"(v: boolean) => (hour12 = v)\"",
+    "@update:month=\"onMonth\"",
+    "@update:tz=\"onZone\""
+   ],
+   "links": [
+    "load",
+    "loadMonth(month, true)"
+   ],
+   "fields": [],
+   "hooks": [
+    "book-again",
+    "conf-replay",
+    "manage-actions",
+    "manage-cancel",
+    "manage-locked",
+    "manage-nomonth",
+    "manage-notice",
+    "manage-page",
+    "manage-reschedule",
+    "resched-back",
+    "resched-confirm",
+    "resched-new",
+    "resched-other"
+   ],
+   "ids": [
+    "booked-heading",
+    "resched-heading"
+   ],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Availability.vue": {
+   "handlers": [
+    "@click=\"confirmDelete = false\"",
+    "@click=\"confirmDelete = true\"",
+    "@click=\"newSchedule\"",
+    "@click=\"remove\"",
+    "@click=\"save\"",
+    "@retry=\"load()\"",
+    "@update:model-value=\"(v) => v && (form.timezone = String(v))\"",
+    "@update:model-value=\"form.is_default = $event ? 1 : 0\"",
+    "@update:model-value=\"select(String($event ?? ''))\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "confirm-delete-schedule",
+    "delete-schedule",
+    "f-default",
+    "f-timezone",
+    "f-title",
+    "first-run-note",
+    "new-schedule",
+    "no-hours",
+    "overrides-panel",
+    "page-availability",
+    "save-error",
+    "save-schedule",
+    "schedule-picker",
+    "weekly-panel"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Bookings.vue": {
+   "handlers": [
+    "@accept=\"accept\"",
+    "@changed=\"load\"",
+    "@click=\"clearFilters\"",
+    "@click=\"decline\"",
+    "@click=\"declining = null\"",
+    "@click=\"go(-1)\"",
+    "@click=\"go(1)\"",
+    "@decline=\"askDecline\"",
+    "@retry=\"load\"",
+    "@update:open=\"(v) => !v && (declining = null)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "booking-filters",
+    "booking-search",
+    "bookings-empty",
+    "bookings-forbidden",
+    "bookings-total",
+    "clear-filters",
+    "decline-dialog",
+    "decline-yes",
+    "filter-event-type",
+    "filter-host",
+    "page-next",
+    "page-prev"
+   ],
+   "ids": [
+    "row-decline-msg"
+   ],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Branding.vue": {
+   "handlers": [
+    "@click=\"save\"",
+    "@retry=\"load\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "brand-preview",
+    "brand-preview-panel",
+    "page-branding",
+    "preview-card",
+    "preview-header",
+    "preview-logo",
+    "preview-mode",
+    "preview-name",
+    "save-branding"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Dashboard.vue": {
+   "handlers": [
+    "@accept=\"accept\"",
+    "@click=\"confirmDecline\"",
+    "@click=\"copy(et.url)\"",
+    "@click=\"declining = null\"",
+    "@copy-link=\"copyFirst\"",
+    "@decline=\"(r) => ((declining = r), (reason = ''))\"",
+    "@retry=\"dash.reload()\"",
+    "@update:open=\"(v) => !v && (declining = null)\""
+   ],
+   "links": [
+    "/bookings",
+    "/event-types"
+   ],
+   "fields": [],
+   "hooks": [
+    "'copy-' + et.name",
+    "count-d30",
+    "count-d30-label",
+    "count-d7",
+    "count-d7-label",
+    "counts",
+    "dashboard",
+    "dashboard-error",
+    "dashboard-loading",
+    "decline-confirm",
+    "decline-reason",
+    "event-types",
+    "event-types-empty",
+    "pending",
+    "today",
+    "upcoming"
+   ],
+   "ids": [
+    "decline-reason"
+   ],
+   "scripts": []
+  },
+  "frontend/src/pages/host/EventTypeEditor.vue": {
+   "handlers": [
+    "@click=\"answerLeave(false)\"",
+    "@click=\"answerLeave(true)\"",
+    "@click=\"preview\"",
+    "@click=\"save\"",
+    "@retry=\"load\"",
+    "@update:model-value=\"setTab\"",
+    "@update:open=\"(v) => !v && answerLeave(false)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "editor-error",
+    "editor-head",
+    "editor-loading",
+    "leave-confirm",
+    "leave-keep",
+    "preview",
+    "preview-card",
+    "preview-slots",
+    "save",
+    "template-notice",
+    "unsaved"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/EventTypes.vue": {
+   "handlers": [
+    "@click=\"confirmDelete\"",
+    "@click=\"deleting = null\"",
+    "@click=\"turningOff && toggle(turningOff, false)\"",
+    "@click=\"turningOff = null\"",
+    "@copy=\"copyLink(r)\"",
+    "@duplicate=\"duplicate(r)\"",
+    "@edit=\"router.push('/event-types/' + encodeURIComponent(r.name))\"",
+    "@preview=\"preview(r)\"",
+    "@remove=\"((deleteError = ''), (deleting = r))\"",
+    "@retry=\"load\"",
+    "@toggle=\"(v) => onToggle(r, v)\"",
+    "@update:open=\"(v) => !v && (deleting = null)\"",
+    "@update:open=\"(v) => !v && (turningOff = null)\""
+   ],
+   "links": [
+    "/event-types/new"
+   ],
+   "fields": [],
+   "hooks": [
+    "delete-confirm",
+    "delete-error",
+    "et-empty",
+    "et-error",
+    "et-grid",
+    "et-loading",
+    "new-event-type",
+    "turn-off-confirm",
+    "turn-off-dialog",
+    "turn-off-upcoming"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/IntegrationLog.vue": {
+   "handlers": [
+    "@click=\"go(page + 1)\"",
+    "@click=\"go(page - 1)\"",
+    "@click=\"load\"",
+    "@retry=\"load\"",
+    "@retry=\"retry\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "filter-booking",
+    "filter-provider",
+    "filter-status",
+    "log-empty",
+    "log-error",
+    "log-loading",
+    "log-next",
+    "log-prev",
+    "log-refresh"
+   ],
+   "ids": [
+    "log-booking"
+   ],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Integrations.vue": {
+   "handlers": [
+    "@changed=\"(m: MailState) => data && (data.mail = m)\"",
+    "@click=\"confirmDisconnect\"",
+    "@click=\"connect(c)\"",
+    "@click=\"disconnecting = c\"",
+    "@click=\"disconnecting = null\"",
+    "@click=\"test(c)\"",
+    "@count=\"(n: number) => (webhookCount = n)\"",
+    "@retry=\"load\"",
+    "@saved=\"(s: CrmSettingsData) => data && (data.crm_settings = s)\"",
+    "@saved=\"replace\"",
+    "@update:open=\"(v: boolean) => !v && (disconnecting = null)\""
+   ],
+   "links": [
+    "/integrations/log"
+   ],
+   "fields": [],
+   "hooks": [
+    "connect",
+    "disconnect",
+    "disconnect-confirm",
+    "disconnect-dialog",
+    "integrations",
+    "integrations-empty",
+    "integrations-error",
+    "integrations-loading",
+    "open-log",
+    "own-cards",
+    "test",
+    "zoho-note"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/People.vue": {
+   "handlers": [
+    "@click=\"open = false\"",
+    "@click=\"openInvite\"",
+    "@click=\"switchingOff && setActive(switchingOff, false)\"",
+    "@click=\"switchingOff = null\"",
+    "@retry=\"load\"",
+    "@submit.prevent=\"invite\"",
+    "@update:model-value=\"(v) => v && (form.timezone = String(v))\"",
+    "@update:model-value=\"(v: boolean) => onSwitch(h, v)\"",
+    "@update:open=\"(v: boolean) => !v && (switchingOff = null)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'active-' + h.user",
+    "'person-' + h.user",
+    "'signin-off-' + h.user",
+    "invite-dialog",
+    "invite-email",
+    "invite-name",
+    "invite-open",
+    "invite-send",
+    "invite-timezone",
+    "page-people",
+    "people-empty",
+    "people-list",
+    "switch-off-confirm",
+    "switch-off-dialog",
+    "switch-off-upcoming"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Reports.vue": {
+   "handlers": [
+    "@click=\"exportCsv\"",
+    "@retry=\"load\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "busiest",
+    "by-event-type",
+    "by-host",
+    "chart-panel",
+    "export-csv",
+    "filter-event-type",
+    "filter-host",
+    "filter-period",
+    "filter-team",
+    "kpi-delta",
+    "kpi-value",
+    "kpis",
+    "report",
+    "report-empty",
+    "report-error",
+    "report-filters",
+    "report-loading",
+    "report-note",
+    "report-pick-dates",
+    "t.testid"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Settings.vue": {
+   "handlers": [
+    "@click=\"makeMeHost\"",
+    "@click=\"save\"",
+    "@retry=\"load\"",
+    "@saved=\"(card: Card) => (cards = cards.map((x) => (x.provider === card.provider ? { ...x, ...card } : x)))\"",
+    "@update:model-value=\"(v) => v && form && (form.timezone = String(v))\"",
+    "@update:model-value=\"form.time_format = String($event)\""
+   ],
+   "links": [
+    "/integrations",
+    "/people"
+   ],
+   "fields": [],
+   "hooks": [
+    "'cal-' + c.provider",
+    "f-time-format",
+    "f-timezone",
+    "goto-integrations",
+    "mail-line",
+    "make-me-host",
+    "my-calendars",
+    "no-calendars",
+    "page-settings",
+    "save-settings",
+    "settings-no-host",
+    "settings-no-host-people"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/TeamDetail.vue": {
+   "handlers": [
+    "@click=\"editing = false\"",
+    "@click=\"form.members.splice(i, 1)\"",
+    "@click=\"openEdit\"",
+    "@click=\"save\"",
+    "@retry=\"load\"",
+    "@update:model-value=\"(v) => (m.is_manager = v ? 1 : 0)\"",
+    "@update:open=\"(v) => (editing = v)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'member-' + m.host",
+    "team-edit",
+    "team-edit-dialog",
+    "team-forbidden",
+    "team-members",
+    "team-members-note",
+    "team-members-readonly",
+    "team-save",
+    "team-title"
+   ],
+   "ids": [
+    "team-desc"
+   ],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Teams.vue": {
+   "handlers": [
+    "@retry=\"load\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "'team-' + t.name",
+    "teams-empty",
+    "teams-list"
+   ],
+   "ids": [],
+   "scripts": []
+  },
+  "frontend/src/pages/host/Workspace.vue": {
+   "handlers": [
+    "@click=\"confirmOpen = false\"",
+    "@click=\"confirmOpen = true\"",
+    "@click=\"resetDemo\"",
+    "@click=\"save\"",
+    "@input=\"set('consent_text', ($event.target as HTMLTextAreaElement).value)\"",
+    "@input=\"set('embed_allowed_origins', ($event.target as HTMLTextAreaElement).value)\"",
+    "@retry=\"load\"",
+    "@update:model-value=\"(v) => set('show_powered_by', v)\"",
+    "@update:model-value=\"(v) => set('time_format', String(v) as Form['time_format'])\"",
+    "@update:model-value=\"(v) => set('week_start', String(v))\"",
+    "@update:model-value=\"(v) => v && set('default_timezone', String(v))\"",
+    "@update:model-value=\"set('default_min_notice_minutes', $event)\"",
+    "@update:model-value=\"set('default_window_days', $event)\"",
+    "@update:model-value=\"set('privacy_policy_url', $event)\""
+   ],
+   "links": [],
+   "fields": [],
+   "hooks": [
+    "demo-confirm",
+    "demo-dialog",
+    "demo-panel",
+    "demo-reset",
+    "demo-with-branding",
+    "f-consent",
+    "f-notice",
+    "f-origins",
+    "f-powered",
+    "f-privacy",
+    "f-time-format",
+    "f-timezone",
+    "f-week-start",
+    "f-window",
+    "origins-error",
+    "origins-help",
+    "page-workspace",
+    "save-workspace"
+   ],
+   "ids": [
+    "ws-consent",
+    "ws-origins"
+   ],
+   "scripts": []
+  }
+ },
+ "wiring": {
+  "handlers": [
+   "@accept=\"accept\"",
+   "@action=\"bk.setMonth(addMonth(bk.month, 1))\"",
+   "@action=\"bk.state === 'outside' ? bk.showFirstOpenDate() : onOtherTimes()\"",
+   "@action=\"firstOpenDate()\"",
+   "@action=\"load\"",
+   "@action=\"loadMonth(month, true)\"",
+   "@action=\"nextMonth()\"",
+   "@action=\"retryInit\"",
+   "@action=\"retryMonth\"",
+   "@back=\"onBack\"",
+   "@blur=\"hover = null\"",
+   "@blur=\"touch('email')\"",
+   "@blur=\"touch('name')\"",
+   "@blur=\"touch('q:' + q.key)\"",
+   "@change=\"onFile\"",
+   "@change=\"onFile(s, $event)\"",
+   "@changed=\"(m: MailState) => data && (data.mail = m)\"",
+   "@changed=\"load\"",
+   "@click=\"$emit('accept', r)\"",
+   "@click=\"$emit('decline', r)\"",
+   "@click=\"$emit('retry')\"",
+   "@click=\"(cancelError = ''), (cancelOpen = true)\"",
+   "@click=\"accept\"",
+   "@click=\"add\"",
+   "@click=\"addOption(q)\"",
+   "@click=\"addRange(d)\"",
+   "@click=\"addReminder\"",
+   "@click=\"answerLeave(false)\"",
+   "@click=\"answerLeave(true)\"",
+   "@click=\"applyCopy(d)\"",
+   "@click=\"backToSummary\"",
+   "@click=\"backToTimes\"",
+   "@click=\"chosen = s.start\"",
+   "@click=\"clear\"",
+   "@click=\"clearFilters\"",
+   "@click=\"close\"",
+   "@click=\"closeDrawer\"",
+   "@click=\"collapseSidebar\"",
+   "@click=\"confirmDecline\"",
+   "@click=\"confirmDelete = false\"",
+   "@click=\"confirmDelete = true\"",
+   "@click=\"confirmDelete\"",
+   "@click=\"confirmDisconnect\"",
+   "@click=\"confirmOpen = false\"",
+   "@click=\"confirmOpen = true\"",
+   "@click=\"connect\"",
+   "@click=\"connect(c)\"",
+   "@click=\"copy(et.url)\"",
+   "@click=\"copy(floatingSnippet, __('Code copied'))\"",
+   "@click=\"copy(link, __('Link copied'))\"",
+   "@click=\"copy(popupSnippet, __('Code copied'))\"",
+   "@click=\"copy(secret)\"",
+   "@click=\"copy(snippet, __('Code copied'))\"",
+   "@click=\"copy(u)\"",
+   "@click=\"decline\"",
+   "@click=\"declining = null\"",
+   "@click=\"deleting = h\"",
+   "@click=\"deleting = null\"",
+   "@click=\"dialog = ''\"",
+   "@click=\"dialog === 'decline' ? decline() : cancel()\"",
+   "@click=\"disconnect\"",
+   "@click=\"disconnecting = c\"",
+   "@click=\"disconnecting = null\"",
+   "@click=\"dismiss\"",
+   "@click=\"dismissNoHost\"",
+   "@click=\"download\"",
+   "@click=\"edit(h)\"",
+   "@click=\"editing = false\"",
+   "@click=\"emit('action')\"",
+   "@click=\"emit('back')\"",
+   "@click=\"emit('confirm', reason.trim())\"",
+   "@click=\"emit('copy')\"",
+   "@click=\"emit('pick', chosen)\"",
+   "@click=\"emit('pick', s.start)\"",
+   "@click=\"emit('retry', row)\"",
+   "@click=\"emit('update:modelValue', '')\"",
+   "@click=\"emit('update:open', false)\"",
+   "@click=\"exportCsv\"",
+   "@click=\"fileInput?.click()\"",
+   "@click=\"form.hosts.splice(i, 1)\"",
+   "@click=\"form.members.splice(i, 1)\"",
+   "@click=\"form.reminders.splice(i, 1)\"",
+   "@click=\"go(-1)\"",
+   "@click=\"go(1)\"",
+   "@click=\"go(page + 1)\"",
+   "@click=\"go(page - 1)\"",
+   "@click=\"go(r)\"",
+   "@click=\"inputs[s.key]?.click()\"",
+   "@click=\"load\"",
+   "@click=\"load(true)\"",
+   "@click=\"logout()\"",
+   "@click=\"makeMeHost\"",
+   "@click=\"move(i, -1)\"",
+   "@click=\"move(i, 1)\"",
+   "@click=\"newSchedule\"",
+   "@click=\"open = false\"",
+   "@click=\"open\"",
+   "@click=\"openDialog('cancel')\"",
+   "@click=\"openDialog('decline')\"",
+   "@click=\"openDialog('reschedule')\"",
+   "@click=\"openEdit\"",
+   "@click=\"openInvite\"",
+   "@click=\"ping()\"",
+   "@click=\"preview\"",
+   "@click=\"remove\"",
+   "@click=\"remove(i)\"",
+   "@click=\"remove(o.i)\"",
+   "@click=\"remove(r.i)\"",
+   "@click=\"removeOption(q, k)\"",
+   "@click=\"reschedule\"",
+   "@click=\"resetDemo\"",
+   "@click=\"rotate(h)\"",
+   "@click=\"router.push('/')\"",
+   "@click=\"router.push('/people')\"",
+   "@click=\"save\"",
+   "@click=\"sendTest(h)\"",
+   "@click=\"set('photo', '')\"",
+   "@click=\"set(s.key, '')\"",
+   "@click=\"startReschedule\"",
+   "@click=\"switchingOff && setActive(switchingOff, false)\"",
+   "@click=\"switchingOff = null\"",
+   "@click=\"test(c)\"",
+   "@click=\"toggleSidebar\"",
+   "@click=\"toggleTheme\"",
+   "@click=\"turningOff && toggle(turningOff, false)\"",
+   "@click=\"turningOff = null\"",
+   "@confirm=\"(reason) => cancel(reason)\"",
+   "@confirm=\"cancelBooking\"",
+   "@copy-link=\"copyFirst\"",
+   "@copy=\"copyLink(r)\"",
+   "@count=\"(n: number) => (webhookCount = n)\"",
+   "@decline=\"(r) => ((declining = r), (reason = ''))\"",
+   "@decline=\"askDecline\"",
+   "@duplicate=\"duplicate(r)\"",
+   "@edit=\"router.push('/event-types/' + encodeURIComponent(r.name))\"",
+   "@error=\"broken = true\"",
+   "@escape-key-down=\"(e: Event) => dialog && e.preventDefault()\"",
+   "@escape-key-down=\"guard\"",
+   "@focus=\"($event.target as HTMLInputElement).select()\"",
+   "@focus=\"($event.target as HTMLTextAreaElement).select()\"",
+   "@focus=\"hover = b.i\"",
+   "@focus=\"loadCombobox\"",
+   "@focus=\"onFocus\"",
+   "@input=\"emit('update:modelValue', ($event.target as HTMLInputElement).value)\"",
+   "@input=\"s.answers[q.key] = ($event.target as HTMLTextAreaElement).value\"",
+   "@input=\"set('bio', ($event.target as HTMLTextAreaElement).value)\"",
+   "@input=\"set('consent_text', ($event.target as HTMLTextAreaElement).value)\"",
+   "@input=\"set('email_footer_text', ($event.target as HTMLTextAreaElement).value)\"",
+   "@input=\"set('embed_allowed_origins', ($event.target as HTMLTextAreaElement).value)\"",
+   "@interact-outside=\"(e: Event) => dialog && e.preventDefault()\"",
+   "@interact-outside=\"guard\"",
+   "@keydown.esc.stop=\"close\"",
+   "@keydown=\"early\"",
+   "@mouseenter=\"hover = b.i\"",
+   "@mouseleave=\"hover = null\"",
+   "@mouseup=\"onMouseUp\"",
+   "@pick=\"onPick\"",
+   "@pick=\"reschedule\"",
+   "@pointer-down-outside=\"guard\"",
+   "@pointerenter=\"loadCombobox\"",
+   "@preview=\"preview(r)\"",
+   "@remove=\"((deleteError = ''), (deleting = r))\"",
+   "@retry=\"dash.reload()\"",
+   "@retry=\"load\"",
+   "@retry=\"load()\"",
+   "@retry=\"queue.reload()\"",
+   "@retry=\"retry\"",
+   "@saved=\"(card: Card) => (cards = cards.map((x) => (x.provider === card.provider ? { ...x, ...card } : x)))\"",
+   "@saved=\"(s: CrmSettingsData) => data && (data.crm_settings = s)\"",
+   "@saved=\"onSaved\"",
+   "@saved=\"replace\"",
+   "@select=\"it.onSelect && it.onSelect()\"",
+   "@submit.prevent=\"invite\"",
+   "@submit.prevent=\"onSubmit\"",
+   "@submit.prevent=\"save\"",
+   "@submit=\"onSubmit\"",
+   "@toggle=\"(v) => onToggle(r, v)\"",
+   "@touchstart.passive=\"loadCombobox\"",
+   "@update:date=\"onDate\"",
+   "@update:hour12=\"(v: boolean) => (hour12 = v)\"",
+   "@update:hour12=\"bk.setHour12\"",
+   "@update:model-value=\"(v) => $emit('update:modelValue', String(v))\"",
+   "@update:model-value=\"(v) => (m.is_manager = v ? 1 : 0)\"",
+   "@update:model-value=\"(v) => onType(q, v)\"",
+   "@update:model-value=\"(v) => set('show_powered_by', v)\"",
+   "@update:model-value=\"(v) => set('time_format', String(v) as Form['time_format'])\"",
+   "@update:model-value=\"(v) => set('week_start', String(v))\"",
+   "@update:model-value=\"(v) => v && (form.timezone = String(v))\"",
+   "@update:model-value=\"(v) => v && form && (form.timezone = String(v))\"",
+   "@update:model-value=\"(v) => v && set('default_timezone', String(v))\"",
+   "@update:model-value=\"(v) => v && set(c.key, v)\"",
+   "@update:model-value=\"(v: boolean | 'indeterminate') => $emit('update:modelValue', v)\"",
+   "@update:model-value=\"(v: boolean | 'indeterminate') => ((s.answers[q.key] = v === true ? 'Yes' : 'No'), touch('q:' + q.key))\"",
+   "@update:model-value=\"(v: boolean | 'indeterminate') => toggle(e.value, v)\"",
+   "@update:model-value=\"(v: boolean | 'indeterminate') => toggle(q.key, o, v)\"",
+   "@update:model-value=\"(v: boolean) => $emit('update:modelValue', v)\"",
+   "@update:model-value=\"(v: boolean) => (form.crm_trigger_workflows = v ? 1 : 0)\"",
+   "@update:model-value=\"(v: boolean) => emit('toggle', v)\"",
+   "@update:model-value=\"(v: boolean) => onSwitch(h, v)\"",
+   "@update:model-value=\"(v: string | null) => ((s.answers[q.key] = v ?? ''), touch('q:' + q.key))\"",
+   "@update:model-value=\"(v: string | null) => emit('update:date', v)\"",
+   "@update:model-value=\"(v: string | number | null) => ((s.answers[q.key] = v ?? ''), touch('q:' + q.key))\"",
+   "@update:model-value=\"(v: string) => (form.location_type = v as LocationType)\"",
+   "@update:model-value=\"(v: string) => (h.weight = v === '' ? NaN : Number(v))\"",
+   "@update:model-value=\"(v: string) => (s.answers[q.key] = v)\"",
+   "@update:model-value=\"(v: string) => setInt('per_email_active_cap', v)\"",
+   "@update:model-value=\"(v: string) => setInt('seats', v)\"",
+   "@update:model-value=\"(v: string) => setInt('window_days', v)\"",
+   "@update:model-value=\"(v: string) => setLabel(q, i, v)\"",
+   "@update:model-value=\"(v: string) => setLimit('max_per_day', v)\"",
+   "@update:model-value=\"(v: string) => setLimit('max_per_week', v)\"",
+   "@update:model-value=\"(v: string) => setOption(q, k, v)\"",
+   "@update:model-value=\"add\"",
+   "@update:model-value=\"form.is_default = $event ? 1 : 0\"",
+   "@update:model-value=\"form.time_format = String($event)\"",
+   "@update:model-value=\"onFormat\"",
+   "@update:model-value=\"onPick\"",
+   "@update:model-value=\"onQuery\"",
+   "@update:model-value=\"onSelect\"",
+   "@update:model-value=\"onSlug\"",
+   "@update:model-value=\"onType\"",
+   "@update:model-value=\"pick\"",
+   "@update:model-value=\"select(String($event ?? ''))\"",
+   "@update:model-value=\"set('default_min_notice_minutes', $event)\"",
+   "@update:model-value=\"set('default_window_days', $event)\"",
+   "@update:model-value=\"set('display_name', $event)\"",
+   "@update:model-value=\"set('organisation_name', $event)\"",
+   "@update:model-value=\"set('privacy_policy_url', $event)\"",
+   "@update:model-value=\"set('short_name', $event)\"",
+   "@update:model-value=\"set('slug', $event.toLowerCase())\"",
+   "@update:model-value=\"set(c.key, typedHex($event).toUpperCase())\"",
+   "@update:model-value=\"set(o.i, 'end', $event)\"",
+   "@update:model-value=\"set(o.i, 'start', $event)\"",
+   "@update:model-value=\"set(r.i, 'end', $event)\"",
+   "@update:model-value=\"set(r.i, 'start', $event)\"",
+   "@update:model-value=\"setAmount\"",
+   "@update:model-value=\"setClosed(o.i, !!$event)\"",
+   "@update:model-value=\"setCustomDuration\"",
+   "@update:model-value=\"setDay(d, $event)\"",
+   "@update:model-value=\"setDuration\"",
+   "@update:model-value=\"setNoShow\"",
+   "@update:model-value=\"setOwner\"",
+   "@update:model-value=\"setTab\"",
+   "@update:model-value=\"setUnit\"",
+   "@update:model-value=\"toggleTarget(t, $event)\"",
+   "@update:month=\"(m: string) => bk.setMonth(m)\"",
+   "@update:month=\"(m: string) => emit('update:month', m)\"",
+   "@update:month=\"onMonth\"",
+   "@update:open=\"(v) => !v && (declining = null)\"",
+   "@update:open=\"(v) => !v && (deleting = null)\"",
+   "@update:open=\"(v) => !v && (dialog = '')\"",
+   "@update:open=\"(v) => !v && (turningOff = null)\"",
+   "@update:open=\"(v) => !v && answerLeave(false)\"",
+   "@update:open=\"(v) => !v && close()\"",
+   "@update:open=\"(v) => (editing = v)\"",
+   "@update:open=\"(v) => emit('update:open', v)\"",
+   "@update:open=\"(v: boolean) => !busy && emit('update:open', v)\"",
+   "@update:open=\"(v: boolean) => !v && (deleting = null)\"",
+   "@update:open=\"(v: boolean) => !v && (disconnecting = null)\"",
+   "@update:open=\"(v: boolean) => !v && (switchingOff = null)\"",
+   "@update:open=\"(v: boolean) => !v && reset()\"",
+   "@update:open=\"(v: boolean) => emit('update:open', v)\"",
+   "@update:open=\"openCopy(d, $event)\"",
+   "@update:open=\"secretToggle\"",
+   "@update:open=\"setOpen\"",
+   "@update:placeholder=\"onPlaceholder\"",
+   "@update:tz=\"bk.setZone\"",
+   "@update:tz=\"onZone\""
+  ],
+  "links": [
+   "#main",
+   "/",
+   "/bookings",
+   "/desk",
+   "/event-types",
+   "/event-types/new",
+   "/integrations",
+   "/integrations/log",
+   "/people",
+   "bk.setMonth(addMonth(bk.month, 1))",
+   "bk.state === 'outside' ? bk.showFirstOpenDate() : onOtherTimes()",
+   "firstOpenDate()",
+   "load",
+   "loadMonth(month, true)",
+   "nextMonth()",
+   "retryInit",
+   "retryMonth"
+  ],
+  "fields": [
+   "data.host.display_name",
+   "data?.host?.display_name",
+   "name",
+   "website"
+  ],
+  "hooks": [
+   "'accept-' + r.uid",
+   "'active-' + h.user",
+   "'active-' + row.name",
+   "'bar-' + b.date",
+   "'bf-q-' + q.key",
+   "'booking-card-' + r.uid",
+   "'booking-row-' + r.uid",
+   "'cal-' + c.provider",
+   "'cal-select-' + provider",
+   "'card-' + card.provider",
+   "'choose-' + s.key",
+   "'client-form-' + card.provider",
+   "'clock-' + f",
+   "'colour-' + c.key",
+   "'confirm-' + dialog",
+   "'copy-' + et.name",
+   "'copy-' + row.name",
+   "'copy-to-' + t",
+   "'count-' + r.host",
+   "'date-' + label",
+   "'day-' + d",
+   "'day-switch-' + d",
+   "'decline-' + r.uid",
+   "'et-card-' + row.name",
+   "'file-' + s.key",
+   "'fixed-' + f.k",
+   "'health-' + c.key",
+   "'hex-' + c.key",
+   "'host-' + i",
+   "'host-priority-' + i",
+   "'host-remove-' + i",
+   "'host-role-' + i",
+   "'host-weight-' + i",
+   "'img-' + s.key",
+   "'member-' + m.host",
+   "'menu-' + row.name",
+   "'nav-' + s.section",
+   "'open-' + r.uid",
+   "'person-' + h.user",
+   "'q-add-option-' + i",
+   "'q-down-' + i",
+   "'q-label-' + i",
+   "'q-options-' + i",
+   "'q-remove-' + i",
+   "'q-required-' + i",
+   "'q-type-' + i",
+   "'q-up-' + i",
+   "'question-' + i",
+   "'range-' + d",
+   "'reminder-' + i",
+   "'remove-' + s.key",
+   "'setup-link-' + l.key",
+   "'setup-links-' + provider",
+   "'signin-off-' + h.user",
+   "'slot-' + s.key",
+   "'slot-' + s.start",
+   "'state-' + kind",
+   "'step-' + r.key",
+   "'team-' + t.name",
+   "'webhook-' + h.name",
+   "'webhook-event-' + e.value",
+   "`q-option-${i}-${k}`",
+   "accept",
+   "add-question",
+   "add-reminder",
+   "answer-label",
+   "back.testid",
+   "bf-captcha",
+   "bf-captcha-error",
+   "bf-consent",
+   "bf-email",
+   "bf-error",
+   "bf-name",
+   "bf-privacy",
+   "bf-submit",
+   "book-again",
+   "booking-drawer",
+   "booking-filters",
+   "booking-form",
+   "booking-page",
+   "booking-search",
+   "booking-table",
+   "bookings-chart",
+   "bookings-empty",
+   "bookings-forbidden",
+   "bookings-total",
+   "brand-form",
+   "brand-home",
+   "brand-name",
+   "brand-preview",
+   "brand-preview-panel",
+   "busiest",
+   "by-event-type",
+   "by-host",
+   "cal-check",
+   "cal-destination",
+   "cal-save",
+   "calendar-banner",
+   "calendar-banner-open",
+   "calendars-banner",
+   "cancel",
+   "cancel-confirm",
+   "cancel-dialog",
+   "cancel-error",
+   "cancel-keep",
+   "cancel-reason",
+   "card-badge",
+   "card-line",
+   "card-link",
+   "card-meta",
+   "card-parts",
+   "card-title",
+   "chart-panel",
+   "chart-tooltip",
+   "checklist",
+   "checklist-dismiss",
+   "checklist-dismissed",
+   "checklist-done",
+   "checklist-no-host",
+   "checklist-no-host-dismiss",
+   "checklist-no-host-open",
+   "chosen-time",
+   "clear-filters",
+   "client-error",
+   "client-id",
+   "client-save",
+   "client-secret",
+   "color-dot",
+   "color-hex",
+   "color-swatches",
+   "combo-option",
+   "combo-option-label",
+   "conf-calendar",
+   "conf-cancel",
+   "conf-google",
+   "conf-heading",
+   "conf-ics",
+   "conf-join",
+   "conf-links",
+   "conf-outlook",
+   "conf-replay",
+   "conf-reschedule",
+   "conf-status",
+   "conf-sub",
+   "conf-what",
+   "conf-when",
+   "conf-who",
+   "confirm-delete-schedule",
+   "confirm-message",
+   "confirm-yes",
+   "confirmation",
+   "connect",
+   "connect-note",
+   "copy-apply",
+   "copy-embed",
+   "copy-floating",
+   "copy-link",
+   "copy-popup",
+   "copy-redirect",
+   "count-d30",
+   "count-d30-label",
+   "count-d7",
+   "count-d7-label",
+   "counts",
+   "crm-cancel",
+   "crm-error",
+   "crm-lead-source",
+   "crm-mode",
+   "crm-save",
+   "crm-settings",
+   "crm-settings-note",
+   "crm-workflows",
+   "dashboard",
+   "dashboard-error",
+   "dashboard-loading",
+   "dashboard-warnings",
+   "date-overrides",
+   "decline",
+   "decline-confirm",
+   "decline-dialog",
+   "decline-reason",
+   "decline-yes",
+   "delete-confirm",
+   "delete-error",
+   "delete-schedule",
+   "demo-confirm",
+   "demo-dialog",
+   "demo-note",
+   "demo-panel",
+   "demo-reset",
+   "demo-with-branding",
+   "details",
+   "details-text",
+   "details-toggle",
+   "disconnect",
+   "disconnect-confirm",
+   "disconnect-dialog",
+   "drawer-actions",
+   "drawer-answers",
+   "drawer-body",
+   "drawer-close",
+   "drawer-forbidden",
+   "drawer-history",
+   "drawer-integrations",
+   "drawer-missing",
+   "drawer-no-show",
+   "drawer-no-show-badge",
+   "drawer-status",
+   "drawer-time",
+   "editor-error",
+   "editor-head",
+   "editor-loading",
+   "email-banner",
+   "email-banner-open",
+   "et-empty",
+   "et-error",
+   "et-grid",
+   "et-loading",
+   "event-card",
+   "event-title",
+   "event-types",
+   "event-types-empty",
+   "export-csv",
+   "f-active",
+   "f-bio",
+   "f-buffer-after",
+   "f-buffer-before",
+   "f-confirm",
+   "f-consent",
+   "f-default",
+   "f-description",
+   "f-display-name",
+   "f-duration",
+   "f-duration-custom",
+   "f-email-cap",
+   "f-fallback",
+   "f-footer",
+   "f-kind",
+   "f-location",
+   "f-location-value",
+   "f-max-day",
+   "f-max-week",
+   "f-notice",
+   "f-notice-unit",
+   "f-org-name",
+   "f-origins",
+   "f-owner",
+   "f-powered",
+   "f-privacy",
+   "f-schedule",
+   "f-seats",
+   "f-seats-left",
+   "f-secret",
+   "f-short-name",
+   "f-slug",
+   "f-time-format",
+   "f-timezone",
+   "f-title",
+   "f-week-start",
+   "f-window",
+   "filter-booking",
+   "filter-event-type",
+   "filter-host",
+   "filter-period",
+   "filter-provider",
+   "filter-status",
+   "filter-team",
+   "first-run-note",
+   "forbidden",
+   "form-back",
+   "form-when",
+   "go-home",
+   "goto-integrations",
+   "guest-header",
+   "guest-shell",
+   "health-error",
+   "health-open-log",
+   "health-panel",
+   "health-summary",
+   "heatmap",
+   "history-action",
+   "host-add",
+   "host-header",
+   "host-page",
+   "hosts-empty",
+   "integration-name",
+   "integration-status",
+   "integrations",
+   "integrations-empty",
+   "integrations-error",
+   "integrations-loading",
+   "invite-dialog",
+   "invite-email",
+   "invite-name",
+   "invite-open",
+   "invite-send",
+   "invite-timezone",
+   "it.testid",
+   "job-reason",
+   "job-retry",
+   "job-status",
+   "kpi-delta",
+   "kpi-value",
+   "kpis",
+   "leave-confirm",
+   "leave-keep",
+   "log-empty",
+   "log-error",
+   "log-loading",
+   "log-next",
+   "log-prev",
+   "log-refresh",
+   "mail-connect",
+   "mail-disconnect",
+   "mail-failed-banner",
+   "mail-failed-open",
+   "mail-line",
+   "make-me-host",
+   "manage-actions",
+   "manage-cancel",
+   "manage-locked",
+   "manage-nomonth",
+   "manage-notice",
+   "manage-page",
+   "manage-reschedule",
+   "my-calendars",
+   "new-event-type",
+   "new-schedule",
+   "no-calendars",
+   "no-hours",
+   "no-overrides",
+   "no-show-badge",
+   "no-show-switch",
+   "no-slots",
+   "not-found",
+   "off-badge",
+   "offline-banner",
+   "online-banner",
+   "open-log",
+   "origins-error",
+   "origins-help",
+   "override-add",
+   "override-apply",
+   "override-closed",
+   "override-date",
+   "override-end",
+   "override-error",
+   "override-form",
+   "override-new-closed",
+   "override-range",
+   "override-remove",
+   "override-row",
+   "override-start",
+   "overrides-panel",
+   "own-cards",
+   "page-availability",
+   "page-branding",
+   "page-next",
+   "page-people",
+   "page-prev",
+   "page-settings",
+   "page-workspace",
+   "pending",
+   "people-empty",
+   "people-list",
+   "photo-choose",
+   "photo-file",
+   "photo-img",
+   "photo-remove",
+   "placeholder",
+   "powered-by",
+   "preview",
+   "preview-card",
+   "preview-header",
+   "preview-logo",
+   "preview-mode",
+   "preview-name",
+   "preview-slots",
+   "profile-form",
+   "q-label-${props.form.questions.length - 1}",
+   "questions-empty",
+   "range-add",
+   "range-copy",
+   "range-end",
+   "range-remove",
+   "range-start",
+   "redirect-none",
+   "redirect-uri",
+   "redirect-uris",
+   "reminders",
+   "reminders-max",
+   "report",
+   "report-empty",
+   "report-error",
+   "report-filters",
+   "report-loading",
+   "report-note",
+   "report-pick-dates",
+   "resched-back",
+   "resched-confirm",
+   "resched-new",
+   "resched-other",
+   "reschedule",
+   "reschedule-confirm",
+   "reschedule-dialog",
+   "reschedule-error",
+   "role-chip",
+   "row-invitee",
+   "rowTestid ? rowTestid(row, i) : undefined",
+   "rule-text",
+   "save",
+   "save-branding",
+   "save-error",
+   "save-schedule",
+   "save-settings",
+   "save-workspace",
+   "schedule-picker",
+   "scheduler-banner",
+   "seat-count",
+   "seats-note",
+   "secret-copy",
+   "secret-dialog",
+   "secret-done",
+   "secret-value",
+   "settings-no-host",
+   "settings-no-host-people",
+   "share-embed",
+   "share-embed-sites",
+   "share-floating",
+   "share-link",
+   "share-popup",
+   "share-preview",
+   "sidebar-collapse",
+   "sidebar-toggle",
+   "slot",
+   "slot-calendar",
+   "slot-list",
+   "slug-prefix",
+   "state-action",
+   "state-loading",
+   "summary",
+   "switch-off-confirm",
+   "switch-off-dialog",
+   "switch-off-upcoming",
+   "t.testid",
+   "tab-details",
+   "tab-limits",
+   "tab-location",
+   "tab-questions",
+   "tab-share",
+   "tab-team",
+   "team-counts",
+   "team-counts-refresh",
+   "team-counts-table",
+   "team-edit",
+   "team-edit-dialog",
+   "team-forbidden",
+   "team-members",
+   "team-members-note",
+   "team-members-readonly",
+   "team-rule",
+   "team-save",
+   "team-title",
+   "teams-empty",
+   "teams-list",
+   "template-notice",
+   "test",
+   "testid",
+   "testid + '-row'",
+   "theme-toggle",
+   "today",
+   "turn-off-confirm",
+   "turn-off-dialog",
+   "turn-off-upcoming",
+   "unsaved",
+   "upcoming",
+   "user-menu",
+   "vf-pulse",
+   "webhook-active",
+   "webhook-add",
+   "webhook-delete",
+   "webhook-delete-confirm",
+   "webhook-delete-dialog",
+   "webhook-dialog",
+   "webhook-dupes",
+   "webhook-edit",
+   "webhook-error",
+   "webhook-paused",
+   "webhook-rotate",
+   "webhook-row-url",
+   "webhook-save",
+   "webhook-test",
+   "webhook-test-result",
+   "webhook-url",
+   "webhook-url-error",
+   "webhooks",
+   "webhooks-empty",
+   "webhooks-error",
+   "weekly-hours",
+   "weekly-panel",
+   "zoho-dc",
+   "zoho-note",
+   "zone-change",
+   "zone-line",
+   "zone-note",
+   "zone-picker",
+   "zone-search"
+  ],
+  "ids": [
+   "add-cal",
+   "bf-footer",
+   "bk-msg",
+   "booked-heading",
+   "cancel-reason",
+   "decline-reason",
+   "errId",
+   "et-color-label",
+   "et-description",
+   "et-reminders",
+   "et-reminders-max",
+   "et-share-embed",
+   "et-share-floating",
+   "et-share-link",
+   "et-share-popup",
+   "helpId",
+   "inputId",
+   "legendId",
+   "log-booking",
+   "main",
+   "optId(i)",
+   "pf-bio",
+   "resched-heading",
+   "row-decline-msg",
+   "slot-heading",
+   "team-desc",
+   "wh-url",
+   "ws-consent",
+   "ws-origins"
+  ]
+ },
+ "scripts": {},
+ "pages": {}
+}

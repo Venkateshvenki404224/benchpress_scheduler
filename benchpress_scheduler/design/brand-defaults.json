@@ -1,0 +1,5 @@
+{
+  "_about": "The one default tenant colour of Benchpress Scheduler (plan 40 D-18, REQ DS-08). Read by frontend/src/design/brand.js, stores/branding.ts, branding.py, setup/install.py, notify/brand.py and the tests. tokens.css holds the same accent as an OKLCH literal; a vitest checks they are equal. primary_color is the CEO's pick (42-direction-pick.md: oklch(51% 0.094 176)); accent_color, its lighter tint, is a placeholder until app/DESIGN.md (T-03) fixes it and T-12 writes it here. Tenants who saved a colour keep it.",
+  "primary_color": "#067764",
+  "accent_color": "#4C9D8A"
+}

@@ -1057,3 +1057,16 @@ def get_team_counts(name: str, days: int = 30):
 	]
 	rows.sort(key=lambda r: (r["display_name"] or "", r["host"]))
 	return {"rule_text": RULE_TEXT, "rows": rows}
+
+
+# -- admin-first setup state (plan §3.1; T-06 contract, T-18 computes it) --------------------------------
+
+
+@frappe.whitelist(methods=["GET"])
+def get_setup_state():
+	"""Which admin steps are done and what this caller is waiting on. Read-only. `workspace` is None for a host;
+	no admin is named or counted to anyone (plan §1 D-30)."""
+	require_role()
+	from benchpress_scheduler.api import _setup
+
+	return _setup.setup_state()

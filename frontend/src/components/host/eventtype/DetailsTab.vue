@@ -26,6 +26,8 @@ watch(
 )
 function onSlug(v: string) {
   slugTouched.value = true
+  // From now on the host's link address is sent; until then the server picks a free one from the title (30 G9).
+  props.form.slug_auto = false
   props.form.slug = v.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 50)
 }
 

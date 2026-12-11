@@ -1,14 +1,37 @@
-/*
- * Benchpress Scheduler SPA stylesheet.
- *
- * - vue-sonner's own CSS (the toaster layout; UiToaster styles each toast with our classes).
- * - src/design/care.css: verbatim copy of benchpress-care/design/reskin/theme/care.css (tokens light + dark, Vristo
- *   component classes, the shell). Re-copy it when the designer changes it; put SPA-only rules below, not in that
- *   file. Its font URLs are rewritten to /assets/benchpress_scheduler/fonts/ by vite.config.ts at build time.
- * Fonts are served from app/benchpress_scheduler/public/fonts/ (Nunito, "BC Figures" = Inter variable; OFL files there).
- */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · redesign: full · paper: oklch(97.2% 0.006 80) · accent: oklch(50.9% 0.094 176), the tenant's colour · display: IBM Plex Sans · body: IBM Plex Sans
+ * nav: the host shell, kept · signature: the booking page's day and time pick · states: loading, empty, error, permission denied, offline, ready
+ * axes: warm paper/IBM Plex Sans/tenant teal · posture: restrained · contrast: pass · v2.0.0 */
+@import './design/tokens.css';
+@import './design/base.css' layer(base);
 @import 'vue-sonner/style.css';
 @import './design/care.css';
+
+/*
+ * Benchpress Scheduler SPA stylesheet (plan 40 D-09, 31 section 2.4.1).
+ *
+ * Order matters with Tailwind 3: the stamp and the imports of tokens.css and base.css sit above the @tailwind
+ * directives (they live in care.css for now); an @import below them would be dropped without an error.
+ * - design/tokens.css: the new design tokens (the only file with literals). brand.js overrides the accent group.
+ * - design/base.css: the new base rules, in Tailwind's base layer (after Preflight, under the utilities).
+ * - vue-sonner's own CSS (the toaster layout; UiToaster styles each toast with our classes). Goes in T-10.
+ * - design/care.css: the old theme, kept while pages move to the new kit one at a time (D-09). T-47 deletes it,
+ *   the old Tailwind preset and the migration block below in one change.
+ * Old fonts are served from app/benchpress_scheduler/public/fonts/ (vite.config.ts rewrites their path).
+ */
+
+/* ---------------------------------------------------------------- D-09 migration block (T-47 deletes it) */
+
+/* base.css sets the new face, measure and wrapping on bare elements. Until every page is on the kit, the old pages
+ * keep care.css's look: these rules come after base.css in the same layer and give the old values back. */
+@layer base {
+  html { scrollbar-color: auto; }
+  body { font-family: inherit; caret-color: auto; }
+  h1, h2, h3 { font-family: inherit; text-wrap: wrap; }
+  p { text-wrap: wrap; }
+  p:not([class]) { max-width: none; }
+  a { text-decoration-thickness: auto; text-underline-offset: auto; }
+  time { font-variant-numeric: normal; }
+}
 
 /* ---------------------------------------------------------------- SPA-only additions */
 

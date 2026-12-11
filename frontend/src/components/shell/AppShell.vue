@@ -10,13 +10,14 @@ import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 
 const route = useRoute()
-// The date in the host's own zone when they have a profile, else the browser's.
+// The date in the host's own zone when they have a profile, else the browser's; in the viewer's locale (plan 40 §8
+// rule 11: `undefined` is the browser's language, as lib/when.ts uses).
 function formatToday(): string {
   const opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }
   try {
-    return new Intl.DateTimeFormat('en', { ...opts, timeZone: session.host?.timezone || undefined }).format(new Date())
+    return new Intl.DateTimeFormat(undefined, { ...opts, timeZone: session.host?.timezone || undefined }).format(new Date())
   } catch {
-    return new Intl.DateTimeFormat('en', opts).format(new Date())
+    return new Intl.DateTimeFormat(undefined, opts).format(new Date())
   }
 }
 const today = formatToday()

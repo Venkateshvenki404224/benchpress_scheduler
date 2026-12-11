@@ -1,0 +1,112 @@
+/*
+ * Benchpress Scheduler design tokens: the ONLY file with a colour, font, size, radius, shadow, duration or z-index
+ * literal (plan 40 D-15). Light in :root, dark in .dark (the class brand.js applyTheme sets on <html>).
+ * Colours are full oklch(L% C H) values. Tailwind reads these names through src/design/tailwind.theme.js; tenant
+ * branding (src/design/brand.js, brandVars) overrides the accent group at run time from the Branding record.
+ *
+ * Scaffolded with `theme.mjs scaffold --custom --scope app --redesign full --dir src/design`, then filled.
+ * VALUES ARE PROVISIONAL (T-08): the names are fixed (plan 40 section 2.3); the values are direction A "Timetable"
+ * as picked in docs/ui-redesign/42-direction-pick.md, with every neutral on one hue (80) in both modes. app/DESIGN.md
+ * (T-03) locks the final values and T-12 writes them here. The default accent equals design/brand-defaults.json
+ * after conversion, and every accent token equals brandVars(default, mode) (tenant maths still on the old surfaces
+ * until T-12): a vitest checks both.
+ */
+:root {
+  color-scheme: light;
+
+  /* Surfaces and text. paper is the page, paper-2 the panel (lighter), sunk the recessed well. */
+  --color-paper: oklch(97.2% 0.006 80);
+  --color-paper-2: oklch(99.3% 0.003 80);
+  --color-sunk: oklch(94.8% 0.008 80);
+  --color-line: oklch(90% 0.008 80);
+  --color-edge: oklch(62% 0.012 80); /* control border, 3:1 on paper and paper-2 */
+  --color-ink: oklch(24% 0.014 80);
+  --color-ink-2: oklch(46% 0.014 80); /* secondary text, 4.5:1 on paper, paper-2 and sunk */
+
+  /* Accent: the default tenant colour (design/brand-defaults.json). brand.js writes the tenant's own values. */
+  --color-accent: oklch(50.93382% 0.09368 176.205);
+  --color-accent-ink: oklch(100.00000% 0.00000 0.000);
+  --color-accent-text: oklch(50.93382% 0.09368 176.205);
+  --color-accent-soft: oklch(94.96202% 0.01175 190.440);
+  --color-accent-strong: oklch(50.93382% 0.09368 176.205);
+  --color-focus: oklch(50.93382% 0.09368 176.205);
+  --color-ramp-1: oklch(93.03998% 0.09321 176.352);
+  --color-ramp-2: oklch(84.01247% 0.09396 175.848);
+  --color-ramp-3: oklch(72.97797% 0.09328 176.596);
+  --color-ramp-4: oklch(60.87406% 0.09333 176.361);
+  --color-ramp-5: oklch(49.11001% 0.08987 176.279);
+
+  /* Status: quiet, always shown with a text label, never colour alone */
+  --color-ok: oklch(47% 0.09 150);
+  --color-ok-soft: oklch(95% 0.03 150);
+  --color-warn: oklch(50% 0.1 75);
+  --color-warn-soft: oklch(95.5% 0.035 75);
+  --color-danger: oklch(50% 0.15 28);
+  --color-danger-soft: oklch(95% 0.025 28);
+
+  /* Names the scaffold's base rules and the linter read, kept as aliases of the names above */
+  --color-paper-3: var(--color-sunk);
+  --color-muted: var(--color-ink-2);
+  --color-rule: var(--color-line);
+  --color-error: var(--color-danger);
+  --color-success: var(--color-ok);
+
+  /* Type: one family (42-direction-pick.md), self-hosted in T-12; its default digits are tabular */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-figures: var(--font-sans); /* no second family: Plex digits are already tabular */
+  --font-body: var(--font-sans);
+  --font-display: var(--font-sans);
+  --font-outlier: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* code snippets only; system faces, no file loaded */
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem;
+
+  /* Space (Tailwind's default spacing stays for utilities), radius, elevation */
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-pill: 999px;
+  --radius-card: var(--radius-surface);
+  --rule-hair: 1px;
+  --shadow-1: none; /* panels are marked by a hairline, never a shadow */
+  --shadow-2: 0 12px 32px -12px oklch(24% 0.014 80 / 0.22), 0 2px 6px oklch(24% 0.014 80 / 0.06); /* floating layers only */
+
+  /* Motion (120, 220 and 420 ms only, plan 40 D-21) and layers */
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-paper: oklch(16.5% 0.008 80);
+  --color-paper-2: oklch(20.5% 0.009 80);
+  --color-sunk: oklch(13.5% 0.007 80);
+  --color-line: oklch(29% 0.01 80);
+  --color-edge: oklch(55% 0.012 80);
+  --color-ink: oklch(93% 0.008 80);
+  --color-ink-2: oklch(74% 0.01 80);
+
+  --color-accent: oklch(50.93382% 0.09368 176.205);
+  --color-accent-ink: oklch(100.00000% 0.00000 0.000);
+  --color-accent-text: oklch(64.09712% 0.08258 180.789);
+  --color-accent-soft: oklch(26.66315% 0.03801 218.389);
+  --color-accent-strong: oklch(63.05230% 0.08387 180.901);
+  --color-focus: oklch(64.09712% 0.08258 180.789);
+  --color-ramp-1: oklch(30.09311% 0.05619 176.159);
+  --color-ramp-2: oklch(39.89795% 0.07334 176.199);
+  --color-ramp-3: oklch(50.94403% 0.09349 176.174);
+  --color-ramp-4: oklch(63.08126% 0.09437 175.851);
+  --color-ramp-5: oklch(76.05963% 0.09379 176.058);
+
+  --color-ok: oklch(76% 0.1 150);
+  --color-ok-soft: oklch(27% 0.04 150);
+  --color-warn: oklch(80% 0.1 75);
+  --color-warn-soft: oklch(28% 0.04 75);
+  --color-danger: oklch(74% 0.13 28);
+  --color-danger-soft: oklch(28% 0.05 28);
+
+  /* No elevation in dark: surfaces separate by paper steps and hairlines */
+  --shadow-1: none;
+  --shadow-2: none;
+}

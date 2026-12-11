@@ -431,3 +431,24 @@ def get_health():
 		"demo_mode": bool(frappe.conf.get("scheduler_demo_mode")),
 		**health.link_address(),
 	}
+
+
+# -- invite states and Resend (plan §3.2, §3.3; T-06 contract, T-19 computes them) -----------------------
+
+
+@frappe.whitelist(methods=["GET"])
+def list_invite_states():
+	"""One row per Scheduler Host, keyed by the `name` of `list_hosts`: signed in yet, when invited, can resend."""
+	require_role(ADMIN_ROLE)
+	from benchpress_scheduler.api import _setup
+
+	return _setup.invite_states()
+
+
+@frappe.whitelist(methods=["POST"])
+def resend_invite(name: str):
+	"""Send the welcome mail again to a host who has not signed in. Answers the `invite_host` shape."""
+	require_role(ADMIN_ROLE)
+	from benchpress_scheduler.api import _setup
+
+	return _setup.resend_invite(name)

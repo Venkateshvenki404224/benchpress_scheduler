@@ -3,7 +3,7 @@
 Demo data is invented and obviously fake: "Demo Co", `demo.host1@example.com` and similar. It exists to show the product and is off by default. It loads only when the site's own config has `scheduler_allow_demo` set; developer mode alone is not enough, because it is often switched on for the whole bench. Otherwise loading, resetting and removing refuse to run. Only a System Manager (or `bench execute`, which runs as Administrator) can load, reset or remove it; a Scheduler Admin cannot.
 
 > [!WARNING]
-> Load demo data only on a demo or test site. Loading, resetting and removing it also clear the Google and Zoho client keys and switch off Frappe's Google Settings. Loading turns on `mute_emails` for the whole site and adds a "Demo outbox" Email Account as the default outgoing account.
+> Load demo data only on a demo or test site. Loading, resetting and removing it also clear the Google and Zoho client keys and switch off Frappe's Google Settings. Loading turns on `mute_emails` for the whole site and adds a "Demo outbox" Email Account as the default outgoing account. On a development machine you can send the demo's mail to a local [Mailpit](https://mailpit.axllent.org/) inbox instead: see "Email testing with Mailpit" in [Development](DEVELOPMENT.md).
 
 Load it (safe to repeat: it replaces the demo rows and never makes a second set). The password for the demo users comes from an environment variable. It is never printed or written to a file; Frappe keeps only the usual password hash:
 

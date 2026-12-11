@@ -42,13 +42,13 @@ Your bookings, your brand and your customer data stay on your own site, next to 
     </td>
     <td width="50%" valign="top">
       <h4>Built for teams</h4>
-      Round robin with priority and weight, collective meetings with several hosts, and group sessions with seats. Team managers see their team's bookings and counts.
+      Round robin and load balancing, with assignment rules that send a booking to the right hosts by meeting type, the customer's answer or the day. Collective meetings with several hosts, and group sessions with seats. Team managers see their team's bookings and counts.
     </td>
   </tr>
   <tr>
     <td valign="top">
       <h4>Your brand</h4>
-      Your name, logo, colours and email footer on the app and on every booking page. Light and dark themes.
+      Your name, logo, colours and email footer on the app and on every booking page. Dark by default, with a light theme for those who prefer it.
     </td>
     <td valign="top">
       <h4>Meet anywhere</h4>
@@ -63,6 +63,16 @@ Your bookings, your brand and your customer data stay on your own site, next to 
     <td valign="top">
       <h4>Reports</h4>
       Bookings over time, by meeting type and by host, cancellations, no-shows and the busiest hours, with CSV export.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h4>Set up in one place</h4>
+      Settings opens from your name in the corner: your profile, and for admins the workspace defaults, branding, people, calendars and apps, and the activity log. The dashboard lists the admin's set-up steps in order.
+    </td>
+    <td valign="top">
+      <h4>A guided start</h4>
+      <strong>Getting started</strong> walks admins and hosts through the app, step by step, pointing at each part of the screen. Hosts create their first meeting type during the tour.
     </td>
   </tr>
   <tr>
@@ -114,7 +124,7 @@ Your bookings, your brand and your customer data stay on your own site, next to 
 </p>
 </details>
 
-All screenshots show invented demo data.
+All screenshots show invented demo data. They show the 0.2 look and are replaced with the new design before 0.3.0 is tagged.
 
 ## Documentation
 
@@ -124,10 +134,11 @@ All screenshots show invented demo data.
 | **[Getting started](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Getting-started)** | Sign in, find your way around, and get ready in four steps |
 | [First week as the admin](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin) | The order to set a workspace up: brand, defaults, people, hours |
 | [Integrations](docs/INTEGRATIONS.md) | Google and Zoho setup, redirect addresses and scopes |
+| [Assignment rules](docs/ASSIGNMENT-RULES.md) | Who gets a round robin meeting: Round Robin and Load Balancing, rules by meeting type, answer and day |
 | [Webhooks](docs/WEBHOOKS.md) · [Embedding](docs/EMBED.md) | Payloads, signatures, retries; the embed snippet |
 | [Running in production](docs/OPERATIONS.md) | The production checklist, monitoring, backups, upgrading, rate limits |
 | [Changelog](CHANGELOG.md) | What changed in each version, with upgrade notes |
-| [Development](docs/DEVELOPMENT.md) · [Demo data](docs/DEMO-DATA.md) | Local setup, tests, architecture, roles; the invented demo workspace |
+| [Development](docs/DEVELOPMENT.md) · [Demo data](docs/DEMO-DATA.md) | Local setup, tests, architecture, roles, email testing with Mailpit; the invented demo workspace |
 | [UI standards](docs/UI-STANDARDS.md) | Every interface and email rule with its source link and the check that enforces it; how to add a component |
 
 ## Installation
@@ -163,12 +174,14 @@ Once a System Manager has given the first admin the **Scheduler Admin** role (In
 | Step | Who | Required | What hosts see until it is done |
 | :-- | :-- | :-- | :-- |
 | 1. Outgoing email account | System Manager (Desk, Email Account, tick Default Outgoing) | Yes | "Waiting for your admin": no confirmations, reminders or invitations are sent. People can still book, and the emails that wait go out once email works. |
-| 2. Google or Zoho keys | System Manager (Integrations page) | No | Google and Zoho show Not configured, so hosts cannot connect those calendars. Jitsi video links work without keys. |
-| 3. Branding: name, logo, colour | Scheduler Admin (Branding) | Yes | Booking pages and emails show the default name, Benchpress Scheduler, and the default colour. |
-| 4. People: invite hosts | Scheduler Admin (People) | Yes | Nobody can be booked. Each person you invite gets an email to set a password. |
+| 2. Google or Zoho keys | System Manager (Settings › Calendars and apps) | No | Google and Zoho show Not configured, so hosts cannot connect those calendars. Jitsi video links work without keys. |
+| 3. Branding: name, logo, colour | Scheduler Admin (Settings › Branding) | Yes | Booking pages and emails show the default name, Benchpress Scheduler, and the default colour. |
+| 4. People: invite hosts | Scheduler Admin (Settings › People) | Yes | Nobody can be booked. Each person you invite gets an email to set a password. |
 | 5. Teams | Scheduler Admin (Teams) | No | Only one-on-one and group event types. Round robin and collective event types need a team. |
 
-Then each host signs in from their invitation email and does their own steps, listed under **Get ready** on their dashboard: their profile (name, photo and time zone, in Settings), their weekly hours (Availability), their calendar (Integrations, once step 2 is done), an event type (Event types), and sharing their link. People book on that link without signing in. An admin who takes bookings too uses **Make me a host** in Settings, then does the same steps.
+Then each host signs in from their invitation email and does their own steps, listed under **Get ready** on their dashboard: their profile (name, photo and time zone, in Settings › Profile), their weekly hours (Availability), their calendar (Settings › Calendars and apps, once step 2 is done), an event type (Event types), and sharing their link. People book on that link without signing in. An admin who takes bookings too uses **Make me a host** in Settings › Profile, then does the same steps. **Getting started**, at the foot of the side menu, offers a guided tour of all of this: the admin tour and the host tour.
+
+For round robin team meetings, an admin can add **assignment rules** (Settings › Workspace) to send bookings to particular hosts by meeting type, by the customer's answer to a booking question, or by the day of the meeting. See [Assignment rules](docs/ASSIGNMENT-RULES.md).
 
 ## Integrations
 

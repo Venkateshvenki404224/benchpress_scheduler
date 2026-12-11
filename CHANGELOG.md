@@ -6,8 +6,9 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ## [0.3.0] - not tagged yet
 
-A new look for every screen and every booking email, and the steps an admin does first, said plainly in the app and
-in the docs. Routes, links, the embed snippet and the API stay as they were. Migrate the site after the update, as
+A new look for every screen and every booking email, the steps an admin does first said plainly in the app and in
+the docs, Settings in one dialog, guided tours, and assignment rules for round robin. Booking links, email links and
+the embed snippet stay as they were. Migrate the site after the update, as
 in [Running in production](docs/OPERATIONS.md#upgrading); no build step is needed, the built frontend ships with the
 app.
 
@@ -15,7 +16,12 @@ app.
 
 - **Migrate runs one patch.** A workspace whose branding was never changed (default name, default colours, no logo)
   moves to the new default colour. A workspace that changed any of these keeps its own. Safe to run more than once.
-- **No setting to change.** Every route, booking link, email link, embed option and permission works as before.
+- **Migrate also sets how round robin picks a host.** Every round robin event type gets the method **Round Robin**
+  (strict turns in the order of its hosts). The old pick by priority, then bookings per weight, then whoever was booked
+  longest ago is gone; the priority and weight values stay in the database but nothing reads them. To route bookings
+  by the customer's answer or the day, add assignment rules (see [Assignment rules](docs/ASSIGNMENT-RULES.md)).
+- **No setting to change.** Every booking link, email link, embed option and permission works as before. The old
+  addresses of Settings, Integrations, the Activity log, People, Branding and Workspace open the new Settings dialog.
 
 ### Changed
 
@@ -41,6 +47,17 @@ app.
   one link, to sign in with another account. Pages that a role cannot open say "Ask a Scheduler admin in your
   workspace for access."
 - **Page language:** the app and the booking pages tell the browser the site's language.
+- **Settings is one dialog.** Settings opens from the user menu, under your name, as one large dialog with its
+  sections on the side: Profile; for admins General (the workspace defaults), Branding, People and Assignment rules;
+  Calendars and apps, and the Activity log. The side menu keeps the daily screens: Dashboard, Event types, Bookings,
+  Availability, Teams and Reports. The dialog keeps the screen behind it, so an event type you are editing stays as
+  it is.
+- **Integrations cards are short.** Each card shows its name, status, one line and its buttons, and the cards line
+  up. Keys, Zoho CRM settings and webhooks open in their own dialogs.
+- **Dark by default.** The app and the booking pages open in the dark theme; Light and System stay in the user menu,
+  and a choice already made is kept. An embedded booking page stays light, as it sits on your own website.
+- **Round robin** picks a host by the event type's method, Round Robin or Load Balancing, after any assignment rule
+  that fits (see Added).
 
 ### Added
 
@@ -52,6 +69,20 @@ app.
   them and what to ask for, for example "Waiting for a Scheduler admin in your workspace to set up email." No admin is
   named. Admin-only screens say in one line under the title that the admin sets them up for the whole workspace.
 - **Invited, not signed in yet.** People shows who was invited but has not signed in, with **Resend**.
+- **Assignment rules,** modelled on Frappe's own Assignment Rule. A rule covers one or more round robin event types,
+  can require an answer to a booking question (for example "Which product?" is Hardware) and certain weekdays, and
+  lists its hosts in turn order. **Round Robin** gives the meeting to the next host in turn who is free at that time;
+  **Load Balancing** to the free host with the fewest upcoming meetings. The highest priority rule that fits wins; if
+  none fits, or none of its hosts is free, the event type's own method applies. The booking shows which rule or
+  method assigned it. In Settings, for admins.
+- **Getting started.** Guided tours at the foot of the side menu: the admin tour (set-up checklist, branding, people,
+  defaults, calendars and apps, teams, reports) and the host tour (create an event type from a template, share it,
+  hours, bookings, profile and calendar). Each step points at the part of the screen it explains; progress is kept,
+  so a tour can be continued later.
+- **Your own account in Profile.** Everyone can change their photo, name and time zone in Settings › Profile, also an
+  admin who does not take bookings (for example the site's Administrator).
+- **Email testing with Mailpit (development).** With `scheduler_mail_catcher` in a demo site's config, the demo sends
+  its mail to a local Mailpit inbox instead of muting it. See [Development](docs/DEVELOPMENT.md).
 - **Docs:** the README, the wiki and the user guide carry the same five steps, in the same order, as the dashboard.
   The interface and email rules, with the source of each and the check that enforces it, are in
   [UI standards](docs/UI-STANDARDS.md).
@@ -60,10 +91,12 @@ app.
 
 - **Routes and links:** `/scheduler` and every page under it, `/book` and every booking, host, team and manage link
   are the same. Links already sent in emails keep working.
-- **API:** no method, argument or result key is removed or renamed. Three methods are added for the admin-first
-  steps and the invite state (read the setup state, list invite states, resend an invite).
+- **API:** no method or argument is removed or renamed. Added: the admin-first setup state, invite states and
+  resend; the assignment rule methods; `account.get_account` and `account.save_account`. The team counts no longer
+  carry `priority` and `weight`; the event type carries `assignment_method`, the booking detail `assigned_by`.
 - **Embeds:** the snippet, its options and the resize message are the same.
-- **Data:** no new DocType, field or fixture.
+- **Data:** new DocTypes for assignment rules (the rule, its event types, days and hosts); new fields: the event
+  type's `assignment_method`, the booking's `assignment_rule`. Nothing is removed.
 
 ### Changed since 0.2.1
 

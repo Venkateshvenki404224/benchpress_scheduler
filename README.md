@@ -160,7 +160,7 @@ Then:
 1. As a System Manager, add the first admin in **Settings › System › Scheduler admins** (their email, and a name if they have no account yet; a new account gets an email to set a password). They sign in at `/login` and land on `/scheduler`. Settings › System is for System Managers only: it also holds the bot check, the Jitsi server and how long an unanswered request stays open.
 2. The System Manager and the admin do the five steps in [Set up as an administrator first](#set-up-as-an-administrator-first), in that order. The admin then follows the [user guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin).
 
-Before going live, set the site's public address (`host_name`), outgoing mail, at least two workers and the scheduler: [Running in production](docs/OPERATIONS.md) has the checklist, and how to back up and upgrade. The built frontend ships with the app, so no build step is needed. Changes between versions are in the [changelog](CHANGELOG.md). To try it with an invented demo workspace, see [Demo data](docs/DEMO-DATA.md).
+Before going live, set the site's public address (`host_name`), outgoing mail, at least two workers and the scheduler: [Running in production](docs/OPERATIONS.md) has the checklist, and how to back up and upgrade. `bench get-app` and `bench update` build the frontend for you (`bench build`), with the Node and Yarn every bench has. Changes between versions are in the [changelog](CHANGELOG.md). To try it with an invented demo workspace, see [Demo data](docs/DEMO-DATA.md).
 
 ### Compatibility
 

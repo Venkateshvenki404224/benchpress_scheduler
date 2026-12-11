@@ -71,7 +71,9 @@ it: every booking is made in a fresh transaction after the host lock is taken, a
 4. Restart: `bench restart` (supervisor or systemd), so the web and worker processes load the new code.
 5. Check: `bench version` shows the new version, the Health panel is "All good", and a test booking arrives.
 
-No build step is needed: the built frontend ships with the app. `migrate` runs the app's patches (listed in
+The frontend is built on the server: `bench get-app` and `bench update` run `bench build`, which runs the app's own
+build (`package.json` at the app root: `yarn install` and `yarn build` in `frontend/`). It needs the Node and Yarn the
+bench already has; after a `git pull` by hand, run `bench build --app benchpress_scheduler`. `migrate` runs the app's patches (listed in
 `benchpress_scheduler/patches.txt`) and adds any missing database index; it is safe to run twice.
 
 ## Uninstalling

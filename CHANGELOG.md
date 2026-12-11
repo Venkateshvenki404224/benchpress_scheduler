@@ -9,11 +9,15 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 A new look for every screen and every booking email, the steps an admin does first said plainly in the app and in
 the docs, Settings in one dialog, guided tours, and assignment rules for round robin. Booking links, email links and
 the embed snippet stay as they were. Migrate the site after the update, as
-in [Running in production](docs/OPERATIONS.md#upgrading); no build step is needed, the built frontend ships with the
-app.
+in [Running in production](docs/OPERATIONS.md#upgrading). `bench update` builds the frontend; after a pull by hand,
+run `bench build --app benchpress_scheduler`.
 
 ### Upgrade notes
 
+- **The built frontend is no longer in git.** `bench get-app`, `bench update` and `bench build` build it (a
+  `package.json` at the app root runs `yarn build` in `frontend/`), with the Node and Yarn the bench already has.
+  After a `git pull` by hand, run `bench build --app benchpress_scheduler`, or `/scheduler` and `/book` stay on the
+  old screens.
 - **Migrate runs one patch.** A workspace whose branding was never changed (default name, default colours, no logo)
   moves to the new default colour. A workspace that changed any of these keeps its own. Safe to run more than once.
 - **Migrate also sets how round robin picks a host.** Every round robin event type gets the method **Round Robin**

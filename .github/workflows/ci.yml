@@ -50,10 +50,11 @@ jobs:
         run: yarn check:selftest
       - name: Kit check (every control is a Ui* component on Reka UI)
         run: yarn check:kit
-      - name: Design check (tokens only; no banned words in the built files)
-        run: yarn check:design
+      # the built files are not in git: build first, then check them
       - name: Build (vite build + www/book.html and CSP nonces)
         run: yarn build
+      - name: Design check (tokens only; no banned words in the built files)
+        run: yarn check:design
       - name: Bundle budget (guest booking and host dashboard closures)
         run: yarn check:bundle
       # sloplint (Hallmark) lives in the project's .claude/, outside this repo: it runs at the gate on the host (R-25).
@@ -109,7 +110,9 @@ jobs:
           bench set-config -g redis_cache redis://127.0.0.1:13000
           bench set-config -g redis_queue redis://127.0.0.1:11000
           bench set-config -g redis_socketio redis://127.0.0.1:11000
-          bench get-app benchpress_scheduler "$GITHUB_WORKSPACE/benchpress_scheduler"
+          bench get-app --skip-assets benchpress_scheduler "$GITHUB_WORKSPACE/benchpress_scheduler"
+          # the built frontend is not in git: the same step `bench build` runs (package.json at the app root)
+          (cd apps/benchpress_scheduler && yarn build)
           bench setup requirements --dev
           bench new-site test_site --db-host 127.0.0.1 --db-port 3306 --db-root-password root \
             --admin-password admin --mariadb-user-host-login-scope='%'

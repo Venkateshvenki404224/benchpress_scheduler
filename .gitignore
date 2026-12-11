@@ -11,7 +11,11 @@ frontend/node_modules/
 *.log
 .pytest_cache/
 .ruff_cache/
-# Built frontend and www entries ARE tracked (plan §8.3-5); do not ignore them here.
+# The built frontend is made by `bench build` (package.json at the app root runs frontend/ `yarn build`) and is not
+# kept in git (owner, 12 Dec 2026: every build changed ~250 hashed files). www/scheduler.py and www/book.py stay.
+/benchpress_scheduler/public/frontend/
+/benchpress_scheduler/www/scheduler.html
+/benchpress_scheduler/www/book.html
 # UI redesign T-06: the answer-key records of plan 40 §3.8 (local evidence, not shipped)
 /_api_keys_before.json
 /_api_keys_after.json

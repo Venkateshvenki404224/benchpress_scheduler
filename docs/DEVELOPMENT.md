@@ -28,7 +28,7 @@
 ## Architecture
 
 -   [Frappe Framework](https://github.com/frappe/frappe) v16 for users, roles, permissions, email and background jobs. No ERPNext needed.
--   **Vue 3 with frappe-ui and Reka UI.** Reka UI is headless, so behaviour and accessibility come from it and the look is the app's own Tailwind styling. The built frontend is part of the repository, so installing needs no build step. No CDN scripts.
+-   **Vue 3 with frappe-ui and Reka UI.** Reka UI is headless, so behaviour and accessibility come from it and the look is the app's own Tailwind styling. The built frontend is not kept in git: `bench build` makes it through the `package.json` at the app root (`yarn build` in `frontend/`). No CDN scripts.
 -   **Two shells:** the host app at `/scheduler` and the public pages at `/book`. The embed route can only be framed by the sites you list; everything else refuses to be framed.
 -   **Settings is a dialog driven by the address:** `?settings=<key>` on whatever screen is open (sections in `frontend/src/lib/settings.ts`, the dialog in `components/shell/SettingsDialog.vue`, links through `settingsTo()` in `lib/settingsLink.ts`). The old addresses (`/settings`, `/integrations`, `/people`, `/branding`, `/workspace`, `/integrations/log`) redirect to it.
 -   **Product tours:** the steps are data in `frontend/src/lib/tours.ts`, progress per person in `stores/tour.ts` (this browser only), the runner in `components/tour/TourRunner.vue`, each step a `UiCoachMark`. A step points at a `data-testid`, so keep those stable.

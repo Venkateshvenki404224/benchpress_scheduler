@@ -110,7 +110,11 @@ Your bookings, your brand and your customer data stay on your own site, next to 
   </tr>
   <tr>
     <td><img alt="A team with round robin counts" src=".github/screenshots/teams.png"></td>
-    <td><img alt="Branding with a live preview" src=".github/screenshots/branding.png"></td>
+    <td><img alt="Branding with a live preview, in the Settings dialog" src=".github/screenshots/branding.png"></td>
+  </tr>
+  <tr>
+    <td><img alt="Getting started: the host tour pointing at New event type" src=".github/screenshots/tour.png"></td>
+    <td><img alt="Calendars and apps in the Settings dialog" src=".github/screenshots/integrations.png"></td>
   </tr>
   <tr>
     <td><img alt="The booking page embedded on a customer website" src=".github/screenshots/embed.png"></td>
@@ -124,7 +128,7 @@ Your bookings, your brand and your customer data stay on your own site, next to 
 </p>
 </details>
 
-All screenshots show invented demo data. They show the 0.2 look and are replaced with the new design before 0.3.0 is tagged.
+All screenshots show invented demo data, in the default dark theme.
 
 ## Documentation
 

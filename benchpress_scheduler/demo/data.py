@@ -84,7 +84,7 @@ EVENT_TYPES = {
 		"location_type": "Jitsi", "description": "A short call to get to know each other.", "color": "#0F766E"},
 	"support": {"owner": "team", "title": "Support call", "slug": "support-call", "kind": "Round robin", "duration_minutes": 30,
 		"location_type": "Jitsi", "hosts": (("host1", "Rotating"), ("host2", "Rotating"), ("host3", "Rotating")),
-		"description": "Answered by the next host in turn.", "color": "#00AB55", "assignment_method": "Round Robin",
+		"description": "One of our support team answers. Tell us which product it is about and we send you to the right person.", "color": "#00AB55", "assignment_method": "Round Robin",
 		# assignment rules plan §7 (A-07): optional, so a booking without it still goes to the next host in turn
 		"questions": ({"key": "product", "label": "Which product is this about?", "type": "dropdown", "required": 0,
 			"options": ("Hardware", "Software", "Billing")},)},

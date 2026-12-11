@@ -3,7 +3,7 @@
  "name": "Scheduler Booking",
  "module": "Benchpress Scheduler",
  "creation": "2026-12-04 09:00:00.000000",
- "modified": "2026-12-12 09:00:00.000000",
+ "modified": "2026-12-12 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "custom": 0,
@@ -98,6 +98,16 @@
    "length": 140,
    "depends_on": "eval:!doc.assignment_rule && doc.assignment_rule_title",
    "description": "The title of the rule that assigned this booking, kept when the rule was deleted."
+  },
+  {
+   "fieldname": "assignment_method",
+   "fieldtype": "Select",
+   "label": "Assigned by method",
+   "options": "\nRound Robin\nLoad Balancing",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.kind=='Round robin'",
+   "description": "How the host was picked when the booking was made or picked again: the method of the rule that assigned it, or of the event type. Empty for bookings made before 0.3.0."
   },
   {
    "fieldname": "is_demo",
@@ -324,6 +334,7 @@
   "created_at_utc",
   "assignment_rule",
   "assignment_rule_title",
+  "assignment_method",
   "is_demo",
   "inv_sb",
   "invitee_name",

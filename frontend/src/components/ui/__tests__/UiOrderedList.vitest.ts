@@ -7,6 +7,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import src from '../UiOrderedList.vue?raw'
 import UiOrderedList from '../UiOrderedList.vue'
+import UiAvatar from '../UiAvatar.vue'
 
 const tick = () => new Promise((r) => setTimeout(r, 20))
 
@@ -154,6 +155,27 @@ describe('UiOrderedList', () => {
     await nextTick()
     expect(btn(w, 'hosts-empty').text()).toBe('No hosts yet.')
     w.unmount()
+  })
+
+  // Design review R1 item 8 (DR1-08): two hosts with the same initials ("DT") looked alike; a row's photo shows.
+  it("shows each row's photo by default and its initials when it has none; avatar false hides the circle", () => {
+    const rows = [
+      { host: 'h2', display_name: 'Demo Host Two', photo: '/files/two.png' },
+      { host: 'h3', display_name: 'Demo Host Three', photo: '' },
+    ]
+    const { w } = mountList({ modelValue: rows, 'onUpdate:modelValue': () => {} })
+    const avatars = w.findAllComponents(UiAvatar)
+    expect(avatars.map((a) => a.props('src'))).toEqual(['/files/two.png', null])
+    expect(avatars.map((a) => a.props('name'))).toEqual(['Demo Host Two', 'Demo Host Three'])
+    expect(avatars.every((a) => a.props('decorative'))).toBe(true)
+    expect(avatars[1].text()).toBe('DT')
+    w.unmount()
+    const picked = mountList({ modelValue: rows, 'onUpdate:modelValue': () => {}, itemImage: (r: Host) => r.host === 'h3' ? '/files/three.png' : '' })
+    expect(picked.w.findAllComponents(UiAvatar).map((a) => a.props('src'))).toEqual([null, '/files/three.png'])
+    picked.w.unmount()
+    const none = mountList({ modelValue: rows, 'onUpdate:modelValue': () => {}, avatar: false })
+    expect(none.w.findAllComponents(UiAvatar)).toHaveLength(0)
+    none.w.unmount()
   })
 
   it('disables every button natively while disabled', () => {

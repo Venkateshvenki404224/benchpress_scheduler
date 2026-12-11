@@ -1,8 +1,17 @@
 <script setup lang="ts">
-// Assignment rules (A-05; admin only; Settings dialog, Workspace group, section key `assignment-rules`;
-// docs/assignment-rules/44-ux.md §1 and §4). Every rule in the order the engine checks them (priority high to low,
-// then title A to Z, as admin.list_assignment_rules answers), with its condition, days, event types, method, hosts,
-// priority and an on/off switch; New and Edit open RuleDialog; Delete asks through UiAlertDialog.
+// Assignment rules (admin only; Settings dialog, Workspace group, section key `assignment-rules`). Option C, owner
+// 12 Dec 2026 (docs/assignment-rules/design/design.md §5, hallmark-fresh-review.md): the list, grouped by team, and
+// the rule page (RuleEditor), which replaces the list inside the Settings pane. The address says which one shows:
+// `?settings=assignment-rules` is the list, `&rule=new` a new rule, `&rule=<name>` that rule; New rule and a rule's
+// name are links, so Back, a reload and a shared link work.
+// The list: one group per team that has a rule (the team's name, then "Round robin event types: ..."), a rule whose
+// event types span teams under "Several teams", one whose event types are no longer round robin under "Not in use".
+// Each row: the rule's name (opens it) and what it covers (event types, answer, days) | who gets the meeting (people
+// in turn order, "or" for load balancing) and the method | priority | the on/off switch | Delete (UiAlertDialog).
+// Every group's table shares one column template; only the first shows its header (the others keep it for screen
+// readers, with the team's name as the caption). Rule names are ink, not accent (review 15: with ten rules the
+// switches are accent enough); they are links, underlined on hover. Under 640 px a row is four short lines. Inside a group rules keep the
+// order the engine checks them (priority high to low, then title A to Z, as admin.list_assignment_rules answers).
 // A host never sees this screen: the router sends them to /forbidden (lib/settings.ts admin section), and every
 // admin.*assignment_rule* method answers 403 to anyone who is not a workspace admin (the forbidden state below covers
 // a role taken away while the screen is open).
@@ -10,18 +19,21 @@
 // robin event types), error with Try again, forbidden, offline (never loaded), ready; plus the orphan note (rules but
 // no round robin event type left) and the offline note (list shown, every change disabled).
 // The switch acts at once (no question: no booking is lost); a refusal puts the switch back and says why in the row.
-// After Create or Save the dialog closes, the list reloads and focus goes to the row's title; after Delete to the
-// next row's title, or "New rule".
+// After Create, Save or Back focus goes to the rule's name (or New rule); after Delete to the next rule's name.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
 import { UiAlertDialog, UiBadge, UiButton, UiDataState, UiSwitch, UiTable, failureState, type UiColumn, type UiDataStatus } from '@/components/ui'
-import RuleDialog from '@/components/host/assignment/RuleDialog.vue'
-import type { RuleOptions, RuleRow } from '@/components/host/assignment/model'
-import { conditionText, daysText, eventTypesText, hostsText, methodLabel } from '@/components/host/assignment/summary'
+import RuleEditor from '@/components/host/assignment/RuleEditor.vue'
+import { groupRules, type RuleOptions, type RuleRow } from '@/components/host/assignment/model'
+import { methodLabel, scopeParts, whoText } from '@/components/host/assignment/summary'
 import { api } from '@/api'
 import { __ } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 import { connection } from '@/stores/ui'
+
+const route = useRoute()
+const router = useRouter()
 
 const rules = ref<RuleRow[]>([])
 const options = ref<RuleOptions | null>(null)
@@ -37,14 +49,13 @@ function startSlowTimer() {
   slow.value = false
   slowTimer = window.setTimeout(() => (slow.value = true), 1000)
 }
-onBeforeUnmount(() => window.clearTimeout(slowTimer))
 
 async function loadOptions() {
   try {
     const r = await api.get<RuleOptions>('admin.get_assignment_rule_options', {})
     options.value = { ...r, event_types: Array.isArray(r?.event_types) ? r.event_types : [] }
   } catch {
-    // The list still shows; the dialog loads the options again when it opens.
+    // The list still shows (as one group); the rule page loads the options again when it opens.
   }
 }
 
@@ -63,7 +74,10 @@ async function load() {
   } catch (e) {
     if (my === seq) error.value = e
   } finally {
-    if (my === seq) loading.value = false
+    if (my === seq) {
+      loading.value = false
+      restoreFocus()
+    }
   }
 }
 onMounted(load)
@@ -80,59 +94,97 @@ const state = computed<UiDataStatus>(() => {
   if (error.value) return failureState(error.value)
   return 'loading'
 })
-// Unknown (the options did not load) counts as "there are some": the dialog says more if not.
+// Unknown (the options did not load) counts as "there are some": the rule page says more if not.
 const hasRoundRobin = computed(() => !options.value || options.value.event_types.length > 0)
 const orphaned = computed(() => !!options.value && options.value.event_types.length === 0 && rules.value.length > 0)
 const offline = computed(() => connection.offline)
 const showNew = computed(() => (state.value === 'ready' || state.value === 'empty') && hasRoundRobin.value)
+const groups = computed(() => groupRules(rules.value, options.value))
 
-const columns = computed<UiColumn[]>(() => [
-  { key: 'rule', label: __('Rule'), primary: true },
-  { key: 'event_types', label: __('Event types'), class: 'sm:max-lg:hidden' },
-  { key: 'hosts', label: __('Hosts') },
-  { key: 'priority', label: __('Priority'), num: true, align: 'right' },
-  { key: 'enabled', label: __('On'), action: true },
-  { key: 'actions', label: __('Actions'), align: 'right' },
-])
+// -- which page: the list, or a rule (the `rule` query value) --
+const ruleParam = computed(() => {
+  const v = route.query.rule
+  return typeof v === 'string' && v ? v : null
+})
+const editRule = computed(() => (ruleParam.value && ruleParam.value !== 'new' ? rules.value.find((r) => r.name === ruleParam.value) || null : null))
+const editorState = computed<UiDataStatus>(() => {
+  if (ruleParam.value === 'new' || loaded.value) return 'ready'
+  if (error.value) return failureState(error.value)
+  return 'loading'
+})
+const notFound = computed(() => !!ruleParam.value && ruleParam.value !== 'new' && loaded.value && !editRule.value)
+const ruleTo = (name: string): RouteLocationRaw => ({ path: route.path, query: { ...route.query, rule: name } })
+const listTo = (): RouteLocationRaw => {
+  const { rule: _r, ...query } = route.query
+  return { path: route.path, query }
+}
+
+// Under 640 px a row restacks into four short lines (title and switch; what it covers; who; priority and Delete).
+// Read from a media query so each control is rendered once (no hidden twin with the same test id).
+const NARROW = '(max-width: 639.98px)'
+const mq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null
+const narrow = ref(!!mq?.matches)
+const onMq = () => (narrow.value = !!mq?.matches)
+mq?.addEventListener?.('change', onMq)
+
+// One column template for every group's table (table-layout fixed; the widths ride on each column).
+const columns = computed<UiColumn[]>(() =>
+  narrow.value
+    ? [
+        { key: 'rule', label: __('Rule'), primary: true },
+        { key: 'enabled', label: __('On'), action: true },
+        { key: 'meta', label: __('Priority') },
+      ]
+    : [
+        { key: 'rule', label: __('Rule'), primary: true, class: 'w-[45%]' },
+        { key: 'who', label: __('Who gets the meeting'), class: 'w-[29%]' },
+        { key: 'priority', label: __('Priority'), num: true, align: 'right', class: 'w-[10%]' },
+        { key: 'enabled', label: __('On'), action: true, class: 'w-[9%]' },
+        { key: 'actions', label: __('Delete'), align: 'right', class: 'w-[7%]' },
+      ],
+)
+
+// Groups after the first keep their header row for screen readers and for the fixed column widths, at no height
+// and without visible text (a visually hidden thead would leave the table layout, and the columns would drift).
+const HEAD_HIDDEN = 'ui-head-hidden [&_th]:border-0 [&_th]:p-0 [&_th]:leading-[0] [&_th]:text-transparent'
 
 const isOn = (r: RuleRow) => r.enabled === true || Number(r.enabled) === 1
-const typeTitles = (r: RuleRow) => (r.event_types || []).map((e) => e.title)
 const hostNames = (r: RuleRow) => (r.hosts || []).map((h) => h.display_name || h.host)
 const isRoundRobin = (r: RuleRow) => r.rule !== 'Load Balancing'
+const scope = (r: RuleRow) => scopeParts(r)
 
+// -- focus when the list comes back (after Create, Save, Back or Delete) --
+let focusTarget: string | null = null
 function titleButton(name: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-testid="rule-row-${CSS.escape(name)}"] [data-testid="rule-title"]`)
 }
-
-// -- New / Edit --
-const dialogOpen = ref(false)
-const editing = ref<RuleRow | null>(null)
-let focusAfterSave = ''
-
-function openNew() {
-  editing.value = null
-  dialogOpen.value = true
+function newButton(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-testid="rule-new"], [data-testid="rules-empty-new"]')
 }
-function openEdit(r: RuleRow) {
-  editing.value = r
-  dialogOpen.value = true
+function restoreFocus() {
+  if (focusTarget === null || ruleParam.value) return
+  nextTick(() => {
+    const t = focusTarget
+    if (t === null) return
+    const el = t ? titleButton(t) : newButton()
+    if (el) {
+      el.focus()
+      focusTarget = null
+    }
+  })
 }
-async function onSaved(row: RuleRow) {
-  focusAfterSave = row?.name || ''
-  dialogOpen.value = false
-  await load()
-  await nextTick()
-  if (focusAfterSave) titleButton(focusAfterSave)?.focus()
+watch(ruleParam, (now, before) => {
+  if (now) {
+    // Opened: where to come back to.
+    focusTarget = now === 'new' ? '' : now
+    return
+  }
+  if (before) restoreFocus()
+}, { immediate: true })
+function onSaved(row: RuleRow) {
+  focusTarget = row?.name || ''
+  load()
 }
-function onDialogCloseFocus(e: Event) {
-  // After a save the row's title takes focus once the list has reloaded (a new row did not exist before).
-  if (!focusAfterSave) return
-  e.preventDefault()
-  titleButton(focusAfterSave)?.focus()
-}
-watch(dialogOpen, (o) => {
-  if (o) focusAfterSave = ''
-})
 
 // -- On / off --
 const busy = ref<Record<string, boolean>>({})
@@ -187,10 +239,12 @@ async function confirmDelete() {
   deleteError.value = ''
   try {
     await api.post('admin.delete_assignment_rule', { name: r.name })
-    const i = rules.value.findIndex((x) => x.name === r.name)
+    // The next rule in reading order (groups, then rows), else the one before.
+    const order = groups.value.flatMap((g) => g.rules.map((x) => x.name))
+    const i = order.indexOf(r.name)
     rules.value = rules.value.filter((x) => x.name !== r.name)
-    const next = rules.value[i] || rules.value[i - 1]
-    focusAfterDelete = next ? next.name : ''
+    const rest = order.filter((n) => n !== r.name)
+    focusAfterDelete = rest[i] || rest[i - 1] || ''
     deleteOpen.value = false
   } catch (e) {
     deleteError.value = __('Not deleted. {0}', [errorMessage(e)])
@@ -203,177 +257,227 @@ function onDeleteCloseFocus(e: Event) {
   e.preventDefault()
   const name = focusAfterDelete
   focusAfterDelete = null
-  nextTick(() => {
-    const el = name ? titleButton(name) : document.querySelector<HTMLElement>('[data-testid="rule-new"], [data-testid="rules-empty-new"]')
-    el?.focus()
-  })
+  nextTick(() => (name ? titleButton(name) : newButton())?.focus())
 }
+
+onBeforeUnmount(() => {
+  window.clearTimeout(slowTimer)
+  mq?.removeEventListener?.('change', onMq)
+})
 </script>
 
 <template>
   <div data-testid="page-assignment-rules">
-    <PageHeader
-      :title="__('Assignment rules')"
-      :subtitle="
-        __('You set this up for the whole workspace. Rules send round robin bookings to chosen hosts by the invitee\'s answer or the day of the meeting.')
-      "
-      subtitle-testid="rules-note"
-    >
-      <template v-if="showNew" #actions>
-        <UiButton variant="primary" icon="lucide-plus" :label="__('New rule')" :disabled="offline" data-testid="rule-new" @click="openNew" />
-      </template>
-    </PageHeader>
+    <!-- The rule page (New or Edit) in place of the list. -->
+    <template v-if="ruleParam">
+      <UiDataState :state="editorState" :label="__('Assignment rules')" :error="error" :rows="4" data-testid="rule-editor-state" @retry="load">
+        <div v-if="notFound" class="max-w-[32rem] py-2" data-testid="rule-not-found">
+          <h1 class="text-xl font-semibold text-ink">{{ __('This rule is not here') }}</h1>
+          <p class="mt-1 text-sm text-ink-2">{{ __('It may have been deleted. The list shows every rule there is.') }}</p>
+          <UiButton class="mt-4" :to="listTo()" replace :label="__('Back to {0}', [__('Assignment rules')])" data-testid="rule-not-found-back" />
+        </div>
+        <RuleEditor v-else :key="ruleParam" :rule="editRule" :options="options" @saved="onSaved" @options="(o: RuleOptions) => (options = o)" />
+      </UiDataState>
+    </template>
 
-    <UiDataState :state="state" :label="__('Assignment rules')" :error="error" data-testid="rules-state" @retry="load">
-      <template #loading>
-        <div data-testid="rules-loading">
-          <span class="sr-only">{{ __('Loading {0}', [__('Assignment rules')]) }}</span>
-          <div v-if="slow" class="flex flex-col divide-y divide-line" aria-hidden="true">
-            <div v-for="i in 3" :key="i" class="flex flex-col gap-2 py-4">
-              <div class="h-4 w-48 max-w-full rounded-control bg-sunk"></div>
-              <div class="h-3 w-72 max-w-full rounded-control bg-sunk"></div>
+    <template v-else>
+      <PageHeader
+        :title="__('Assignment rules')"
+        :subtitle="__('Rules send round robin bookings to the hosts you choose, by event type, the invitee\'s answer or the day.')"
+        subtitle-testid="rules-note"
+      >
+        <template v-if="showNew" #actions>
+          <UiButton variant="primary" icon="lucide-plus" :label="__('New rule')" :to="ruleTo('new')" :disabled="offline" data-testid="rule-new" />
+        </template>
+      </PageHeader>
+
+      <UiDataState :state="state" :label="__('Assignment rules')" :error="error" data-testid="rules-state" @retry="load">
+        <template #loading>
+          <div data-testid="rules-loading">
+            <span class="sr-only">{{ __('Loading {0}', [__('Assignment rules')]) }}</span>
+            <div v-if="slow" class="flex flex-col divide-y divide-line" aria-hidden="true">
+              <div v-for="i in 3" :key="i" class="flex flex-col gap-2 py-4">
+                <div class="h-4 w-48 max-w-full rounded-control bg-sunk"></div>
+                <div class="h-3 w-72 max-w-full rounded-control bg-sunk"></div>
+              </div>
             </div>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <template #empty>
-        <div v-if="hasRoundRobin" class="max-w-[32rem] py-6" data-testid="rules-empty">
-          <h2 class="text-md font-semibold text-ink">{{ __('No assignment rules yet') }}</h2>
-          <p class="mt-1 text-sm text-ink-2">
-            {{
-              __(
-                'A rule sends round robin bookings to the hosts you choose, by the invitee\'s answer or the day of the meeting. Without rules, each round robin event type takes turns among its own hosts.',
-              )
-            }}
-          </p>
-          <UiButton class="mt-4" variant="primary" icon="lucide-plus" :label="__('New rule')" :disabled="offline" data-testid="rules-empty-new" @click="openNew" />
-        </div>
-        <div v-else class="max-w-[32rem] py-6" data-testid="rules-no-rr">
-          <h2 class="text-md font-semibold text-ink">{{ __('No round robin event types yet') }}</h2>
-          <p class="mt-1 text-sm text-ink-2">{{ __('Rules work on round robin event types. Make a team, then make a round robin event type for it.') }}</p>
-          <UiButton class="mt-4" to="/teams" :label="__('Open Teams')" data-testid="rules-no-rr-teams" />
-        </div>
-      </template>
-
-      <template #error>
-        <div role="alert" class="max-w-[30rem] py-2" data-testid="rules-error">
-          <h2 class="text-md font-semibold text-ink">{{ __('Assignment rules did not load') }}</h2>
-          <p class="mt-1 text-sm text-ink-2">{{ __('The server ran into a problem. Trying again may help.') }}</p>
-          <UiButton class="mt-4" :label="__('Try again')" data-testid="rules-retry" @click="load" />
-        </div>
-      </template>
-
-      <template #forbidden>
-        <div class="max-w-[30rem] py-2" data-testid="rules-forbidden">
-          <h2 class="text-md font-semibold text-ink">{{ __('You cannot see this') }}</h2>
-          <p class="mt-1 text-sm text-ink-2">{{ __('Only Scheduler admins can see assignment rules. Ask a Scheduler admin in your workspace for access.') }}</p>
-          <UiButton class="mt-4" to="/" :label="__('Go to Dashboard')" />
-        </div>
-      </template>
-
-      <template #offline>
-        <div class="max-w-[30rem] py-2" data-testid="rules-offline">
-          <h2 class="text-md font-semibold text-ink">{{ __('You are offline') }}</h2>
-          <p class="mt-1 text-sm text-ink-2">{{ __('This page needs a connection to load. It loads when you are back online.') }}</p>
-          <UiButton class="mt-4" :label="__('Try again')" data-testid="rules-retry" @click="load" />
-        </div>
-      </template>
-
-      <p v-if="offline" class="mb-4 text-sm text-ink-2" data-testid="rules-offline-note">
-        {{ __('You are offline. Rules can be changed again when you are back online.') }}
-      </p>
-      <p v-if="orphaned" class="mb-4 text-sm text-ink-2" data-testid="rules-orphan-note">
-        {{ __('None of these rules can be used now: no round robin event type is left. Make one, or delete the rules.') }}
-      </p>
-
-      <UiTable :columns="columns" :rows="rules" row-key="name" :hover="false" :caption="__('Assignment rules')" :row-testid="(r) => 'rule-row-' + r.name" data-testid="rules-list">
-        <template #cell-rule="{ row: r }">
-          <div class="flex min-w-0 max-w-[20rem] flex-col items-start gap-0.5">
-            <!-- The quiet button's own padding is pulled back on the row (not on the button: a negative margin on the
-                 button makes its row one margin too narrow and cuts the title). Long titles wrap. -->
-            <div class="-ms-3 flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
-              <UiButton
-                variant="quiet"
-                size="sm"
-                class="h-auto max-w-full py-1 font-semibold"
-                :disabled="offline"
-                :aria-label="__('Edit {0}', [r.title])"
-                data-testid="rule-title"
-                @click="openEdit(r)"
-                ><span class="whitespace-normal text-start [overflow-wrap:anywhere]">{{ r.title }}</span></UiButton
-              >
-              <UiBadge v-if="!isOn(r)" data-testid="rule-off">{{ __('Off') }}</UiBadge>
-            </div>
-            <p class="text-sm text-ink-2">
-              <span data-testid="rule-condition">{{ conditionText(r) }}</span>, <span data-testid="rule-days">{{ daysText(r.days) }}</span>
+        <template #empty>
+          <div v-if="hasRoundRobin" class="max-w-[32rem] py-6" data-testid="rules-empty">
+            <h2 class="text-md font-semibold text-ink">{{ __('No assignment rules yet') }}</h2>
+            <p class="mt-1 text-sm text-ink-2">
+              {{
+                __(
+                  'A rule sends round robin bookings to the hosts you choose, by event type, the invitee\'s answer or the day. Without rules, each round robin event type picks from its own hosts.',
+                )
+              }}
             </p>
-            <!-- 640 to 1023 px: the Event types column is hidden and its words join the Rule cell (44-ux §1.3). Below 640 px
-                 the stacked row shows the column itself. -->
-            <p class="hidden text-sm text-ink-2 sm:block lg:hidden">{{ __('Event types: {0}', [eventTypesText(typeTitles(r))]) }}</p>
-            <p v-if="rowError[r.name]" role="alert" class="text-sm font-medium text-danger" data-testid="rule-row-error">{{ rowError[r.name] }}</p>
+            <UiButton class="mt-4" variant="primary" icon="lucide-plus" :label="__('New rule')" :to="ruleTo('new')" :disabled="offline" data-testid="rules-empty-new" />
+          </div>
+          <div v-else class="max-w-[32rem] py-6" data-testid="rules-no-rr">
+            <h2 class="text-md font-semibold text-ink">{{ __('No round robin event types yet') }}</h2>
+            <p class="mt-1 text-sm text-ink-2">{{ __('Rules work on round robin event types. Make a team, then make a round robin event type for it.') }}</p>
+            <UiButton class="mt-4" to="/teams" :label="__('Open Teams')" data-testid="rules-no-rr-teams" />
           </div>
         </template>
 
-        <template #cell-event_types="{ row: r }">
-          <span class="block max-w-[12rem] text-ink-2" :title="typeTitles(r).join(', ')" data-testid="rule-event-types">{{ eventTypesText(typeTitles(r)) }}</span>
-        </template>
-
-        <template #cell-hosts="{ row: r }">
-          <div class="flex min-w-0 max-w-[16rem] flex-col gap-0.5 max-sm:items-end">
-            <span class="font-medium text-ink" data-testid="rule-method">{{ methodLabel(r.rule) }}</span>
-            <span class="text-ink-2" data-testid="rule-hosts">{{ hostsText(hostNames(r)) }}</span>
-            <span v-if="isRoundRobin(r) && r.last_host_name" class="text-ink-2" data-testid="rule-last-host">{{
-              __('Last assigned: {0}', [r.last_host_name])
-            }}</span>
+        <template #error>
+          <div role="alert" class="max-w-[30rem] py-2" data-testid="rules-error">
+            <h2 class="text-md font-semibold text-ink">{{ __('Assignment rules did not load') }}</h2>
+            <p class="mt-1 text-sm text-ink-2">{{ __('The server ran into a problem. Trying again may help.') }}</p>
+            <UiButton class="mt-4" :label="__('Try again')" data-testid="rules-retry" @click="load" />
           </div>
         </template>
 
-        <template #cell-priority="{ row: r }">
-          <span class="tabular-nums text-ink" data-testid="rule-priority">{{ r.priority }}</span>
+        <template #forbidden>
+          <div class="max-w-[30rem] py-2" data-testid="rules-forbidden">
+            <h2 class="text-md font-semibold text-ink">{{ __('You cannot see this') }}</h2>
+            <p class="mt-1 text-sm text-ink-2">{{ __('Only Scheduler admins can see assignment rules. Ask a Scheduler admin in your workspace for access.') }}</p>
+            <UiButton class="mt-4" to="/" :label="__('Go to Dashboard')" />
+          </div>
         </template>
 
-        <template #cell-enabled="{ row: r }">
-          <UiSwitch
-            :model-value="isOn(r)"
-            :disabled="!!busy[r.name] || offline"
-            :aria-label="__('Use {0}', [r.title])"
-            data-testid="rule-enabled"
-            @update:model-value="(v: boolean) => setEnabled(r, v)"
-          />
+        <template #offline>
+          <div class="max-w-[30rem] py-2" data-testid="rules-offline">
+            <h2 class="text-md font-semibold text-ink">{{ __('You are offline') }}</h2>
+            <p class="mt-1 text-sm text-ink-2">{{ __('This page needs a connection to load. It loads when you are back online.') }}</p>
+            <UiButton class="mt-4" :label="__('Try again')" data-testid="rules-retry" @click="load" />
+          </div>
         </template>
 
-        <template #cell-actions="{ row: r }">
-          <UiButton
-            variant="quiet"
-            size="sm"
-            icon="lucide-trash-2"
-            class="text-ink-2"
-            :disabled="offline"
-            :aria-label="__('Delete {0}', [r.title])"
-            data-testid="rule-delete"
-            @click="askDelete(r)"
-          />
-        </template>
-      </UiTable>
+        <p v-if="offline" class="mb-4 text-sm text-ink-2" data-testid="rules-offline-note">
+          {{ __('You are offline. Rules can be changed again when you are back online.') }}
+        </p>
+        <p v-if="orphaned" class="mb-4 text-sm text-ink-2" data-testid="rules-orphan-note">
+          {{ __('None of these rules can be used now: no round robin event type is left. Make one, or delete the rules.') }}
+        </p>
 
-      <p class="mt-4 max-w-[48rem] text-sm text-ink-2" data-testid="rules-how">
-        {{
-          __(
-            'When someone books a round robin event type, the rules are checked from the top. The first rule that fits the event type, the day of the meeting and the invitee\'s answer, and has a host free at that time, picks the host. If no rule fits, the event type picks from its own rotating hosts, by its own method: Round robin or Load balancing.',
-          )
-        }}
-      </p>
-    </UiDataState>
+        <div class="flex flex-col" data-testid="rules-list">
+          <section
+            v-for="(g, gi) in groups"
+            :key="g.key"
+            :aria-labelledby="g.title ? 'rules-group-' + g.key : undefined"
+            :class="gi ? 'mt-10' : ''"
+            :data-testid="'rules-group-' + (g.kind === 'team' ? g.key : g.kind)"
+          >
+            <template v-if="g.title">
+              <h2 :id="'rules-group-' + g.key" class="text-md font-semibold text-ink">{{ g.title }}</h2>
+              <p v-if="g.kind === 'team'" class="mt-0.5 text-sm text-ink-2" data-testid="rules-group-types">
+                {{ __('Round robin event types: {0}', [g.types.join(', ')]) }}
+              </p>
+              <p v-else-if="g.kind === 'unused' && !orphaned" class="mt-0.5 text-sm text-ink-2" data-testid="rules-unused-note">
+                {{ __('Their event types are no longer round robin, so these rules pick no one. Edit them, or delete them.') }}
+              </p>
+            </template>
+            <UiTable
+              :columns="columns"
+              :rows="g.rules"
+              row-key="name"
+              :hover="false"
+              :caption="g.title || __('Assignment rules')"
+              :row-testid="(r) => 'rule-row-' + r.name"
+              class="[&_table]:table-fixed"
+              :class="[g.title ? 'mt-2' : '', gi && !narrow ? HEAD_HIDDEN : '']"
+            >
+              <template #cell-rule="{ row: r }">
+                <div class="flex min-w-0 flex-col items-start gap-0.5">
+                  <!-- The quiet link's own padding is pulled back on the row (not on the link: a negative margin on it
+                       makes its row one margin too narrow and cuts the title). Long titles wrap. -->
+                  <div class="-ms-3 flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+                    <UiButton
+                      variant="quiet"
+                      size="sm"
+                      class="h-auto max-w-full py-1 font-semibold !text-ink hover:underline"
+                      :to="ruleTo(r.name)"
+                      :disabled="offline"
+                      :aria-label="__('Edit {0}', [r.title])"
+                      data-testid="rule-title"
+                      ><span class="whitespace-normal text-start [overflow-wrap:anywhere]">{{ r.title }}</span></UiButton
+                    >
+                    <UiBadge v-if="!isOn(r)" data-testid="rule-off">{{ __('Off') }}</UiBadge>
+                  </div>
+                  <p class="text-sm text-ink-2" data-testid="rule-scope">
+                    <span data-testid="rule-event-types">{{ scope(r).types }}</span
+                    ><template v-if="scope(r).condition">, <span data-testid="rule-condition">{{ scope(r).condition }}</span></template
+                    >, <span data-testid="rule-days">{{ scope(r).days }}</span>
+                  </p>
+                  <template v-if="narrow">
+                    <p class="text-sm text-ink">
+                      <span data-testid="rule-method">{{ methodLabel(r.rule) }}</span>: <span data-testid="rule-hosts">{{ whoText(r.rule, hostNames(r)) }}</span>
+                    </p>
+                    <p v-if="isRoundRobin(r) && r.last_host_name" class="text-sm text-ink-2" data-testid="rule-last-host">
+                      {{ __('Last assigned: {0}', [r.last_host_name]) }}
+                    </p>
+                  </template>
+                  <p v-if="rowError[r.name]" role="alert" class="text-sm font-medium text-danger" data-testid="rule-row-error">{{ rowError[r.name] }}</p>
+                </div>
+              </template>
 
-    <RuleDialog
-      v-model:open="dialogOpen"
-      :rule="editing"
-      :options="options"
-      @saved="onSaved"
-      @options="(o: RuleOptions) => (options = o)"
-      @close-auto-focus="onDialogCloseFocus"
-    />
+              <template #cell-who="{ row: r }">
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <span class="text-ink" :title="hostNames(r).length > 3 ? hostNames(r).join(', ') : undefined" data-testid="rule-hosts">{{
+                    whoText(r.rule, hostNames(r))
+                  }}</span>
+                  <span class="text-ink-2" data-testid="rule-method">{{ methodLabel(r.rule) }}</span>
+                  <span v-if="isRoundRobin(r) && r.last_host_name" class="text-ink-2" data-testid="rule-last-host">{{
+                    __('Last assigned: {0}', [r.last_host_name])
+                  }}</span>
+                </div>
+              </template>
+
+              <template #cell-priority="{ row: r }">
+                <span class="tabular-nums text-ink" data-testid="rule-priority">{{ r.priority }}</span>
+              </template>
+
+              <template #cell-meta="{ row: r }">
+                <span class="inline-flex items-center gap-2">
+                  <span class="tabular-nums text-ink" data-testid="rule-priority">{{ r.priority }}</span>
+                  <UiButton
+                    variant="quiet"
+                    size="sm"
+                    icon="lucide-trash-2"
+                    class="-me-2 text-ink-2"
+                    :disabled="offline"
+                    :aria-label="__('Delete {0}', [r.title])"
+                    data-testid="rule-delete"
+                    @click="askDelete(r)"
+                  />
+                </span>
+              </template>
+
+              <template #cell-enabled="{ row: r }">
+                <UiSwitch
+                  :model-value="isOn(r)"
+                  :disabled="!!busy[r.name] || offline"
+                  :aria-label="__('Use {0}', [r.title])"
+                  data-testid="rule-enabled"
+                  @update:model-value="(v: boolean) => setEnabled(r, v)"
+                />
+              </template>
+
+              <template #cell-actions="{ row: r }">
+                <UiButton
+                  variant="quiet"
+                  size="sm"
+                  icon="lucide-trash-2"
+                  class="-me-2 text-ink-2"
+                  :disabled="offline"
+                  :aria-label="__('Delete {0}', [r.title])"
+                  data-testid="rule-delete"
+                  @click="askDelete(r)"
+                />
+              </template>
+            </UiTable>
+          </section>
+        </div>
+
+        <p class="mt-6 max-w-[48rem] text-sm text-ink-2" data-testid="rules-how">
+          {{ __('When no rule fits, or none that fits has a host free, the event type picks from its own hosts.') }}
+        </p>
+      </UiDataState>
+    </template>
 
     <UiAlertDialog
       v-model:open="deleteOpen"

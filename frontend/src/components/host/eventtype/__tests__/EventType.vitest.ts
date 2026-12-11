@@ -74,6 +74,10 @@ describe('model', () => {
     expect(f.hosts).toEqual([{ host: 'H2', display_name: 'Two', role: 'Rotating' }])
     expect(toPayload(f).assignment_method).toBe('Load Balancing')
     expect(toPayload(f).hosts).toEqual([{ host: 'H2', role: 'Rotating' }])
+    // DR1-08: a host's photo is kept for the list and never sent back
+    const p = fromServer({ kind: 'Round robin', hosts: [{ host: 'H2', display_name: 'Two', role: 'Rotating', photo: '/files/two.png' }] })
+    expect(p.hosts).toEqual([{ host: 'H2', display_name: 'Two', role: 'Rotating', photo: '/files/two.png' }])
+    expect(toPayload({ ...p, owner_kind: 'Team', team: 'TM1' }).hosts).toEqual([{ host: 'H2', role: 'Rotating' }])
     expect(validate({ ...f, assignment_method: 'Other' as any }).assignment_method).toBe('Choose how the host is picked.')
     expect(validate(f)).toEqual({})
     expect(tabOf('assignment_method')).toBe('team')
@@ -222,22 +226,22 @@ describe('TeamTab (assignment rules 44-ux §5)', () => {
     expect(w.find('[data-testid="host-weight-0"]').exists()).toBe(false)
     expect(w.text()).not.toMatch(/Priority|Weight/)
     expect(w.find('[data-testid="host-role-2"]').text()).toContain('Always included')
-    expect(w.find('[data-testid="hosts-order-note"]').text()).toBe('Rotating hosts take turns from the top of this list. Hosts marked Always included join every meeting.')
+    expect(w.find('[data-testid="hosts-order-note"]').text()).toBe('Turn order, from the top. Hosts marked Always included join every meeting.')
     expect(w.find('[data-testid="rule-text"]').text()).toBe('Server words RR.')
     await w.find('[data-testid="method-load-balancing"]').trigger('click')
     await tick()
     expect(form.assignment_method).toBe('Load Balancing')
-    expect(w.find('[data-testid="hosts-order-note"]').text()).toBe('Ties go to the rotating host higher in this list. Hosts marked Always included join every meeting.')
+    expect(w.find('[data-testid="hosts-order-note"]').text()).toBe('Ties go to the host higher in the list. Hosts marked Always included join every meeting.')
     expect(w.find('[data-testid="rule-text"]').text()).toBe('Server words LB.')
     w.unmount()
   })
-  it('falls back to the 44-ux §3 words when the server sent none', async () => {
+  it('falls back to the 53-design-review §2 words when the server sent none', async () => {
     const form = rr()
     const w = mountTab(form)
-    expect(w.find('[data-testid="rule-text"]').text()).toMatch(/^Who gets the meeting: the rotating hosts take turns in the order of this list\./)
+    expect(w.find('[data-testid="rule-text"]').text()).toBe('A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.')
     form.assignment_method = 'Load Balancing'
     await tick()
-    expect(w.find('[data-testid="rule-text"]').text()).toMatch(/^Who gets the meeting: of the rotating hosts free at the time the invitee picks, the one with the fewest upcoming meetings/)
+    expect(w.find('[data-testid="rule-text"]').text()).toBe("Upcoming meetings are counted across all of a host's event types.")
     w.unmount()
   })
   it('the host order is the turn order: move up and down, ends aria-disabled, a polite status', async () => {

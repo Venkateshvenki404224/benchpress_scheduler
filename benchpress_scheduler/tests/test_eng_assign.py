@@ -372,6 +372,31 @@ class TestAssign(TeamFixtures, IntegrationTestCase):
 		moved = eng.reschedule_by_token(r.manage_token, self.at(10), "t70-resched-" + frappe.generate_hash(length=12), now=NOW)
 		self.assertEqual(self.who(moved), (self.b.name, None))
 
+	def test_the_booking_stores_the_method_that_picked_the_host(self):
+		"""V-01: the method is stored at pick time, so changing the event type's method later relabels nothing."""
+		ev = self.ev([self.a, self.b, self.c])
+		lb = self.rule("LB", [ev], [self.c], method="Load Balancing", priority=1, key="product", values=["Hardware"])
+
+		def stored(result):
+			b = result.booking if hasattr(result, "booking") else result
+			return frappe.db.get_value("Scheduler Booking", b.name, "assignment_method")
+
+		r = self.book(ev, self.at(9), 1)
+		self.assertEqual(stored(r), "Round Robin")
+		hw = self.book(ev, self.at(10), 2, answers={"product": "Hardware"})
+		self.assertEqual((self.who(hw), stored(hw)), ((self.c.name, lb.name), "Load Balancing"))  # the rule's method
+		frappe.db.set_value(EVENT, ev.name, "assignment_method", "Load Balancing")
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual(stored(r), "Round Robin")  # not relabelled
+		# kept at the new time: nothing picked, the stored method stays
+		moved = eng.reschedule(r.booking.name, self.at(11), actor="host", now=NOW + timedelta(minutes=1))
+		self.assertEqual((self.assigned_of(moved.booking), stored(moved)), (self.a.name, "Round Robin"))
+		# picked again: the method that picked now
+		self.block(self.a, self.at(14))
+		moved = eng.reschedule(r.booking.name, self.at(14), actor="host", now=NOW + timedelta(minutes=2))
+		self.assertNotEqual(self.assigned_of(moved.booking), self.a.name)
+		self.assertEqual(stored(moved), "Load Balancing")
+
 	# -- concurrency -----------------------------------------------------------------------------------------
 	def race(self, calls):
 		gate = threading.Barrier(len(calls))

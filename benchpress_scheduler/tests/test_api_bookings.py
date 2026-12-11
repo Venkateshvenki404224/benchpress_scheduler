@@ -379,8 +379,12 @@ class TestTeamCounts(Base):
 		# assignment rules (44-ux §3): the general text, one text per method and the rules line; no fair-share words
 		self.assertIn("assignment rules are checked first, highest priority first", res["rule_text"])
 		self.assertEqual(set(res["rule_texts"]), {"Round Robin", "Load Balancing"})
-		self.assertIn("take turns in the order of this list", res["rule_texts"]["Round Robin"])
-		self.assertIn("the fewest upcoming meetings", res["rule_texts"]["Load Balancing"])
+		# 53-design-review §2 (DR1-02): the order note says the turn order, so each method's line adds one new fact
+		self.assertEqual(
+			res["rule_texts"]["Round Robin"],
+			"A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.",
+		)
+		self.assertEqual(res["rule_texts"]["Load Balancing"], "Upcoming meetings are counted across all of a host's event types.")
 		self.assertTrue(res["rules_text"].startswith("Assignment rules are checked first."))
 		for text in (res["rule_text"], res["rules_text"], *res["rule_texts"].values()):
 			self.assertNotIn("weight", text)

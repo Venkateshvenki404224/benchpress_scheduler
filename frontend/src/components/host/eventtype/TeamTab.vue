@@ -32,14 +32,11 @@ const props = withDefaults(
   { ruleText: '', ruleTexts: () => ({}) },
 )
 
-// 44-ux.md §3, word for word: the fallback when the server's words have not arrived.
+// 53-design-review §2 (ux ruling, replaces 44-ux.md §3 RULE_TEXTS), word for word: the fallback when the server's
+// words have not arrived. The order note says the turn order; this line adds the one new fact.
 const FALLBACK_RULES: Record<string, string> = {
-  'Round Robin': __(
-    'Who gets the meeting: the rotating hosts take turns in the order of this list. A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host. Hosts marked Always included join every meeting.',
-  ),
-  'Load Balancing': __(
-    'Who gets the meeting: of the rotating hosts free at the time the invitee picks, the one with the fewest upcoming meetings, counting all their event types. If two have the same number, the one higher in this list gets it. Hosts marked Always included join every meeting.',
-  ),
+  'Round Robin': __('A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.'),
+  'Load Balancing': __("Upcoming meetings are counted across all of a host's event types."),
 }
 const method = computed(() => props.form.assignment_method)
 const rule = computed(() => props.ruleTexts[method.value] || FALLBACK_RULES[method.value] || props.ruleText)
@@ -50,8 +47,8 @@ const METHODS = [
 ]
 const orderNote = computed(() =>
   method.value === 'Load Balancing'
-    ? __('Ties go to the rotating host higher in this list. Hosts marked Always included join every meeting.')
-    : __('Rotating hosts take turns from the top of this list. Hosts marked Always included join every meeting.'),
+    ? __('Ties go to the host higher in the list. Hosts marked Always included join every meeting.')
+    : __('Turn order, from the top. Hosts marked Always included join every meeting.'),
 )
 const ROLE = [
   { value: 'Fixed', label: __('Always included') },
@@ -66,7 +63,12 @@ const picked = ref<string | number | null>(null)
 function add(v: string | number | null) {
   const h = props.pickable.find((x) => x.name === v)
   if (!h) return
-  props.form.hosts.push({ host: h.name, display_name: h.display_name, role: props.form.kind === 'Collective' ? 'Fixed' : 'Rotating' })
+  props.form.hosts.push({
+    host: h.name,
+    display_name: h.display_name,
+    role: props.form.kind === 'Collective' ? 'Fixed' : 'Rotating',
+    ...(h.photo ? { photo: h.photo } : {}),
+  })
   picked.value = null
 }
 function setHosts(rows: EventHostRow[]) {

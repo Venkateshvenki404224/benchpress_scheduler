@@ -66,6 +66,16 @@ class TestDemoStory(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
+		# The Branding cache is shared through Redis with the site's web workers. Inside a test the record changes in
+		# a transaction that never commits, so a page request in another process (a browser run on the same site)
+		# reads the committed record and caches the old values under the shared key, and the next read here sees
+		# them. The test process gets a key of its own; the cache code itself still runs.
+		real_key = branding_cache.CACHE_KEY
+		self.addCleanup(frappe.cache.delete_value, real_key)
+		self.addCleanup(frappe.cache.delete_value, f"{real_key}:test:{os.getpid()}")
+		key = mock.patch.object(branding_cache, "CACHE_KEY", f"{real_key}:test:{os.getpid()}")
+		key.start()
+		self.addCleanup(key.stop)
 		# The story checks the default demo, where mail is muted; a configured mail catcher is off inside each test.
 		self._catcher = mock.patch.object(load, "_mail_catcher", return_value=None)
 		self._catcher.start()

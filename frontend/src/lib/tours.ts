@@ -199,8 +199,10 @@ export const TOURS: Record<TourId, Tour> = {
         // Assignment rules spec 44-ux §7 (A-08): between Calendars and apps and Teams.
         id: 'assignment-rules',
         at: { path: '/', settings: 'assignment-rules' },
-        target: [`${id('settings-pane')} h1`],
-        side: 'bottom',
+        // Point at the action and leave the rule list visible (53-design-review §5), like the People step. No h1
+        // fallback: the runner takes the first selector that matches, and the h1 shows before the list has loaded.
+        target: [id('rule-new'), id('rules-empty-new'), id('rules-no-rr-teams')],
+        side: 'left',
         title: 'Assignment rules',
         body: 'Send round robin bookings to the right hosts: by the invitee’s answer, such as which product they ask about, or by the day of the meeting. When no rule fits, the event type picks from its own hosts, by its own method.',
       },

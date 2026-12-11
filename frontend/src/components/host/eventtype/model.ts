@@ -27,6 +27,8 @@ export interface EventHostRow {
   host: string
   display_name: string
   role: 'Fixed' | 'Rotating'
+  /** The host's picture for the list (DR1-08); display only, never sent back (toPayload sends host and role). */
+  photo?: string
 }
 /** How a round robin type picks a host (assignment rules plan §3). Stored values; shown via methodLabel(). */
 export type AssignmentMethod = 'Round Robin' | 'Load Balancing'
@@ -230,6 +232,7 @@ export function fromServer(rec: Record<string, any> | null | undefined): EventTy
       host: String(h.host || ''),
       display_name: String(h.display_name || h.host_name || h.host || ''),
       role: h.role === 'Fixed' ? 'Fixed' : 'Rotating',
+      ...(h.photo ? { photo: String(h.photo) } : {}),
     })),
     questions: (r.questions || []).map((q: any) => ({
       key: String(q.key || ''),

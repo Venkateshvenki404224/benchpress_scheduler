@@ -225,6 +225,10 @@ class TestApiHost(IntegrationTestCase):
 		self.assertEqual(api.save_event_type({"name": et["name"], "title": "Renamed"})["title"], "Renamed")
 		as_user(B)  # plain member: may read, may not write
 		self.assertEqual(api.get_event_type(et["name"])["title"], "Renamed")
+		# DR1-08: each host row carries its photo ('' when none) for the Team tab's list
+		frappe.db.set_value("Scheduler Host", self.ha.name, "photo", "/files/t16-a.png")
+		self.assertEqual([h["photo"] for h in api.get_event_type(et["name"])["hosts"]], ["/files/t16-a.png", ""])
+		frappe.db.set_value("Scheduler Host", self.ha.name, "photo", None)
 		self.assertIn(et["name"], [r["name"] for r in api.list_event_types("team")])
 		with self.assertRaises(frappe.PermissionError):
 			api.save_event_type({"name": et["name"], "title": "No"})

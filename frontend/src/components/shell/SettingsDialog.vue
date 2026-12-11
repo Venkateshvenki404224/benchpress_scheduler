@@ -13,6 +13,8 @@
 //   (or only the dialog opened on top of it); focus returns to where it was.
 // Below 768 px the sections become one scrolling row above the screen; the group names stay for assistive
 // technology (each list is labelled by its group name).
+// `settings-pane-foot` under the pane holds a section's pinned action bar (Teleport target; Assignment rules' rule page,
+// Option C), so the bar stays outside the scrolling area.
 import { computed, defineAsyncComponent, onMounted, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { __ } from '@/i18n'
@@ -71,10 +73,13 @@ const ITEM =
     <div class="flex min-h-0 flex-1 flex-col md:flex-row">
       <nav
         :aria-label="__('Settings sections')"
-        class="shrink-0 border-b border-line bg-paper md:w-60 md:overflow-y-auto md:border-b-0 md:border-e"
+        class="shrink-0 border-b border-line bg-paper pe-14 md:w-60 md:overflow-y-auto md:border-b-0 md:border-e md:pe-0"
         data-testid="settings-nav"
       >
-        <div class="flex gap-1 overflow-x-auto py-2 pe-14 ps-3 md:block md:space-y-5 md:overflow-visible md:p-3 md:pt-5">
+        <!-- Below 768 px the end gap sits on the nav, not on the scrolling strip: padding inside a scroller only shows
+             once it is scrolled to the end, so links slid under the Close button (end-3, up to 44 px wide under a
+             coarse pointer; 12 + 44 = pe-14). Now no link target overlaps Close (WCAG 2.5.8; 53-design-review §9). -->
+        <div class="flex gap-1 overflow-x-auto py-2 pe-3 ps-3 md:block md:space-y-5 md:overflow-visible md:p-3 md:pt-5">
           <div v-for="g in groups" :key="g.label" class="flex shrink-0 md:block">
             <p :id="'settings-group-' + g.label.toLowerCase().replace(/\s+/g, '-')" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
               {{ __(g.label) }}
@@ -98,10 +103,15 @@ const ITEM =
           </div>
         </div>
       </nav>
-      <div class="min-h-0 flex-1 overflow-y-auto" data-testid="settings-pane">
-        <div class="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-12">
-          <component :is="page" v-if="page && section" :key="section.key" />
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto" data-testid="settings-pane">
+          <div class="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-12">
+            <component :is="page" v-if="page && section" :key="section.key" />
+          </div>
         </div>
+        <!-- A section's pinned action bar (the assignment rule page's Cancel and Save) is teleported here: under the
+             pane, outside the part that scrolls, so no field ever shows under it. Empty for every other section. -->
+        <div id="settings-pane-foot" class="shrink-0 empty:hidden" data-testid="settings-pane-foot"></div>
       </div>
     </div>
   </UiDialog>

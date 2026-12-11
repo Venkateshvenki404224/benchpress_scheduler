@@ -447,6 +447,13 @@ class TestAssignmentRuleApi(IntegrationTestCase):
 		)  # the email question cannot be matched on (44-ux §2.2 row 3)
 		self.assertEqual([h["host"] for h in rr["hosts"]], [w.host_m.name, w.host_a.name])
 		self.assertEqual(rr["hosts"][0]["display_name"], w.host_m.display_name)
+		# DR1-08: each host carries its photo ('' when none), so the rule editor's list shows the picture
+		frappe.db.set_value("Scheduler Host", w.host_m.name, "photo", "/files/dr1-08-m.png")
+		try:
+			again = {e["name"]: e for e in self.call("admin", "get_assignment_rule_options")["event_types"]}[w.event_rr.name]
+			self.assertEqual([h["photo"] for h in again["hosts"]], ["/files/dr1-08-m.png", ""])
+		finally:
+			frappe.db.set_value("Scheduler Host", w.host_m.name, "photo", None)
 		self.assertEqual([h["host"] for h in by_name[self.rr2.name]["hosts"]], [w.host_m.name])  # Fixed hosts are left out
 		dump = json.dumps(res)
 		for email in w.emails.values():
@@ -470,7 +477,7 @@ class TestAssignmentRuleApi(IntegrationTestCase):
 		self.assertEqual((row["question_key"], row["question_label"], row["question_type"]), ("product", "Which product?", "dropdown"))
 		self.assertEqual(row["answer_values"], ["Billing", "Software"])
 		self.assertEqual(row["days"], ["Saturday", "Sunday"])  # Monday to Sunday order
-		self.assertEqual(row["hosts"], [{"host": w.host_m.name, "display_name": w.host_m.display_name}, {"host": w.host_a.name, "display_name": w.host_a.display_name}])
+		self.assertEqual(row["hosts"], [{"host": w.host_m.name, "display_name": w.host_m.display_name, "photo": ""}, {"host": w.host_a.name, "display_name": w.host_a.display_name, "photo": ""}])
 		self.assertEqual((row["last_host"], row["last_host_name"]), ("", ""))
 		doc = frappe.get_doc(RULE, row["name"])
 		self.assertEqual((doc.answer_values, doc.disabled), ("Billing\nSoftware", 0))
@@ -595,9 +602,16 @@ class TestAssignmentRuleApi(IntegrationTestCase):
 			finally:
 				frappe.set_user("Administrator")
 
-		frappe.db.set_value("Scheduler Booking", uid, {"assignment_rule": None, "assignment_rule_title": None})
+		# V-01: nothing stored (made before 0.3.0, or seeded history): no line, whatever the event type says now
+		frappe.db.set_value("Scheduler Booking", uid, {"assignment_rule": None, "assignment_rule_title": None, "assignment_method": None})
+		self.assertIsNone(assigned())
+		# the method stored at pick time, not the event type's current one
+		frappe.db.set_value("Scheduler Booking", uid, "assignment_method", "Round Robin")
 		self.assertEqual(assigned(), {"method": "Round Robin"})
 		frappe.db.set_value("Scheduler Event Type", w.event_rr.name, "assignment_method", "Load Balancing")
+		self.assertEqual(assigned("admin"), {"method": "Round Robin"})
+		frappe.db.set_value("Scheduler Booking", uid, "assignment_method", "Load Balancing")
+		frappe.db.set_value("Scheduler Event Type", w.event_rr.name, "assignment_method", "Round Robin")
 		self.assertEqual(assigned("admin"), {"method": "Load Balancing"})
 		frappe.db.set_value("Scheduler Booking", uid, "assignment_rule", self.hardware.name)
 		self.assertEqual(assigned(), {"rule": "A03 Hardware"})

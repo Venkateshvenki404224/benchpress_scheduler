@@ -31,7 +31,8 @@ Public
 - answer_matches(answer, values) -> bool                    pure
 - rules_for(event_type) -> [rule name]
 - lock_pointers(event_type, rule_names) -> None
-- pick_host(ev, free_rotating, *, start_utc, answers, uid, now, keep=None, rule_names=None) -> (host, rule | None)
+- pick_host(ev, free_rotating, *, start_utc, answers, uid, now, keep=None, rule_names=None)
+  -> (host, rule | None, method | None)
 """
 
 from __future__ import annotations
@@ -272,21 +273,24 @@ def pick_host(
 	now: datetime,
 	keep: str | None = None,
 	rule_names: list[str] | None = None,
-) -> tuple[str | None, str | None]:
-	"""(host, rule name or None) for a round robin booking of `ev` at `start_utc`.
+) -> tuple[str | None, str | None, str | None]:
+	"""(host, rule name or None, method or None) for a round robin booking of `ev` at `start_utc`.
 
 	`free_rotating`: the event type's rotating hosts free at that time. Order: `keep` if free (nothing moves);
 	the rules for `ev` by priority (enabled, the meeting's weekday in the workspace zone, the answer condition,
 	at least one of its hosts free); the event type's own method over its rotating hosts. Moves the pointer of
 	whatever assigned the host. Call inside the booking lock, after `lock_pointers`. `uid` is the booking uid
-	(kept for the call's log line; the pick itself is deterministic). (None, None) when nobody is free."""
+	(kept for the call's log line; the pick itself is deterministic). `method` is what picked the host: the rule's
+	method, or the event type's at this moment; the booking stores it, so a later change of the event type's
+	method does not relabel it. A kept host is (keep, None, None): nothing picked. (None, None, None) when nobody
+	is free."""
 	free = set(free_rotating or ())
 	if keep and keep in free:
-		return keep, None
+		return keep, None, None
 	rotating = _rotating_order(ev)
 	eligible = free & set(rotating)
 	if not eligible:
-		return None, None
+		return None, None, None
 	if rule_names is None:
 		rule_names = rules_for(ev.name)
 	rules = _load_rules(ev.name, list(rule_names))
@@ -300,10 +304,11 @@ def pick_host(
 			host = _choose(rule["rule"], rule["hosts"], eligible & set(rule["hosts"]), rule["last_host"], now)
 			if host:
 				frappe.db.set_value(RULE, rule["name"], "last_host", host, update_modified=False)
-				return host, rule["name"]
+				return host, rule["name"], rule["rule"]
 	row = frappe.db.get_value(EVENT, ev.name, ["assignment_method", "rr_last_host"], as_dict=True, for_update=True) or {}
 	method = row.get("assignment_method") if row.get("assignment_method") in METHODS else ROUND_ROBIN
 	host = _choose(method, rotating, eligible, row.get("rr_last_host"), now)
 	if host:
 		frappe.db.set_value(EVENT, ev.name, "rr_last_host", host, update_modified=False)
-	return host, None
+		return host, None, method
+	return None, None, None

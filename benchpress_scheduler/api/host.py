@@ -116,6 +116,15 @@ def _host_display_names(hosts) -> dict:
 	return {r.name: r.display_name for r in rows}
 
 
+def _host_photos(hosts) -> dict:
+	"""{host: photo} for the hosts that have one (the same field list_hosts_for_picker returns)."""
+	hosts = [h for h in set(hosts) if h]
+	if not hosts:
+		return {}
+	rows = frappe.db.get_values("Scheduler Host", {"name": ("in", hosts)}, ["name", "photo"], as_dict=True)
+	return {r.name: r.photo for r in rows if r.photo}
+
+
 # -- profile ------------------------------------------------------------------------------------------
 
 
@@ -366,8 +375,9 @@ def _event_full(doc) -> dict:
 		| {"team": doc.team or "", "host": doc.host or ""}
 	)
 	names = _host_display_names(h.host for h in doc.hosts or [])
+	photos = _host_photos(h.host for h in doc.hosts or [])  # DR1-08: the Team tab shows each host's picture
 	out["hosts"] = [
-		{"host": h.host, "display_name": names.get(h.host, ""), "role": h.role}
+		{"host": h.host, "display_name": names.get(h.host, ""), "role": h.role, "photo": photos.get(h.host, "")}
 		for h in doc.hosts or []
 	]
 	out["questions"] = [
@@ -728,7 +738,9 @@ def _assigned_by(doc) -> dict | None:
 	"""Who picked the host of a round robin booking (44-ux §6), for hosts and admins only (never on a guest
 	page): `{"rule": title}` for a rule; `{"rule": title, "deleted": True}` for a rule deleted since (its
 	title is kept on the booking; `rule` is "" if it was never known); `{"method": "Round Robin" | "Load
-	Balancing"}` when the event type's own method picked. None for the other kinds."""
+	Balancing"}` when the event type's own method picked, as stored on the booking at pick time (a later change
+	of the event type's method does not relabel it). None for the other kinds, and for a round robin booking
+	with nothing stored (made before 0.3.0 by the old pick, or seeded demo history)."""
 	if doc.kind != "Round robin":
 		return None
 	if doc.assignment_rule:
@@ -738,8 +750,8 @@ def _assigned_by(doc) -> dict | None:
 		return {"rule": doc.assignment_rule_title or "", "deleted": True}
 	if doc.assignment_rule_title:
 		return {"rule": doc.assignment_rule_title, "deleted": True}
-	method = frappe.db.get_value("Scheduler Event Type", doc.event_type, "assignment_method")
-	return {"method": method if method in ASSIGNMENT_METHODS else "Round Robin"}
+	method = doc.get("assignment_method")
+	return {"method": method} if method in ASSIGNMENT_METHODS else None
 
 
 @frappe.whitelist(methods=["GET"])
@@ -1019,17 +1031,11 @@ RULE_TEXT = (
 	"If no rule fits, the event type picks from its own rotating hosts: Round robin takes turns in list order, "
 	"Load balancing picks the free host with the fewest upcoming meetings."
 )
+# RULE_TEXTS: words of 53-design-review §2 (ux ruling, replaces 44-ux §3). The Team tab's order note already says the
+# turn order, so each line adds only the one new fact (DR1-02).
 RULE_TEXTS = {
-	"Round Robin": (
-		"Who gets the meeting: the rotating hosts take turns in the order of this list. A host who is busy at the "
-		"time the invitee picks is skipped, and the turn goes to the next free host. Hosts marked Always included "
-		"join every meeting."
-	),
-	"Load Balancing": (
-		"Who gets the meeting: of the rotating hosts free at the time the invitee picks, the one with the fewest "
-		"upcoming meetings, counting all their event types. If two have the same number, the one higher in this "
-		"list gets it. Hosts marked Always included join every meeting."
-	),
+	"Round Robin": "A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.",
+	"Load Balancing": "Upcoming meetings are counted across all of a host's event types.",
 }
 RULES_TEXT = "Assignment rules are checked first. A rule can send the booking to other hosts by the invitee's answer or the day."
 RR_COUNTED = ("Pending", "Confirmed", "Completed", "No-show")

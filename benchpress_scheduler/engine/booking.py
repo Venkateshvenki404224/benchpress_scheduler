@@ -356,17 +356,18 @@ def _pending_expiry(start, now) -> datetime:
 
 
 # ---------------------------------------------------------------------------------- round robin pick
-def _pick(ev, usable, *, start, answers, uid, now, rule_names, keep=None) -> tuple[str, str | None]:
-	"""Assignment rules plan §4: engine/assign.pick_host over the free rotating hosts. Inside the lock, after
-	assign.lock_pointers. Nobody free (cannot happen for a slot find_slot accepted) is SLOT_TAKEN."""
+def _pick(ev, usable, *, start, answers, uid, now, rule_names, keep=None) -> tuple[str, str | None, str | None]:
+	"""Assignment rules plan §4: engine/assign.pick_host over the free rotating hosts: (host, rule, method).
+	Inside the lock, after assign.lock_pointers. Nobody free (cannot happen for a slot find_slot accepted) is
+	SLOT_TAKEN."""
 	roles = dict(_event_host_roles(ev))
 	rotating = [h for h in usable if roles.get(h) == "rotating"]
-	host, rule = _assign.pick_host(
+	host, rule, method = _assign.pick_host(
 		ev, rotating, start_utc=start, answers=answers, uid=uid, now=now, keep=keep, rule_names=rule_names
 	)
 	if not host:
 		sched_error("SLOT_TAKEN", frappe._("That time is no longer available. Please pick another."))
-	return host, rule
+	return host, rule, method
 
 
 def _stored_answers(doc) -> dict:
@@ -509,8 +510,8 @@ def create(
 		doc.booking_uid = "bk_" + secrets.token_hex(12)
 		assigned = None
 		if ev.kind == "Round robin":
-			assigned, rule = _pick(ev, usable, start=start, answers=answers, uid=doc.booking_uid, now=now, rule_names=rule_names)
-			doc.assignment_rule = rule
+			assigned, rule, method = _pick(ev, usable, start=start, answers=answers, uid=doc.booking_uid, now=now, rule_names=rule_names)
+			doc.assignment_rule, doc.assignment_method = rule, method  # what picked the host, kept as it was (V-01)
 		# 6. insert
 		pending = bool(ev.requires_confirmation) and created_by == "Invitee"
 		loc = _location(ev)
@@ -673,9 +674,9 @@ def _reschedule(name, start, key, actor, now, expected_hash) -> BookingResult:
 		keep = next((r.host for r in doc.hosts if r.role == "Assigned"), None)
 		if ev.kind == "Round robin":
 			answers = _stored_answers(doc)
-			assigned, rule = _pick(ev, usable, start=start, answers=answers, uid=doc.booking_uid, now=now, rule_names=rule_names, keep=keep)
+			assigned, rule, method = _pick(ev, usable, start=start, answers=answers, uid=doc.booking_uid, now=now, rule_names=rule_names, keep=keep)
 			if assigned != keep:  # picked again: remember what picked the new host; a kept host keeps its line
-				doc.assignment_rule, doc.assignment_rule_title = rule, None
+				doc.assignment_rule, doc.assignment_rule_title, doc.assignment_method = rule, None, method
 			before = {r.host: (r.calendar_provider or "", r.calendar_event_id or "") for r in doc.hosts}
 			doc.set("hosts", [])
 			for r in _host_rows(ev, usable, assigned):

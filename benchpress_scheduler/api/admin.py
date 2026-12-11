@@ -554,6 +554,9 @@ def _rule_rows(names: list[str] | None = None) -> list[dict]:
 			as_list=True,
 		)
 	)
+	from benchpress_scheduler.api.host import _host_photos
+
+	photos = _host_photos(host_names)  # DR1-08: the rule editor's host list shows each host's picture
 	weekdays = _rule_module().WEEKDAYS
 	out = []
 	for r in rules:
@@ -582,7 +585,10 @@ def _rule_rows(names: list[str] | None = None) -> list[dict]:
 				"question_type": (question.type or "") if question else "",
 				"answer_values": _options(r.answer_values),
 				"days": days,
-				"hosts": [{"host": h, "display_name": labels.get(h, "")} for h in kids["hosts"].get(r.name, [])],
+				"hosts": [
+					{"host": h, "display_name": labels.get(h, ""), "photo": photos.get(h, "")}
+					for h in kids["hosts"].get(r.name, [])
+				],
 				"last_host": r.last_host or "",
 				"last_host_name": labels.get(r.last_host, "") if r.last_host else "",
 			}
@@ -654,6 +660,9 @@ def get_assignment_rule_options():
 			as_list=True,
 		)
 	)
+	from benchpress_scheduler.api.host import _host_photos
+
+	photos = _host_photos(h for rows in rotating.values() for h in rows)  # DR1-08
 	return {
 		"time_zone": workspace_zone(),
 		"methods": list(mod.METHODS),
@@ -670,7 +679,8 @@ def get_assignment_rule_options():
 				"assignment_method": e.assignment_method or "Round Robin",
 				"questions": questions.get(e.name, []),
 				"hosts": [
-					{"host": h, "display_name": labels.get(h, "")} for h in dict.fromkeys(rotating.get(e.name, []))
+					{"host": h, "display_name": labels.get(h, ""), "photo": photos.get(h, "")}
+					for h in dict.fromkeys(rotating.get(e.name, []))
 				],
 			}
 			for e in events

@@ -22,12 +22,14 @@
 //
 // Props: modelValue (the rows; a new array is emitted on every move or remove, the objects themselves are kept),
 //   itemKey and itemLabel (a field name or a function; defaults 'value' and 'label'; the label names the buttons and
-//   the status), itemImage (optional field name or function for the avatar picture), label (the list's accessible
-//   name), testid (prefix: rows `<testid>-<i>`, buttons `<testid>-up-<i>`, `<testid>-down-<i>`, `<testid>-remove-<i>`),
+//   the status), itemImage (field name or function for the avatar picture; default 'photo', so a row's `photo` shows
+//   and a row without one shows its initials; pass a function returning '' to always show initials), label (the
+//   list's accessible name), testid (prefix: rows `<testid>-<i>`, buttons `<testid>-up-<i>`, `<testid>-down-<i>`, `<testid>-remove-<i>`),
 //   statusTestid (default `<testid>s-status`, so 'rf-host' gives 'rf-hosts-status' and 'host' gives 'hosts-status'),
 //   movable (true; false hides Move up and Move down, e.g. a collective event type), removable (true), numbered
-//   (false; the position number, tabular and aria-hidden: the list semantics read the order), avatar (true; initials,
-//   decorative), size (button size, 'sm'), disabled (every button natively disabled, e.g. while saving).
+//   (false; the position number, tabular and aria-hidden: the list semantics read the order), avatar (true; the
+//   row's picture, or its initials when it has none; decorative: the name is written beside it), size (button
+//   size, 'sm'), disabled (every button natively disabled, e.g. while saving).
 // Slots ({ item, index }): `item` replaces the name; `controls` sits between the name and the buttons (a role
 //   select); `below` is a full-width line under the row (a row error). `empty` shows when there are no rows.
 // Events: update:modelValue (rows), move ({ item, from, to }), remove ({ item, index }), empty (the last row was
@@ -64,7 +66,7 @@ const props = withDefaults(
   {
     itemKey: 'value',
     itemLabel: 'label',
-    itemImage: undefined,
+    itemImage: 'photo',
     label: undefined,
     testid: undefined,
     statusTestid: undefined,

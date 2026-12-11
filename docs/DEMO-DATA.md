@@ -40,3 +40,5 @@ bench --site your-site.example.com execute benchpress_scheduler.demo.load.remove
 ```
 
 Everything the loader makes carries `is_demo = 1`. Your own event types, hosts and bookings are not touched, except that load, reset and remove also delete any booking whose invitee matches `demo.%@example.com` or that has a demo host, any event type owned by a demo host or team and its bookings, the jobs of those bookings, and the demo users' calendar connections. The Google and Zoho keys are cleared as described in the warning above.
+
+The demo users' faces are [DiceBear](https://www.dicebear.com/) "notionists" avatars by [Zoish](https://heyzoish.gumroad.com/l/notionists), CC0 1.0 (public domain), made with `@dicebear/core` 9.4.3 and kept in `benchpress_scheduler/public/demo/demo-avatar-1..4` (PNG and SVG). Nothing is loaded from DiceBear at run time.

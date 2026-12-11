@@ -19,7 +19,7 @@ import { computed, defineAsyncComponent, onMounted, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { __ } from '@/i18n'
 import { UiDialog, UiLink } from '@/components/ui'
-import { isAdmin } from '@/stores/session'
+import { isAdmin, isSystemManager } from '@/stores/session'
 import { settingsGroups, settingsSection, type SettingsKey } from '@/lib/settings'
 import { settingsClosed, settingsTo } from '@/lib/settingsLink'
 
@@ -32,13 +32,14 @@ const PAGES: Record<SettingsKey, Component> = {
   'assignment-rules': defineAsyncComponent(() => import('@/pages/host/AssignmentRules.vue')),
   integrations: defineAsyncComponent(() => import('@/pages/host/Integrations.vue')),
   'activity-log': defineAsyncComponent(() => import('@/pages/host/IntegrationLog.vue')),
+  system: defineAsyncComponent(() => import('@/pages/host/SystemSettings.vue')),
 }
 
 const route = useRoute()
 const router = useRouter()
 const section = computed(() => settingsSection(route.query.settings))
 const page = computed(() => (section.value ? PAGES[section.value.key] : null))
-const groups = computed(() => settingsGroups(isAdmin()))
+const groups = computed(() => settingsGroups(isAdmin(), isSystemManager()))
 
 // On open, focus moves to the open section's link (not the first one) and, in the phone row, scrolls it into view.
 // Reka focuses the first link as the dialog mounts; this runs right after.

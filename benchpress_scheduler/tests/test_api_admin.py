@@ -121,14 +121,21 @@ class TestAdminApi(IntegrationTestCase):
 		cases = {
 			"default_timezone": "Mars/Base", "week_start": "Friday", "time_format": "36 h",
 			"default_min_notice_minutes": -5, "default_window_days": 0, "privacy_policy_url": "javascript:alert(1)",
-			"embed_allowed_origins": "https://x.example.com/path", "jitsi_base_url": "http://insecure.example.com",
-			"pending_expiry_hours": "many",
+			"embed_allowed_origins": "https://x.example.com/path",
 		}
 		for key, bad in cases.items():
 			self.assertIn(key, self.fields_of("admin", "save_settings", settings={key: bad}), key)
 		# all errors at once
 		self.assertEqual(set(self.fields_of("admin", "save_settings", settings=cases)), set(cases))
 		self.assertEqual(self.status_of("admin", "save_settings", settings="not json"), 417)
+
+	def test_jitsi_and_request_expiry_are_not_a_scheduler_admins(self):
+		# Settings > System, System Manager only (owner, 12 Dec 2026): save_settings ignores them, get_settings leaves them out
+		before = frappe.db.get_single_value("Scheduler Settings", "pending_expiry_hours")
+		res = self.call("admin", "save_settings", settings={"pending_expiry_hours": 5, "jitsi_base_url": "https://meet.example.com"})
+		self.assertNotIn("pending_expiry_hours", res)
+		self.assertNotIn("jitsi_base_url", res)
+		self.assertEqual(frappe.db.get_single_value("Scheduler Settings", "pending_expiry_hours"), before)
 
 	def test_settings_and_branding_answers_carry_no_secret(self):
 		for method in ("get_settings", "get_branding"):

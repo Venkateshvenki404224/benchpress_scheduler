@@ -1,0 +1,1 @@
+import{r as u}from"./router.host-HvEJ-88V.js";function i(t,s={}){const e=u.currentRoute.value,{status:a,rule:n,...r}=e.query;return{path:e.path,query:{...r,...s,settings:t}}}function l(){const t=u.currentRoute.value,{settings:s,status:e,rule:a,gmail:n,oauth:r,...o}=t.query;return{path:t.path,query:o}}export{l as a,i as s};

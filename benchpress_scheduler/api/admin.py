@@ -22,8 +22,8 @@ SETTINGS_FIELDS = (
 	"time_format",
 	"default_min_notice_minutes",
 	"default_window_days",
-	"pending_expiry_hours",
-	"jitsi_base_url",
+	# pending_expiry_hours and jitsi_base_url moved to Settings > System, System Manager only (api/system.py;
+	# owner, 12 Dec 2026)
 	"show_powered_by",
 	"privacy_policy_url",
 	"consent_text",
@@ -154,20 +154,15 @@ def save_settings(settings: dict):
 			if raw not in ("12 h", "24 h"):
 				err.fields[key] = frappe._("Time format must be 12 h or 24 h.")
 			clean[key] = raw
-		elif key in ("default_min_notice_minutes", "default_window_days", "pending_expiry_hours", "log_retention_days"):
+		elif key in ("default_min_notice_minutes", "default_window_days", "log_retention_days"):
 			low, high, label = {
 				"default_min_notice_minutes": (0, 525600, "Default minimum notice"),
 				"default_window_days": (1, 730, "Default booking window"),
-				"pending_expiry_hours": (1, 720, "Pending request expiry"),
 				"log_retention_days": (1, 90, "Activity log retention"),
 			}[key]
 			clean[key] = err.run(key, v.int_in, raw, low, high, label)
-		elif key in ("privacy_policy_url", "jitsi_base_url"):
-			label = "Privacy policy URL" if key == "privacy_policy_url" else "Jitsi base URL"
-			clean[key] = err.run(
-				key, v.check_https_url, raw, label, max_len=500 if key == "privacy_policy_url" else 200,
-				allow_path=key == "privacy_policy_url", allow_empty=key == "privacy_policy_url",
-			)
+		elif key == "privacy_policy_url":
+			clean[key] = err.run(key, v.check_https_url, raw, "Privacy policy URL", max_len=500, allow_path=True, allow_empty=True)
 		elif key == "consent_text":
 			clean[key] = err.run(key, v.plain, raw, 1000, "Consent text", multiline=True)
 		elif key == "embed_allowed_origins":

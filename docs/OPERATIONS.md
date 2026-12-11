@@ -16,7 +16,7 @@ Replace `your-site.example.com` with the site's name and `https://book.example.c
 | 5 | **Backups run, and they include the site config.** | See [Backups and restore](#backups-and-restore). `site_config.json` holds `encryption_key`; without it every stored secret is lost. |
 | 6 | **The proxy is set up.** https, `X-Forwarded-For` overwritten (not appended), `X-Forwarded-Proto` passed, gzip or brotli for JS, CSS and SVG, and a long cache time for `/assets` (file names carry a hash). | See "Proxy and client IP" and "Security headers" below. |
 | 7 | **Developer and test switches are off.** | `developer_mode` 0, `allow_tests` not set, `scheduler_allow_demo`, `scheduler_demo_mode` and `scheduler_allow_local_webhooks` not set, `mute_emails` not set (loading demo data turns it on for the whole site). Check with `bench show-config`. |
-| 8 | **The first admin exists.** | Give one user the **Scheduler Admin** role (Desk, User, Roles). They sign in at `/login` and land on `/scheduler`. The workspace time zone starts as the site's time zone (Asia/Kolkata when the site has none); the admin sets it under Workspace. |
+| 8 | **The first admin exists.** | Add one person in **Settings › System › Scheduler admins** (System Managers only). They sign in at `/login` and land on `/scheduler`. The workspace time zone starts as the site's time zone (Asia/Kolkata when the site has none); the admin sets it under Workspace. |
 | 9 | **To embed booking pages on a website, that website is listed.** | Workspace, **Allowed websites**. Empty means no other site can frame a booking page. |
 
 **MariaDB snapshot isolation.** MariaDB 11.8 turns `innodb_snapshot_isolation` on by default. The app is written for
@@ -98,10 +98,10 @@ stay, without those roles. Take a backup first if you may want the data back.
   reschedules) in 24 hours; after that, those mails are skipped and the job log says why. Host mails are not limited.
   `scheduler_rl_multiplier` scales these numbers too.
 - **Optional bot check (Cloudflare Turnstile).** Off by default. To turn it on, create a Turnstile widget for your
-  domain in Cloudflare, then as a System Manager open Desk, Scheduler Settings, "Bot check (optional)" and enter the
+  domain in Cloudflare, then as a System Manager open Settings › System, "Bot check", and enter the
   site key and the secret key. The booking form then shows the check and every booking is verified with Cloudflare
-  before anything is stored. If Cloudflare cannot be reached, bookings are refused until it can (fail closed). Clear
-  both keys to turn it off. With it on, the booking page loads a script from `challenges.cloudflare.com`.
+  before anything is stored. If Cloudflare cannot be reached, bookings are refused until it can (fail closed). **Turn off the
+  bot check** there removes both keys. With it on, the booking page loads a script from `challenges.cloudflare.com`.
 - **Security headers.** The app sends `X-Content-Type-Options: nosniff` and a `Referrer-Policy` on every response,
   `Strict-Transport-Security` (one year) when the request came over https, and a frame rule on every page: Frappe's own
   pages can be framed only by this site, the host app and booking pages by nobody, the embed only by **Allowed

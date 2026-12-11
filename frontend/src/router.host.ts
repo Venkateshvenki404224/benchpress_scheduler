@@ -4,7 +4,7 @@
 //
 // fe2 replaces the four imports marked "fe2" with its own pages (T-35, T-36); that is additive and logged.
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { isAdmin, session } from '@/stores/session'
+import { isAdmin, isSystemManager, session } from '@/stores/session'
 import { pageTitleFor } from '@/stores/branding'
 import { __ } from '@/i18n'
 import { SETTINGS_SECTIONS, settingsSection, type SettingsSection } from '@/lib/settings'
@@ -59,6 +59,7 @@ router.beforeEach((to) => {
   if (to.query.settings !== undefined) {
     const s = settingsSection(to.query.settings)
     if (s?.admin && !isAdmin()) return { path: '/forbidden', replace: true }
+    if (s?.staff && !isSystemManager()) return { path: '/forbidden', replace: true }
     // An unknown section opens Profile.
     if (!s) return { path: to.path, query: { ...to.query, settings: 'profile' }, replace: true }
   }

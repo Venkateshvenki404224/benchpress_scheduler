@@ -68,6 +68,11 @@ app.
   up; a Scheduler Admin sees the address and what to ask for. The password is never shown again. Every "Add email
   account" button (dashboard, workspace setup, Health) now opens this section, and the user menu no longer offers
   "Open Desk".
+- **Settings › System, for System Managers only.** What before needed Desk: the Cloudflare Turnstile bot check (site
+  key and secret key; the secret is never shown again; **Turn off the bot check** removes both), the Jitsi server, how
+  many hours an unanswered request stays open, and **Scheduler admins** (add someone by email; a new address gets an
+  account and an email to set a password; remove the role, the account and its bookings stay). Workspace admins do
+  not see the section, and `admin.save_settings` no longer changes the Jitsi server or the request expiry.
 - **Admin first.** An admin's dashboard shows **Set up the workspace**: five steps in order (outgoing email, calendar
   provider keys, branding, people, teams), who does each, which are required, and one button for the next step. When
   the required steps are done it reads **Workspace is ready**, with **What hosts do next**. For an admin who is not a

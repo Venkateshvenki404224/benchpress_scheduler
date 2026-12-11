@@ -97,8 +97,9 @@
   {
    "fieldname": "log_retention_days",
    "fieldtype": "Int",
-   "label": "Log retention (days)",
-   "default": "90"
+   "label": "Keep the activity log for (days)",
+   "default": "7",
+   "description": "Finished entries older than this are removed every day (1 to 90 days). Entries still being sent or retried are kept."
   },
   {
    "fieldname": "bot_sb",

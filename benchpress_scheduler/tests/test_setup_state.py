@@ -172,7 +172,7 @@ class TestSetupStateContract(IntegrationTestCase):
 			_s, _c, result = self._call(user, "host", "get_setup_state")
 			self.assertNotIn("admins", result, user)
 			text = frappe.as_json(result)
-			for needle in ("admins", ADMIN, SYSMGR, "Demo Admin", "demo.admin@", "T06S"):
+			for needle in ("admins", ADMIN, SYSMGR, "Demo Admin", "Arjun Rao", "demo.admin@", "T06S"):
 				self.assertNotIn(needle, text, f"{needle!r} in the answer for {user}")
 		_s, _c, host_answer = self._call(HOST, "host", "get_setup_state")
 		self.assertNotIn("@", frappe.as_json(host_answer))  # no address of any kind goes to a host
@@ -544,7 +544,7 @@ class TestSetupStateRules(IntegrationTestCase):
 		extra = _keys(answer) - ALLOWED_KEYS
 		self.assertFalse(extra, f"unexpected keys for {user}: {extra}")
 		text = frappe.as_json(answer)
-		for needle in _admin_identities() + [R_ADMIN, "Demo Admin", DEMO_ADMIN, "Administrator"]:
+		for needle in _admin_identities() + [R_ADMIN, "Demo Admin", "Arjun Rao", DEMO_ADMIN, "Administrator"]:
 			self.assertNotIn(needle, text, f"{needle!r} in the answer for {user}")
 		if host_side:
 			self.assertIsNone(answer["workspace"])
@@ -587,6 +587,7 @@ class TestSetupStateRules(IntegrationTestCase):
 		self.assertIsNone(answer["workspace"])
 		text = frappe.as_json(answer)
 		self.assertNotIn("Demo Admin", text)
+		self.assertNotIn("Arjun Rao", text)
 		self.assertNotIn(DEMO_ADMIN, text)
 		self._assert_no_leak(answer, DEMO_HOST1, host_side=True)
 

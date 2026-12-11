@@ -43,6 +43,7 @@ interface Form {
   consent_text: string
   show_powered_by: boolean
   embed_allowed_origins: string
+  log_retention_days: string
 }
 const DEFAULTS: Form = {
   default_timezone: 'UTC',
@@ -54,6 +55,7 @@ const DEFAULTS: Form = {
   consent_text: '',
   show_powered_by: true,
   embed_allowed_origins: '',
+  log_retention_days: '7',
 }
 
 const loading = ref(true)
@@ -79,6 +81,7 @@ function normalise(r: Record<string, any> | null | undefined): Form {
     consent_text: s(x.consent_text),
     show_powered_by: x.show_powered_by === undefined ? true : !!Number(x.show_powered_by) || x.show_powered_by === true,
     embed_allowed_origins: s(x.embed_allowed_origins),
+    log_retention_days: s(x.log_retention_days, DEFAULTS.log_retention_days),
   }
 }
 
@@ -114,6 +117,8 @@ function validate(f: Form): Partial<Record<keyof Form, string>> {
   if (!f.default_timezone) e.default_timezone = __('Choose a time zone.')
   if (!/^\d{1,6}$/.test(f.default_min_notice_minutes.trim())) e.default_min_notice_minutes = __('Enter a whole number of minutes, 0 or more.')
   if (!/^\d{1,4}$/.test(f.default_window_days.trim()) || Number(f.default_window_days) < 1) e.default_window_days = __('Enter a whole number of days, 1 or more.')
+  if (!/^\d{1,2}$/.test(f.log_retention_days.trim()) || Number(f.log_retention_days) < 1 || Number(f.log_retention_days) > 90)
+    e.log_retention_days = __('Enter a whole number of days from 1 to 90.')
   const url = f.privacy_policy_url.trim()
   if (url && !/^https:\/\/[^\s/]+\.[^\s/]+\S*$/i.test(url)) e.privacy_policy_url = __('Enter a full address starting with https://')
   const bad = originLines(f.embed_allowed_origins).find((o) => !ORIGIN.test(o))
@@ -144,6 +149,7 @@ async function save() {
         consent_text: f.consent_text.trim(),
         show_powered_by: f.show_powered_by ? 1 : 0,
         embed_allowed_origins: originLines(f.embed_allowed_origins).join('\n'),
+        log_retention_days: Number(f.log_retention_days),
       },
     })
     if (saved && typeof saved === 'object')
@@ -211,7 +217,7 @@ async function resetDemo() {
 
 <template>
   <div data-testid="page-workspace">
-    <PageHeader :title="__('General')" :subtitle="__('You set this up for the whole workspace. Hosts start from these defaults.')" />
+    <PageHeader :title="__('Workspace')" :subtitle="__('You set this up for the whole workspace. Hosts start from these defaults.')" />
 
     <UiDataState :state="state" :label="__('Workspace settings')" data-testid="workspace-state" @retry="load">
       <template #loading>
@@ -289,6 +295,21 @@ async function resetDemo() {
               @update:model-value="set('default_window_days', $event)"
             />
           </div>
+        </UiPanel>
+
+        <!-- Owner, 12 Dec 2026: the Activity log keeps 7 days by default. -->
+        <UiPanel :title="__('Activity log')">
+          <UiInput
+            :model-value="form.log_retention_days"
+            name="log_retention_days"
+            :label="__('Keep the activity log for')"
+            :suffix="__('days')"
+            inputmode="numeric"
+            class="max-w-[16rem] tabular-nums"
+            :help="__('From 1 to 90 days. Finished entries older than this are removed every day; entries still being sent or retried are kept.')"
+            data-testid="f-log-days"
+            @update:model-value="set('log_retention_days', $event)"
+          />
         </UiPanel>
 
         <UiPanel :title="__('What invitees see')">

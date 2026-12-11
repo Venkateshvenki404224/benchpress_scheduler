@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo
 
 DOMAIN = "example.com"
 WORKSPACE_NAME = "Benchpress"
-# The demo's earlier name and the name the demo story types ("Demo Co Consulting"): Branding that starts with it is
-# still demo data, so a reset may replace it.
+# The demo's earlier name ("Demo Co", "Demo Co Consulting"): a site that still has it is demo data, so a reset may
+# replace it.
 LEGACY_DEMO_NAME_PREFIX = "Demo Co"
 BRAND_COLOR = "#104CF8"  # the blue of the Benchpress logo
 BRAND_ACCENT = "#348CFC"  # its lighter blue
@@ -40,10 +40,10 @@ WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
 
 # key -> (email, full name, slug, zone, roles)
 USERS = {
-	"admin": ("demo.admin@" + DOMAIN, "Demo Admin", "demo-admin", "Asia/Kolkata", ("Scheduler Admin", "Scheduler Host")),
-	"host1": ("demo.host1@" + DOMAIN, "Demo Host One", "demo-host1", "Asia/Kolkata", ("Scheduler Host",)),
-	"host2": ("demo.host2@" + DOMAIN, "Demo Host Two", "demo-host2", "Europe/London", ("Scheduler Host",)),
-	"host3": ("demo.host3@" + DOMAIN, "Demo Host Three", "demo-host3", "America/New_York", ("Scheduler Host",)),
+	"admin": ("demo.admin@" + DOMAIN, "Arjun Rao", "demo-admin", "Asia/Kolkata", ("Scheduler Admin", "Scheduler Host")),
+	"host1": ("demo.host1@" + DOMAIN, "Tom Becker", "demo-host1", "Asia/Kolkata", ("Scheduler Host",)),
+	"host2": ("demo.host2@" + DOMAIN, "Priya Nair", "demo-host2", "Europe/London", ("Scheduler Host",)),
+	"host3": ("demo.host3@" + DOMAIN, "Lena Hoffmann", "demo-host3", "America/New_York", ("Scheduler Host",)),
 }
 USER_EMAILS = tuple(v[0] for v in USERS.values())
 
@@ -56,7 +56,7 @@ STORY_INVITES = (
 	"demo.invite2@" + DOMAIN,
 	"demo.invite3@" + DOMAIN,
 )
-STORY_HOST_NAME = "Demo Host Four"
+STORY_HOST_NAME = "Sam Okafor"
 # Where the demo logos live: the shipped assets, and uploads of a demo logo file (story step 3 uploads
 # demo-logo-story.png, which Frappe stores as /files/demo-logo-story*.png). `default_branding` reads these.
 DEMO_LOGO_FILE_PREFIX = "demo-logo"
@@ -76,7 +76,7 @@ HOURS = {
 	"host2": (("09:00:00", "13:00:00"), ("14:00:00", "17:00:00")),
 }
 
-TEAM = {"title": "Demo Sales", "slug": "demo-sales", "manager": "host1", "members": ("host1", "host2", "host3")}
+TEAM = {"title": "Sales", "slug": "demo-sales", "manager": "host1", "members": ("host1", "host2", "host3")}
 
 # key -> event type definition. `owner` is a host key or "team".
 EVENT_TYPES = {
@@ -99,7 +99,7 @@ EVENT_TYPES = {
 }
 
 # Assignment rules plan §7 (A-07): one rule on the round robin "Support call". Bookings that answer Hardware take
-# turns between Demo Host Two and Demo Host Three; any other answer (or none) falls back to the event type's own
+# turns between Priya Nair and Lena Hoffmann; any other answer (or none) falls back to the event type's own
 # Round Robin over its three rotating hosts. `days` empty = every day. `reset` deletes and makes it again, so its
 # pointer (`last_host`) and the event type's (`rr_last_host`) start empty after every reset.
 ASSIGNMENT_RULES = (
@@ -107,9 +107,15 @@ ASSIGNMENT_RULES = (
 	 "question_key": "product", "answer_values": ("Hardware",), "days": (), "hosts": ("host2", "host3")},
 )
 
-# Invitees. Order matters: invitee1 .. invitee9.
+# Invitees. Order matters: invitee1 .. invitee9. Invented names (owner, 12 Dec 2026: no "Demo ..." names on screen);
+# the addresses stay demo.inviteeN@example.com.
+INVITEE_NAMES = ("Maya Lopez", "Daniel Kim", "Aisha Khan", "Lucas Martin", "Sofia Rossi", "Kenji Sato", "Emma Clarke",
+	"Omar Haddad", "Nora Lindqvist", "Ravi Shankar", "Chloe Dubois", "Mateo Silva")
+
+
 def invitee(n: int) -> tuple[str, str]:
-	return f"Demo Invitee {n}", f"demo.invitee{n}@{DOMAIN}"
+	name = INVITEE_NAMES[n - 1] if 1 <= n <= len(INVITEE_NAMES) else f"Guest {n}"
+	return name, f"demo.invitee{n}@{DOMAIN}"
 
 
 def next_working_day(today: date) -> date:
@@ -175,9 +181,10 @@ FIRST_NAMES = (
 	"Asha", "Marco", "Priya", "Lena", "Tomas", "Nadia", "Kofi", "Ines", "Ravi", "Maya", "Jonas", "Amara", "Dev", "Sofia",
 	"Omar", "Hana", "Luca", "Zara", "Ethan", "Mei", "Arjun", "Clara", "Yusuf", "Nora", "Kabir", "Elif", "Diego", "Tara",
 )
+# Ordinary invented surnames (owner, 12 Dec 2026: no "Demo"/"Sample"/"Test" puns on screen); the people stay invented.
 LAST_NAMES = (
-	"Sampleton", "Testwell", "Demoson", "Dummyford", "Mockridge", "Notreal", "Madeupton", "Fictwell", "Samplewood",
-	"Pretendley", "Fakerton", "Inventra", "Placeholder", "Exampleby", "Stubbsworth", "Fixturez",
+	"Alvarez", "Brennan", "Castillo", "Dalton", "Eriksen", "Fischer", "Gallo", "Hartley", "Ibarra", "Jansen",
+	"Kowalski", "Lindgren", "Moreau", "Novak", "Okafor", "Pereira",
 )
 
 

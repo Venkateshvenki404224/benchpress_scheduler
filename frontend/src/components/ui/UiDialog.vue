@@ -13,7 +13,8 @@
 // Props kept from the first kit: open, title, size (sm 384 px, md 512, lg 672, xl and 2xl 768), dismissible,
 //   showClose, role ('alertdialog' only for pages not yet on UiAlertDialog), icon (a lucide-* class beside the
 //   title), tone (colours the icon: danger and warning carry meaning; the rest stay quiet). New: description.
-// Added 11 Dec 2026 for the Settings dialog: size 'screen' (up to 72 rem wide and nearly the window's height, the
+// Added 12 Dec 2026: size 'wide' (64 rem, for a two-column form such as an assignment rule). Added 11 Dec 2026 for
+//   the Settings dialog: size 'screen' (up to 72 rem wide and nearly the window's height, the
 //   body scrolls inside, not the backdrop) and `bare` (no header row and no body padding: the slot lays out the whole
 //   panel; the title and description stay for assistive technology, visually hidden, and the Close button sits at
 //   the top inline end).
@@ -29,7 +30,7 @@ const props = withDefaults(
     open: boolean
     title?: string
     description?: string
-    size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'screen'
+    size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'wide' | 'screen'
     bare?: boolean
     dismissible?: boolean
     showClose?: boolean
@@ -50,7 +51,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'update:open': [boolean]; close: [] }>()
 
-const WIDTH = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-3xl', '2xl': 'max-w-3xl', screen: 'max-w-6xl' } as const
+const WIDTH = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-3xl', '2xl': 'max-w-3xl', wide: 'max-w-5xl', screen: 'max-w-6xl' } as const
 const ICON_TONE = {
   primary: 'text-ink-2',
   info: 'text-ink-2',
@@ -76,7 +77,7 @@ function guard(e: Event) {
       <!-- The backdrop scrolls (Reka's scrollable-overlay pattern), so a tall dialog fits at 390 and 768 px. -->
       <DialogOverlay
         class="fixed inset-0 z-modal flex justify-center bg-scrim"
-        :class="screen ? 'items-center p-2 sm:p-6' : 'items-start overflow-y-auto px-4 py-10 sm:py-16'"
+        :class="screen ? 'items-center p-2 sm:p-6' : size === 'wide' ? 'items-start overflow-y-auto px-4 py-4 sm:py-8' : 'items-start overflow-y-auto px-4 py-10 sm:py-16'"
       >
         <DialogContent
           v-bind="description ? $attrs : { 'aria-describedby': undefined, ...$attrs }"

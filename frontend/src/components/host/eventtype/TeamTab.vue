@@ -10,7 +10,6 @@
 import { __ } from '@/i18n'
 import { computed, nextTick, ref } from 'vue'
 import { UiCombobox, UiLink, UiOrderedList, UiRadioGroup, UiSelect } from '@/components/ui'
-import type { SettingsKey } from '@/lib/settings'
 import { settingsTo } from '@/lib/settingsLink'
 import { isAdmin } from '@/stores/session'
 import type { EventHostRow, EventTypeForm, FieldErrors } from './model'
@@ -59,9 +58,6 @@ const ROLE = [
   { value: 'Rotating', label: __('Rotates') },
 ]
 const admin = computed(() => isAdmin())
-// Settings > Assignment rules (fe1, A-05). The key is spelled once here so the type stays right before and after
-// that section lands in lib/settings.ts.
-const RULES_SECTION = 'assignment-rules' as SettingsKey
 
 const choices = computed(() =>
   props.pickable.filter((h) => !props.form.hosts.some((x) => x.host === h.name)).map((h) => ({ value: h.name, label: h.display_name })),
@@ -114,16 +110,20 @@ function focusAdd() {
         @update:model-value="setHosts"
         @empty="focusAdd"
       >
-        <template v-if="showRotation" #controls="{ item, index }">
-          <UiSelect
-            :model-value="item.role"
-            :options="ROLE"
-            size="sm"
-            class="w-40"
-            :aria-label="__('Role of {0}', [item.display_name])"
-            :data-testid="'host-role-' + index"
-            @update:model-value="(v: string | number | null) => (item.role = v === 'Fixed' ? 'Fixed' : 'Rotating')"
-          />
+        <!-- Round robin: the Role select sits beside the name, and under it below 640 px so the name is never cut. -->
+        <template v-if="showRotation" #item="{ item, index }">
+          <div class="flex min-w-0 flex-col gap-1.5 py-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{{ item.display_name }}</span>
+            <UiSelect
+              :model-value="item.role"
+              :options="ROLE"
+              size="sm"
+              class="w-full max-w-40 sm:w-40"
+              :aria-label="__('Role of {0}', [item.display_name])"
+              :data-testid="'host-role-' + index"
+              @update:model-value="(v: string | number | null) => (item.role = v === 'Fixed' ? 'Fixed' : 'Rotating')"
+            />
+          </div>
         </template>
         <template #empty>
           <p class="text-sm text-ink-2" data-testid="hosts-empty">{{ __('No hosts yet.') }}</p>
@@ -149,7 +149,7 @@ function focusAdd() {
       <p class="text-sm text-ink-2" data-testid="rules-note">
         {{ __("Assignment rules can send bookings to other hosts by the invitee's answer or the day.") }}
         <template v-if="admin">
-          <UiLink :to="settingsTo(RULES_SECTION)" data-testid="rules-link">{{ __('Assignment rules') }}</UiLink>
+          <UiLink :to="settingsTo('assignment-rules')" data-testid="rules-link">{{ __('Assignment rules') }}</UiLink>
         </template>
         <template v-else>{{ __('A Scheduler admin in your workspace sets them up.') }}</template>
       </p>

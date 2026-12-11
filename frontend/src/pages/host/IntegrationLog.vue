@@ -40,7 +40,9 @@ const providerOptions = computed(() => [
 ])
 const statusOptions = computed(() => [{ value: '', label: __('All statuses') }, ...STATUSES.map((s) => ({ value: s, label: __(s) }))])
 const filtered = computed(() => !!(provider.value || status.value || booking.value.trim()))
-const note = () => __("You check this for the whole workspace: every host's emails, calendar steps and webhooks.")
+// Owner, 12 Dec 2026: say what the log is and how long it keeps entries (Workspace setting, 7 days by default).
+const note = () =>
+  __("Every booking email, calendar step, CRM record and webhook for the whole workspace, with its result. Finished entries are removed after the days set in Workspace (7 by default).")
 const detail = computed(() => ((error.value as { code?: string } | null)?.code ? errorMessage(error.value) : ''))
 const state = computed(() => stateOf({ loading: loading.value, data: rows.value, error: error.value }))
 

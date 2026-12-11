@@ -13,7 +13,8 @@
 //
 // Props kept: modelValue, options ({label, value, group, disabled, hint, keywords}), label, placeholder, emptyText,
 //   clearable, size, disabled, error, help, id, maxItems, filter. Emits update:modelValue and search (the query).
-//   Slots: `option` ({option, selected}), `empty`.
+//   Slots: `option` ({option, selected}), `empty`. openOnClick (default false; added by A-05 fe1, assignment rules): a
+//   click in the field opens the full list, for a short "Add a host" picker (Reka ComboboxRoot open-on-click).
 // size: sm 32 px | md 36 px (host default) | lg 40 px | touch 44 px with 16 px text (guest default); a coarse pointer
 //   gets 44 px. The list opens below (or above), 8 px from the viewport edge.
 // Attributes (data-testid, aria-*, class) land on the <input>; the error line gets "<data-testid>-error".
@@ -64,6 +65,7 @@ const props = withDefaults(
     id?: string
     maxItems?: number
     filter?: (option: UiComboOption, query: string) => boolean
+    openOnClick?: boolean
   }>(),
   { modelValue: null, maxItems: 80, size: undefined },
 )
@@ -160,6 +162,7 @@ const ITEM: Record<UiSize, string> = { sm: 'min-h-8', md: 'min-h-8', lg: 'min-h-
       v-model:open="open"
       :model-value="modelValue ?? undefined"
       :ignore-filter="true"
+      :open-on-click="openOnClick"
       :disabled="disabled"
       @update:model-value="onPick"
     >

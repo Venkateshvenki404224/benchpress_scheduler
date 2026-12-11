@@ -26,7 +26,7 @@ class SchedulerSettings(Document):
 		self.default_min_notice_minutes = int_in(self.default_min_notice_minutes, 0, 525600, "Default minimum notice", default=60)
 		self.default_window_days = int_in(self.default_window_days, 1, 730, "Default booking window", default=30)
 		self.pending_expiry_hours = int_in(self.pending_expiry_hours, 1, 720, "Pending request expiry", default=48)
-		self.log_retention_days = int_in(self.log_retention_days, 7, 3650, "Log retention", default=90)
+		self.log_retention_days = int_in(self.log_retention_days, 1, 90, "Activity log retention", default=7)
 		url = check_https_url(self.jitsi_base_url or "https://meet.jit.si", "Jitsi base URL", max_len=200, allow_empty=False)
 		parts = urlsplit(url)
 		if parts.query or parts.fragment:

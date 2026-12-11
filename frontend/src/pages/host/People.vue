@@ -27,6 +27,7 @@ import {
   UiPanel,
   UiSwitch,
   UiTable,
+  UiTextarea,
   failureState,
   type UiColumn,
   type UiDataStatus,
@@ -154,14 +155,52 @@ const signedIn = (h: HostRow) => Number(invites.value[h.name]?.signed_in) === 1
 const inviteWords = (s: InviteState) => (s.invited_at ? __('Invited, not signed in yet') : __('Not signed in yet'))
 
 // -- invite (T7: Invite host, Full name, Email, Send invite) --
+// "Several people" (owner, 12 Dec 2026): one person per line as "Name <email>", or an email alone (the name is made
+// from the address); commas separate people too. Each is invited in turn through admin.invite_host; the dialog then
+// says who was invited and why the others were not, and keeps only the lines that failed.
 const open = ref(false)
 const form = ref({ full_name: '', email: '', timezone: browserZone() })
+const mode = ref<'one' | 'many'>('one')
+const many = ref('')
+const manyError = ref('')
+const manyDone = ref<string[]>([])
+const manyFailed = ref<string[]>([])
+const EMAIL = /^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/
+interface Person {
+  line: string
+  name: string
+  email: string
+}
+/** "Priya Nair <priya@x.com>" or "priya.nair@x.com" -> name and email; an email alone gives "Priya Nair". */
+function parsePeople(text: string): { people: Person[]; bad: string[] } {
+  const people: Person[] = []
+  const bad: string[] = []
+  for (const raw of text.split(/[\n,;]+/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const m = line.match(/^(.*?)<\s*([^>]+?)\s*>$/)
+    const email = (m ? m[2] : line).trim()
+    let name = (m ? m[1] : '').trim().replace(/^["']|["']$/g, '')
+    if (!EMAIL.test(email)) {
+      bad.push(line)
+      continue
+    }
+    if (!name) name = email.split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+    people.push({ line, name, email })
+  }
+  return { people, bad }
+}
+const manyCount = computed(() => parsePeople(many.value).people.length)
 const sending = ref(false)
 const inviteError = ref<unknown>(null)
 const inviteFailed = ref('')
 
 function openInvite() {
   form.value = { full_name: '', email: '', timezone: browserZone() }
+  many.value = ''
+  manyError.value = ''
+  manyDone.value = []
+  manyFailed.value = []
   inviteError.value = null
   inviteFailed.value = ''
   open.value = true
@@ -169,7 +208,39 @@ function openInvite() {
 function keepFocus(e: MouseEvent) {
   if (e.button === 0) e.preventDefault()
 }
+async function inviteMany() {
+  manyError.value = ''
+  manyDone.value = []
+  manyFailed.value = []
+  const { people, bad } = parsePeople(many.value)
+  if (!people.length && !bad.length) {
+    manyError.value = __('Enter at least one email address.')
+    return
+  }
+  sending.value = true
+  const keep: string[] = [...bad]
+  let mailMissing = false
+  for (const b of bad) manyFailed.value.push(__('{0}: not an email address like name@example.com.', [b]))
+  for (const p of people) {
+    try {
+      const r = await api.post<HostRow & { welcome_mail_queued?: boolean }>('admin.invite_host', { email: p.email, full_name: p.name, timezone: form.value.timezone })
+      manyDone.value.push(__('{0} <{1}>', [p.name, p.email]))
+      if (!r?.welcome_mail_queued) mailMissing = true
+    } catch (err) {
+      manyFailed.value.push(__('{0}: {1}', [p.email, errorMessage(err)]))
+      keep.push(p.line)
+    }
+  }
+  sending.value = false
+  many.value = keep.join('\n')
+  await load()
+  loadSetup({ fresh: true })
+  if (mailMissing) toast.warning(__('Invited, but no set-password email was sent because outgoing email is not set up yet.'))
+  if (!keep.length) open.value = false
+}
+
 async function invite() {
+  if (mode.value === 'many') return inviteMany()
   sending.value = true
   inviteError.value = null
   inviteFailed.value = ''
@@ -391,7 +462,26 @@ async function setActive(h: HostRow, active: boolean) {
 
     <UiDialog v-model:open="open" :title="__('Invite a host')" size="md" :show-close="false" data-testid="invite-dialog">
       <UiForm :summary="false" :server-error="inviteError" class="grid gap-4" autocomplete="off" data-testid="invite-form" @submit="invite">
+        <template v-if="mode === 'many'">
+          <UiTextarea
+            v-model="many"
+            name="people"
+            :rows="5"
+            :label="__('People to invite')"
+            :help="__('One person per line, like Priya Nair <priya@example.com>. An email alone works too. Commas also separate people.')"
+            :error="manyError"
+            data-testid="invite-many"
+          />
+          <div v-if="manyDone.length || manyFailed.length" role="status" class="grid gap-1 text-sm" data-testid="invite-many-result">
+            <p v-if="manyDone.length" class="text-ink"><span class="font-medium">{{ plural(manyDone.length, '{0} invited:', '{0} invited:') }}</span> {{ manyDone.join(', ') }}</p>
+            <p v-if="manyFailed.length" class="font-medium text-danger">{{ plural(manyFailed.length, '{0} not invited:', '{0} not invited:') }}</p>
+            <ul v-if="manyFailed.length" class="list-disc ps-5 text-danger">
+              <li v-for="f in manyFailed" :key="f">{{ f }}</li>
+            </ul>
+          </div>
+        </template>
         <UiInput
+          v-if="mode === 'one'"
           v-model="form.full_name"
           name="full_name"
           autocomplete="off"
@@ -402,6 +492,7 @@ async function setActive(h: HostRow, active: boolean) {
           data-testid="invite-name"
         />
         <UiInput
+          v-if="mode === 'one'"
           v-model="form.email"
           name="email"
           type="email"
@@ -420,13 +511,32 @@ async function setActive(h: HostRow, active: boolean) {
           data-testid="invite-timezone"
           @update:model-value="(v) => v && (form.timezone = String(v))"
         />
+        <!-- After the fields, so the dialog still opens on Full name (the timed invite task, T7). -->
+        <div>
+          <UiButton
+            variant="quiet"
+            size="sm"
+            class="-ms-3"
+            :icon="mode === 'one' ? 'lucide-users' : 'lucide-user'"
+            :label="mode === 'one' ? __('Invite several people at once') : __('Invite one person')"
+            data-testid="invite-mode"
+            @click="mode = mode === 'one' ? 'many' : 'one'"
+          />
+        </div>
         <p class="text-sm text-ink-2">{{ __('They get an email with a link to set a password. They see their own bookings and nothing else.') }}</p>
         <p v-if="inviteFailed" role="alert" class="text-sm font-medium text-danger" data-testid="invite-error">{{ inviteFailed }}</p>
         <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
           <UiButton :label="__('Cancel')" data-testid="invite-cancel" @click="open = false" />
           <!-- mousedown keeps focus in the field: leaving a field checks it again (UiForm), and the message it adds
                would push this button down between press and release, so the click would miss it. -->
-          <UiButton variant="primary" type="submit" :loading="sending" :label="__('Send invite')" data-testid="invite-send" @mousedown="keepFocus" />
+          <UiButton
+            variant="primary"
+            type="submit"
+            :loading="sending"
+            :label="mode === 'many' && manyCount > 1 ? __('Send {0} invites', [manyCount]) : __('Send invite')"
+            data-testid="invite-send"
+            @mousedown="keepFocus"
+          />
         </div>
       </UiForm>
     </UiDialog>

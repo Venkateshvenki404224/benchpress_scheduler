@@ -922,9 +922,9 @@ def first_run() -> dict:
 
 	    bench --site <site> execute benchpress_scheduler.demo.load.first_run
 
-	Removes every Scheduler Host row (Demo Admin's own `demo-admin` row included: the People step counts any
+	Removes every Scheduler Host row (Arjun Rao's own `demo-admin` row included: the People step counts any
 	active host), every team and their event types, bookings, schedules and jobs, then runs `default_branding`.
-	Keeps the users (Demo Admin keeps its Scheduler Admin role), the "Demo outbox" account and `mute_emails`, so
+	Keeps the users (Arjun Rao keeps its Scheduler Admin role), the "Demo outbox" account and `mute_emails`, so
 	the Email step stays done. `reset` brings everything back. System Manager only, demo sites only."""
 	_guard()
 	_require_staff()

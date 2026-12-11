@@ -9,3 +9,4 @@ benchpress_scheduler.patches.booking_indexes
 benchpress_scheduler.patches.default_accent_untouched
 benchpress_scheduler.patches.job_reasons_as_sentences
 benchpress_scheduler.patches.round_robin_assignment_method
+benchpress_scheduler.patches.activity_log_seven_days

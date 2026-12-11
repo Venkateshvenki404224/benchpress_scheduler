@@ -8,7 +8,7 @@ one change that scheduling needs: only a host who is **free at the time the cust
 
 | Method | Who gets the meeting |
 |---|---|
-| **Round Robin** | The next host in turn, in the order of the list, who is free at that time. A host who is busy is skipped and keeps their place. After the last host the turn goes back to the first. |
+| **Round Robin** | The next host in turn, in the order of the list, who is free at that time. A host who is busy is skipped (no catch-up turn: the turn moves on from whoever got the meeting). After the last host the turn goes back to the first. |
 | **Load Balancing** | The free host with the fewest **upcoming meetings**: bookings still ahead that are confirmed or waiting for confirmation, across every event type. A tie goes to the host higher in the list. |
 
 Every round robin event type has its own method (event type editor, **Team** tab, "How the host is picked") and its
@@ -32,8 +32,8 @@ An admin adds rules in **Settings › Assignment rules**. A rule has:
 ## How a host is picked
 
 1. **A reschedule** keeps the same host when they are free at the new time.
-2. **Rules,** highest priority first. A rule fits when it covers the event type, today is one of its days (or it has
-   none) and its condition matches the customer's answer (or it has none). The first rule that fits **and** has a
+2. **Rules,** highest priority first. A rule fits when it covers the event type, the day of the meeting (workspace time
+   zone) is one of its days (or it has none) and its condition matches the customer's answer (or it has none). The first rule that fits **and** has a
    free host picks one of its hosts by its method.
 3. **The event type's own method,** over its own rotating hosts, when no rule fits or none of a fitting rule's hosts
    is free.
@@ -41,8 +41,8 @@ An admin adds rules in **Settings › Assignment rules**. A rule has:
 The times a customer sees do not change: a time shows when every fixed host is free and at least one rotating host
 is free. The customer answers the booking questions after picking a time, which is why step 3 exists.
 
-The booking remembers what assigned it. The booking sheet shows "Assigned by: Hardware questions" or "Assigned by:
-Round Robin".
+The booking remembers which rule assigned it. The booking sheet shows, under "Assigned by", "Rule: Hardware
+questions", or the event type's method ("Round robin" or "Load balancing") when no rule did.
 
 ## Example
 

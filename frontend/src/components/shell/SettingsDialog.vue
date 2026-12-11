@@ -26,6 +26,7 @@ const PAGES: Record<SettingsKey, Component> = {
   workspace: defineAsyncComponent(() => import('@/pages/host/Workspace.vue')),
   branding: defineAsyncComponent(() => import('@/pages/host/Branding.vue')),
   people: defineAsyncComponent(() => import('@/pages/host/People.vue')),
+  'assignment-rules': defineAsyncComponent(() => import('@/pages/host/AssignmentRules.vue')),
   integrations: defineAsyncComponent(() => import('@/pages/host/Integrations.vue')),
   'activity-log': defineAsyncComponent(() => import('@/pages/host/IntegrationLog.vue')),
 }
@@ -75,10 +76,10 @@ const ITEM =
       >
         <div class="flex gap-1 overflow-x-auto py-2 pe-14 ps-3 md:block md:space-y-5 md:overflow-visible md:p-3 md:pt-5">
           <div v-for="g in groups" :key="g.label" class="flex shrink-0 md:block">
-            <p :id="'settings-group-' + g.label.toLowerCase()" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
+            <p :id="'settings-group-' + g.label.toLowerCase().replace(/\s+/g, '-')" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
               {{ __(g.label) }}
             </p>
-            <ul class="flex gap-1 md:flex-col md:gap-0.5" :aria-labelledby="'settings-group-' + g.label.toLowerCase()">
+            <ul class="flex gap-1 md:flex-col md:gap-0.5" :aria-labelledby="'settings-group-' + g.label.toLowerCase().replace(/\s+/g, '-')">
               <li v-for="s in g.sections" :key="s.key" class="shrink-0">
                 <UiLink
                   :to="settingsTo(s.key)"

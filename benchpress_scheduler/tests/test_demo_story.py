@@ -114,7 +114,7 @@ class TestDemoStory(IntegrationTestCase):
 			D.STORY_INVITES,
 			("demo.host4@example.com", "demo.invite1@example.com", "demo.invite2@example.com", "demo.invite3@example.com"),
 		)
-		self.assertEqual(D.STORY_HOST_NAME, "Demo Host Four")
+		self.assertEqual(D.STORY_HOST_NAME, "Sam Okafor")
 		self.assertFalse(set(D.STORY_INVITES) & set(D.USER_EMAILS), "a story invite is never a core user")
 		with open(STORY_PNG, "rb") as fh:
 			head = fh.read(24)
@@ -255,11 +255,13 @@ class TestDemoStory(IntegrationTestCase):
 		self.assertTrue(_steps(ADMIN)["ready"])
 		hosts_before = frappe.db.count("Scheduler Host", {"user": ("in", D.USER_EMAILS)})
 		self.assertEqual(hosts_before, 4)
+		with open(frappe.get_site_path("site_config.json")) as fh:
+			mute_before = json.load(fh).get("mute_emails")
 
 		out = _quiet(load.first_run)
 
 		self.assertGreaterEqual(out["hosts"], 4)
-		self.assertEqual(frappe.db.count("Scheduler Host"), 0, "every host row, Demo Admin's own included")
+		self.assertEqual(frappe.db.count("Scheduler Host"), 0, "every host row, the demo admin's own included")
 		self.assertFalse(frappe.db.exists("Scheduler Host", {"slug": D.USERS["admin"][2]}))
 		self.assertEqual(frappe.db.count("Scheduler Team"), 0)
 		self.assertEqual(frappe.db.count("Scheduler Team Member"), 0)
@@ -271,8 +273,9 @@ class TestDemoStory(IntegrationTestCase):
 		self.assertIn("Scheduler Admin", frappe.get_roles(ADMIN))
 		acct = frappe.get_doc("Email Account", D.OUTBOX_ACCOUNT)
 		self.assertEqual((acct.enable_outgoing, acct.default_outgoing), (1, 1))
+		# first_run keeps mail as it was: muted, or sent to a local mail catcher (Mailpit) when the site has one
 		with open(frappe.get_site_path("site_config.json")) as fh:
-			self.assertEqual(json.load(fh).get("mute_emails"), 1)
+			self.assertEqual(json.load(fh).get("mute_emails"), mute_before)
 		self._assert_default()
 		steps = _steps(ADMIN)
 		self.assertTrue(steps["email"], "email done (Demo outbox)")

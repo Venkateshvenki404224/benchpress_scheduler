@@ -83,7 +83,7 @@ def purge() -> int:
 
 def _purge() -> int:
 	now = utcnow()
-	days = frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 90
+	days = frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 7
 	cutoff = now - timedelta(days=int(days))
 	for name, expires in frappe.db.sql(
 		"""select j.name, b.token_expires_utc from `tabScheduler Job` j

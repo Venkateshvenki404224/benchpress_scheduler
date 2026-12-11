@@ -2,12 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { reactive } from 'vue'
-import { blankForm, embedPath, fromServer, previewPath, questionKey, serverFieldErrors, slugify, tabOf, toPayload, validate } from '../model'
+import { assignedByText, blankForm, type Kind, embedPath, fieldLabel, fieldTestid, fromServer, methodLabel, previewPath, questionKey, serverFieldErrors, slugify, tabOf, toPayload, validate } from '../model'
 import { eventTemplates } from '@/lib/templates'
 import QuestionEditor from '../QuestionEditor.vue'
 import LocationTab from '../LocationTab.vue'
 import ColorSwatches from '../ColorSwatches.vue'
 import ShareTab from '../ShareTab.vue'
+import TeamTab from '../TeamTab.vue'
+import { session } from '@/stores/session'
 
 const tick = () => new Promise((r) => setTimeout(r, 30))
 
@@ -29,14 +31,15 @@ describe('model', () => {
     expect(f.color).toBe('#E2751A')
   })
   it('payload has 0/1 flags, no display fields, hosts only for team types', () => {
-    const f = { ...blankForm(), title: ' T ', slug: 'tt-x', hosts: [{ host: 'H1', display_name: 'Ana', role: 'Rotating' as const, priority: 'High' as const, weight: 100 }] }
+    const f = { ...blankForm(), title: ' T ', slug: 'tt-x', hosts: [{ host: 'H1', display_name: 'Ana', role: 'Rotating' as const }] }
     const p = toPayload(f)
     expect(p.title).toBe('T')
     expect(p.is_active).toBe(1)
     expect(p.hosts).toEqual([])
     expect(p.name).toBeUndefined()
     const t = toPayload({ ...f, owner_kind: 'Team', team: 'TM1', name: 'ET-1' })
-    expect(t.hosts).toEqual([{ host: 'H1', role: 'Rotating', priority: 'High', weight: 100 }])
+    // Priority and weight are no longer sent (assignment rules, owner decision D-2): host and role only, in turn order.
+    expect(t.hosts).toEqual([{ host: 'H1', role: 'Rotating' }])
     expect(t.team).toBe('TM1')
     expect(t.name).toBe('ET-1')
   })
@@ -61,6 +64,35 @@ describe('model', () => {
     expect(serverFieldErrors({ messages: ['That link name is taken.'], data: { fields: ['slug'] } })).toEqual({ slug: 'That link name is taken.' })
     expect(serverFieldErrors({ message: 'You already have an event type with this slug.' })).toEqual({ slug: 'You already have an event type with this slug.' })
     expect(serverFieldErrors({ message: 'Nope' })).toEqual({})
+  })
+  it('assignment method: read, sent, checked, and mapped to the Team tab', () => {
+    expect(blankForm().assignment_method).toBe('Round Robin')
+    expect(fromServer({ assignment_method: 'Load Balancing' }).assignment_method).toBe('Load Balancing')
+    expect(fromServer({ assignment_method: 'Fair share' }).assignment_method).toBe('Round Robin')
+    expect(fromServer({}).assignment_method).toBe('Round Robin')
+    const f = fromServer({ name: 'ET-1', title: 'Support call', slug: 'support-call', team: 'TM1', kind: 'Round robin', assignment_method: 'Load Balancing', hosts: [{ host: 'H2', display_name: 'Two', role: 'Rotating', priority: 'High', weight: 300 }] })
+    expect(f.hosts).toEqual([{ host: 'H2', display_name: 'Two', role: 'Rotating' }])
+    expect(toPayload(f).assignment_method).toBe('Load Balancing')
+    expect(toPayload(f).hosts).toEqual([{ host: 'H2', role: 'Rotating' }])
+    expect(validate({ ...f, assignment_method: 'Other' as any }).assignment_method).toBe('Choose how the host is picked.')
+    expect(validate(f)).toEqual({})
+    expect(tabOf('assignment_method')).toBe('team')
+    expect(fieldLabel('assignment_method')).toBe('How the host is picked')
+    expect(fieldTestid('assignment_method')).toBe('f-assignment-method')
+    expect(serverFieldErrors({ messages: ['Choose how the host is picked.'], data: { fields: ['assignment_method'] } })).toEqual({ assignment_method: 'Choose how the host is picked.' })
+    expect(fieldLabel('hosts.1.role')).toBe('Host 2')
+    expect(fieldTestid('hosts.1.role')).toBe('host-remove-1')
+  })
+  it('method labels and the booking sheet "Assigned by" words (44-ux §0.1, §6)', () => {
+    expect(methodLabel('Round Robin')).toBe('Round robin')
+    expect(methodLabel('Load Balancing')).toBe('Load balancing')
+    expect(assignedByText({ rule: 'Hardware questions' })).toBe('Rule: Hardware questions')
+    expect(assignedByText({ method: 'Round Robin' })).toBe('Round robin')
+    expect(assignedByText({ method: 'Load Balancing' })).toBe('Load balancing')
+    expect(assignedByText({ rule: 'Hardware questions', deleted: true })).toBe('Rule: Hardware questions (deleted)')
+    expect(assignedByText({ rule: '', deleted: true })).toBe('A rule that was deleted')
+    expect(assignedByText(null)).toBe('')
+    expect(assignedByText(undefined)).toBe('')
   })
   it('embed and preview paths', () => {
     expect(embedPath('/book/h/ana/intro')).toBe('/book/e/h/ana/intro')
@@ -153,5 +185,119 @@ describe('ShareTab', () => {
     expect(code).toContain('data-benchpress-inline')
     expect(code).toContain('/book/e/h/ana/intro')
     expect(code).toContain('embed.js')
+  })
+})
+
+describe('TeamTab (assignment rules 44-ux §5)', () => {
+  const pickable = [
+    { name: 'H1', display_name: 'Demo Host One' },
+    { name: 'H2', display_name: 'Demo Host Two' },
+    { name: 'H3', display_name: 'Demo Host Three' },
+  ]
+  const rr = () =>
+    reactive({
+      ...blankForm(),
+      owner_kind: 'Team' as const,
+      team: 'TM1',
+      kind: 'Round robin' as Kind,
+      hosts: [
+        { host: 'H1', display_name: 'Demo Host One', role: 'Rotating' as const },
+        { host: 'H2', display_name: 'Demo Host Two', role: 'Rotating' as const },
+        { host: 'H3', display_name: 'Demo Host Three', role: 'Fixed' as const },
+      ],
+    })
+  const mountTab = (form: ReturnType<typeof rr>, props: Record<string, unknown> = {}) =>
+    mount(TeamTab, { attachTo: document.body, props: { form, errors: {}, pickable, ...props }, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+
+  it('round robin: method radios, no priority or weight, order note and rule text follow the method', async () => {
+    const form = rr()
+    const w = mountTab(form, { ruleTexts: { 'Round Robin': 'Server words RR.', 'Load Balancing': 'Server words LB.' } })
+    const group = w.find('[data-testid="f-assignment-method"]')
+    expect(group.text()).toContain('How the host is picked')
+    expect(w.find('[data-testid="method-round-robin"]').attributes('aria-checked')).toBe('true')
+    expect(w.find('[data-testid="method-round-robin"]').attributes('role')).toBe('radio')
+    expect(group.text()).toContain('The rotating hosts take turns in the order of the list below.')
+    expect(group.text()).toContain('The free host with the fewest upcoming meetings gets it. The list order breaks ties.')
+    expect(w.find('[data-testid="host-priority-0"]').exists()).toBe(false)
+    expect(w.find('[data-testid="host-weight-0"]').exists()).toBe(false)
+    expect(w.text()).not.toMatch(/Priority|Weight/)
+    expect(w.find('[data-testid="host-role-2"]').text()).toContain('Always included')
+    expect(w.find('[data-testid="hosts-order-note"]').text()).toBe('Rotating hosts take turns from the top of this list. Hosts marked Always included join every meeting.')
+    expect(w.find('[data-testid="rule-text"]').text()).toBe('Server words RR.')
+    await w.find('[data-testid="method-load-balancing"]').trigger('click')
+    await tick()
+    expect(form.assignment_method).toBe('Load Balancing')
+    expect(w.find('[data-testid="hosts-order-note"]').text()).toBe('Ties go to the rotating host higher in this list. Hosts marked Always included join every meeting.')
+    expect(w.find('[data-testid="rule-text"]').text()).toBe('Server words LB.')
+    w.unmount()
+  })
+  it('falls back to the 44-ux §3 words when the server sent none', async () => {
+    const form = rr()
+    const w = mountTab(form)
+    expect(w.find('[data-testid="rule-text"]').text()).toMatch(/^Who gets the meeting: the rotating hosts take turns in the order of this list\./)
+    form.assignment_method = 'Load Balancing'
+    await tick()
+    expect(w.find('[data-testid="rule-text"]').text()).toMatch(/^Who gets the meeting: of the rotating hosts free at the time the invitee picks, the one with the fewest upcoming meetings/)
+    w.unmount()
+  })
+  it('the host order is the turn order: move up and down, ends aria-disabled, a polite status', async () => {
+    const form = rr()
+    const w = mountTab(form)
+    expect(w.find('[data-testid="host-up-0"]').attributes('aria-disabled')).toBe('true')
+    expect(w.find('[data-testid="host-down-2"]').attributes('aria-disabled')).toBe('true')
+    expect(w.find('[data-testid="host-up-0"]').attributes('aria-label')).toBe('Move Demo Host One up')
+    await w.find('[data-testid="host-down-0"]').trigger('click')
+    await tick()
+    expect(form.hosts.map((h) => h.host)).toEqual(['H2', 'H1', 'H3'])
+    expect(w.find('[data-testid="hosts-status"]').text()).toBe('Demo Host One is now number 2 of 3.')
+    await w.find('[data-testid="host-up-2"]').trigger('click')
+    await tick()
+    expect(form.hosts.map((h) => h.host)).toEqual(['H2', 'H3', 'H1'])
+    await w.find('[data-testid="host-up-0"]').trigger('click') // the first row: nothing happens
+    await tick()
+    expect(form.hosts.map((h) => h.host)).toEqual(['H2', 'H3', 'H1'])
+    expect(toPayload(form).hosts.map((h: { host: string }) => h.host)).toEqual(['H2', 'H3', 'H1'])
+    await w.find('[data-testid="host-remove-1"]').trigger('click')
+    await tick()
+    expect(form.hosts.map((h) => h.host)).toEqual(['H2', 'H1'])
+    w.unmount()
+  })
+  it('the rules line: a link to Settings for an admin, who sets them up for a host (no admin named)', async () => {
+    const was = session.isAdmin
+    try {
+      session.isAdmin = false
+      let w = mountTab(rr())
+      let note = w.find('[data-testid="rules-note"]').text()
+      expect(note).toContain("Assignment rules can send bookings to other hosts by the invitee's answer or the day.")
+      expect(note).toContain('A Scheduler admin in your workspace sets them up.')
+      expect(w.find('[data-testid="rules-link"]').exists()).toBe(false)
+      w.unmount()
+      session.isAdmin = true
+      w = mountTab(rr())
+      note = w.find('[data-testid="rules-note"]').text()
+      expect(note).not.toContain('A Scheduler admin in your workspace')
+      expect(w.find('[data-testid="rules-link"]').text()).toBe('Assignment rules')
+      w.unmount()
+    } finally {
+      session.isAdmin = was
+    }
+  })
+  it('collective: the list without method, order, roles or rule lines', () => {
+    const form = rr()
+    form.kind = 'Collective'
+    const w = mountTab(form)
+    expect(w.find('[data-testid="f-assignment-method"]').exists()).toBe(false)
+    expect(w.find('[data-testid="host-up-0"]').exists()).toBe(false)
+    expect(w.find('[data-testid="host-role-0"]').exists()).toBe(false)
+    expect(w.find('[data-testid="host-remove-0"]').exists()).toBe(true)
+    expect(w.find('[data-testid="hosts-order-note"]').exists()).toBe(false)
+    expect(w.find('[data-testid="rule-text"]').exists()).toBe(false)
+    expect(w.find('[data-testid="rules-note"]').exists()).toBe(false)
+    w.unmount()
+  })
+  it('a method error from the server shows under the radio group', () => {
+    const w = mountTab(rr(), { errors: { assignment_method: 'Choose how the host is picked.' } })
+    expect(w.find('[data-testid="f-assignment-method-error"]').text()).toContain('Choose how the host is picked.')
+    w.unmount()
   })
 })

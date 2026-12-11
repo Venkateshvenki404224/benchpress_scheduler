@@ -1,7 +1,7 @@
 // Product tours (owner, 11 Dec 2026): "Getting started" walks a person through the app, one coach mark per step
 // (UiCoachMark), pointing at the real part of the screen. Two tours: the host tour (make an event type from a
 // template, share it, set hours, handle bookings, profile and calendar) and the admin tour (the set-up checklist,
-// Settings: Branding, People, workspace defaults, Calendars and apps; Teams; Reports). The runner is
+// Settings: Branding, People, workspace defaults, Calendars and apps, Assignment rules; Teams; Reports). The runner is
 // components/tour/TourRunner.vue; progress is stores/tour.ts.
 //
 // A step:
@@ -161,7 +161,7 @@ export const TOURS: Record<TourId, Tour> = {
         at: { path: '/' },
         target: [id('user-menu')],
         title: 'Settings',
-        body: 'Everything you set for the workspace is in Settings, in this menu: branding, people, workspace defaults and integrations. The next steps open it for you.',
+        body: 'Everything you set for the workspace is in Settings, in this menu: branding, people, assignment rules, workspace defaults and integrations. The next steps open it for you.',
       },
       {
         id: 'branding',
@@ -194,6 +194,15 @@ export const TOURS: Record<TourId, Tour> = {
         side: 'top',
         title: 'Calendars and apps',
         body: 'Google and Zoho keys let hosts connect their calendars; a System Manager adds them. Jitsi video works with no set-up. Webhooks send each booking to your other systems.',
+      },
+      {
+        // Assignment rules spec 44-ux §7 (A-08): between Calendars and apps and Teams.
+        id: 'assignment-rules',
+        at: { path: '/', settings: 'assignment-rules' },
+        target: [`${id('settings-pane')} h1`],
+        side: 'bottom',
+        title: 'Assignment rules',
+        body: 'Send round robin bookings to the right hosts: by the invitee’s answer, such as which product they ask about, or by the day of the meeting. When no rule fits, the event type picks from its own hosts, by its own method.',
       },
       {
         id: 'teams',

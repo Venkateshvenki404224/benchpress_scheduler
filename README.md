@@ -185,7 +185,16 @@ Once a System Manager has given the first admin the **Scheduler Admin** role (In
 
 Then each host signs in from their invitation email and does their own steps, listed under **Get ready** on their dashboard: their profile (name, photo and time zone, in Settings › Profile), their weekly hours (Availability), their calendar (Settings › Calendars and apps, once step 2 is done), an event type (Event types), and sharing their link. People book on that link without signing in. An admin who takes bookings too uses **Make me a host** in Settings › Profile, then does the same steps. **Getting started**, at the foot of the side menu, offers a guided tour of all of this: the admin tour and the host tour.
 
-For round robin team meetings, an admin can add **assignment rules** (Settings › Workspace) to send bookings to particular hosts by meeting type, by the customer's answer to a booking question, or by the day of the meeting. See [Assignment rules](docs/ASSIGNMENT-RULES.md).
+For round robin team meetings, an admin can add **assignment rules** (Settings › Assignment rules, in the Workspace admin group; the admin tour stops there after Calendars and apps). This step is optional: without rules, each round robin event type picks from its own rotating hosts.
+
+- **What a rule is.** A rule sends round robin bookings to hosts you choose. It names one or more round robin event types and, if you want, one booking question and the answers that fit, for example "Which product is this about?" is Hardware. It has its own list of hosts, a way of picking from them and a priority.
+- **How a host is picked.** **Round robin:** the hosts take turns in the order of the list. **Load balancing:** the free host with the fewest upcoming meetings, counting all their event types, gets it; the list order breaks ties. Either way, only a host who is free at the time the invitee picked can get the meeting. A busy host is skipped.
+- **Which rule.** When someone books, the rules are checked from the highest priority down (rules with the same number go in name order). The first rule that fits the event type, the day and the answer, and has a host free at that time, picks the host. A rule that is switched off is skipped.
+- **Fallback.** If a rule does not fit, or none of its hosts is free, the next rule is tried. After the last rule the event type picks from its own rotating hosts, by its own method (Team tab, "How the host is picked"). So a booking always gets a host while any rotating host is free at that time.
+- **Days.** A rule can work on some weekdays only. The day is the day of the meeting, in the workspace time zone (Settings › General), not the day the booking is made. No days picked means every day.
+- **What stays the same.** The times invitees see do not change: a time shows when every fixed host and at least one rotating host is free. A reschedule keeps the same host when they are free at the new time. The booking sheet shows what assigned the host ("Assigned by"). Hosts and team managers see that rules exist on the Team tab, with "A Scheduler admin in your workspace sets them up."
+
+More detail: [Assignment rules](docs/ASSIGNMENT-RULES.md).
 
 ## Integrations
 

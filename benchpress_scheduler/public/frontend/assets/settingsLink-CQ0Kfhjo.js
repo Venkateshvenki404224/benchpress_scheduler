@@ -1,1 +1,0 @@
-import{r as u}from"./router.host-O-8cJvXZ.js";function c(t,e={}){const s=u.currentRoute.value,{status:a,...r}=s.query;return{path:s.path,query:{...r,...e,settings:t}}}function i(){const t=u.currentRoute.value,{settings:e,status:s,gmail:a,oauth:r,...n}=t.query;return{path:t.path,query:n}}export{i as a,c as s};

@@ -5,14 +5,14 @@
 // which is not rendered for a host. `navigate` fires on every pick, so the drawer can close even on the current page.
 import { computed, useId } from 'vue'
 import { useRoute } from 'vue-router'
-import { isAdmin } from '@/stores/session'
+import { isAdmin, session } from '@/stores/session'
 import { navGroups } from '@/lib/nav'
 import { UiLink } from '@/components/ui'
 
 defineEmits<{ navigate: [] }>()
 
 const route = useRoute()
-const groups = computed(() => navGroups(isAdmin()))
+const groups = computed(() => navGroups(isAdmin(), !!session.host))
 const active = computed(() => route.meta.section as string | undefined)
 const adminHeading = useId()
 

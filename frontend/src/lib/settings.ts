@@ -1,9 +1,10 @@
 // The Settings dialog's sections (owner, 11 Dec 2026: Settings opens from the user menu as one large dialog with the
 // sections down the side, like Frappe Helpdesk). The dialog is driven by the address: `?settings=<key>` on whatever
 // screen is open, so the screen stays behind it, a refresh keeps it open and a link can open it. The old addresses
-// (/settings, /integrations, /integrations/log, /people, /branding, /workspace) redirect here (router.host.ts).
+// (/settings, /integrations, /integrations/log, /people, /assignment-rules, /branding, /workspace) redirect here
+// (router.host.ts).
 // Labels are source texts; the dialog translates them. `admin` sections are for workspace admins only.
-export type SettingsKey = 'profile' | 'workspace' | 'branding' | 'people' | 'integrations' | 'activity-log'
+export type SettingsKey = 'profile' | 'workspace' | 'branding' | 'people' | 'assignment-rules' | 'integrations' | 'activity-log'
 
 export interface SettingsSection {
   key: SettingsKey
@@ -24,12 +25,14 @@ export interface SettingsGroup {
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   { label: 'Account', sections: [{ key: 'profile', label: 'Profile', icon: 'lucide-circle-user', path: '/settings' }] },
   {
-    label: 'Workspace',
+    label: 'Workspace admin',
     admin: true,
     sections: [
-      { key: 'workspace', label: 'General', icon: 'lucide-building-2', admin: true, path: '/workspace' },
+      { key: 'workspace', label: 'Workspace', icon: 'lucide-building-2', admin: true, path: '/workspace' },
       { key: 'branding', label: 'Branding', icon: 'lucide-palette', admin: true, path: '/branding' },
       { key: 'people', label: 'People', icon: 'lucide-user-cog', admin: true, path: '/people' },
+      // Assignment rules (A-05, docs/assignment-rules/44-ux.md §1.1).
+      { key: 'assignment-rules', label: 'Assignment rules', icon: 'lucide-split', admin: true, path: '/assignment-rules' },
     ],
   },
   {

@@ -81,7 +81,7 @@ class TestTrackChanges(IntegrationTestCase):
 
 class TestDailyPurge(JobCase):
 	def test_purge_deletes_only_rows_older_than_retention(self):
-		days = int(frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 90)
+		days = int(frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 7)
 		old = self.make_job(status="Sent")
 		edge_new = self.make_job(status="Dead")
 		fresh = self.make_job(status="Failed")

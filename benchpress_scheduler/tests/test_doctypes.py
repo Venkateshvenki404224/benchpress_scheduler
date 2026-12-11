@@ -312,7 +312,7 @@ class TestDoctypes(IntegrationTestCase):
 		self.assertEqual(
 			(s.week_start, s.time_format, s.default_min_notice_minutes, s.default_window_days,
 			 s.pending_expiry_hours, s.jitsi_base_url, s.show_powered_by, s.log_retention_days),
-			("Monday", "12 h", 60, 30, 48, "https://meet.jit.si", 1, 90),
+			("Monday", "12 h", 60, 30, 48, "https://meet.jit.si", 1, 7),
 		)
 		self.assertTrue(s.default_timezone)
 
@@ -365,7 +365,8 @@ class TestDoctypes(IntegrationTestCase):
 			("jitsi_base_url", "https://user:pw@meet.example.com"),
 			("privacy_policy_url", "javascript:alert(1)"),
 			("embed_allowed_origins", "https://a.example.com/path"),
-			("log_retention_days", 1),
+			("log_retention_days", 0),
+			("log_retention_days", 91),
 			("default_window_days", 0),
 		):
 			doc = frappe.get_doc("Scheduler Settings")

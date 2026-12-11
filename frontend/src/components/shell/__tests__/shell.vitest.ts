@@ -6,7 +6,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent, h } from 'vue'
 
-const env = vi.hoisted(() => ({ wide: false, admin: false }))
+const env = vi.hoisted(() => ({ wide: false, admin: false, noHost: false }))
 vi.hoisted(() => {
   window.matchMedia = ((q: string) => ({
     matches: q.includes('min-width: 1024px') ? env.wide : false,
@@ -23,7 +23,10 @@ vi.hoisted(() => {
 vi.mock('@/stores/apps', () => ({ apps: { list: [], loaded: true }, loadApps: () => Promise.resolve() }))
 vi.mock('@/stores/session', async (orig) => {
   const real = (await orig()) as Record<string, unknown>
-  return { ...real, isAdmin: () => env.admin, isSystemManager: () => false, roleName: () => (env.admin ? 'Scheduler Admin' : 'Scheduler Host') }
+  // The person takes bookings (a host profile) unless a test says otherwise: Availability is only shown then.
+  const session = real.session as Record<string, unknown>
+  Object.defineProperty(session, 'host', { configurable: true, get: () => (env.noHost ? null : { slug: 'demo-host1' }) })
+  return { ...real, session, isAdmin: () => env.admin, isSystemManager: () => false, roleName: () => (env.admin ? 'Scheduler Admin' : 'Scheduler Host') }
 })
 
 const Page = defineComponent({ render: () => h('h1', 'Page') })
@@ -63,6 +66,7 @@ const press = (key: string, target: EventTarget, init: KeyboardEventInit = {}) =
 beforeEach(() => {
   env.wide = true
   env.admin = false
+  env.noHost = false
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -91,6 +95,15 @@ describe('AppSidebar (1024 px and wider)', () => {
     const links = [...document.querySelectorAll<HTMLElement>('[data-testid="sidebar"] nav a')]
     expect(links.map((a) => a.textContent!.trim())).toEqual(['Dashboard', 'Event types', 'Bookings', 'Availability', 'Teams', 'Reports'])
     expect(q('[data-testid="nav-group-admin"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('an admin who takes no bookings does not see Availability (owner, 12 Dec 2026)', async () => {
+    env.admin = true
+    env.noHost = true
+    const { w } = await mountShell()
+    const links = [...document.querySelectorAll<HTMLElement>('[data-testid="sidebar"] nav a')]
+    expect(links.map((a) => a.textContent!.trim())).toEqual(['Dashboard', 'Event types', 'Bookings', 'Teams', 'Reports'])
     w.unmount()
   })
 

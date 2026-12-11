@@ -195,6 +195,29 @@ describe('People (T-29)', () => {
     expect(loadSetup).toHaveBeenCalled()
   })
 
+  it('invites several people at once: "Name <email>" or an email alone, commas or lines; bad lines stay (owner, 12 Dec 2026)', async () => {
+    await people([row({})])
+    q('[data-testid=invite-open]')!.click()
+    await flushPromises()
+    const toggle = q('[data-testid=invite-mode]') as HTMLButtonElement
+    toggle.click()
+    await flushPromises()
+    const box = q('[data-testid=invite-many] textarea, textarea[data-testid=invite-many]') as HTMLTextAreaElement
+    box.value = 'Priya Nair <priya@example.com>, tom.becker@example.com\nnot-an-email'
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(q('[data-testid=invite-send]')!.textContent).toContain('Send 2 invites')
+    post.mockResolvedValue({ name: 'H', welcome_mail_queued: true })
+    await submitInvite()
+    const invites = post.mock.calls.filter((c) => c[0] === 'admin.invite_host').map((c) => [c[1].full_name, c[1].email])
+    expect(invites).toEqual([
+      ['Priya Nair', 'priya@example.com'],
+      ['Tom Becker', 'tom.becker@example.com'],
+    ])
+    expect(q('[data-testid=invite-many-result]')!.textContent).toContain('not-an-email')
+    expect((q('[data-testid=invite-many] textarea, textarea[data-testid=invite-many]') as HTMLTextAreaElement).value).toBe('not-an-email')
+  })
+
   it('warns when no set-password email went out', async () => {
     await people([row({})])
     q('[data-testid=invite-open]')!.click()

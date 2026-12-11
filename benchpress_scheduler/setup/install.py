@@ -86,7 +86,7 @@ SETTINGS_DEFAULTS = {
 	"pending_expiry_hours": 48,
 	"jitsi_base_url": "https://meet.jit.si",
 	"show_powered_by": 1,
-	"log_retention_days": 90,
+	"log_retention_days": 7,
 }
 
 # Plan §2.2 and docs/45-design-notes.md §8. The colours come from design/brand-defaults.json (plan 40 D-18).

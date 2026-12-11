@@ -159,7 +159,7 @@ def save_settings(settings: dict):
 				"default_min_notice_minutes": (0, 525600, "Default minimum notice"),
 				"default_window_days": (1, 730, "Default booking window"),
 				"pending_expiry_hours": (1, 720, "Pending request expiry"),
-				"log_retention_days": (7, 3650, "Log retention"),
+				"log_retention_days": (1, 90, "Activity log retention"),
 			}[key]
 			clean[key] = err.run(key, v.int_in, raw, low, high, label)
 		elif key in ("privacy_policy_url", "jitsi_base_url"):

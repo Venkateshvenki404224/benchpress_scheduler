@@ -11,18 +11,22 @@ export interface NavItem {
   icon: string
   /** Only workspace admins see it (the "Workspace admin" group). */
   admin?: boolean
+  /** Only people who take bookings (with a host profile) see it: an admin without one has nothing there. */
+  host?: boolean
 }
 
 export const NAV: NavItem[] = [
   { section: 'dashboard', label: 'Dashboard', path: '/', icon: 'lucide-layout-dashboard' },
   { section: 'event-types', label: 'Event types', path: '/event-types', icon: 'lucide-calendar-plus' },
   { section: 'bookings', label: 'Bookings', path: '/bookings', icon: 'lucide-calendar-check' },
-  { section: 'availability', label: 'Availability', path: '/availability', icon: 'lucide-clock' },
+  { section: 'availability', label: 'Availability', path: '/availability', icon: 'lucide-clock', host: true },
   { section: 'teams', label: 'Teams', path: '/teams', icon: 'lucide-users' },
   { section: 'reports', label: 'Reports', path: '/reports', icon: 'lucide-chart-column' },
 ]
 
-/** The two groups of the sidebar: the host's screens, then the admin group (empty for a host). */
-export function navGroups(admin: boolean): { main: NavItem[]; admin: NavItem[] } {
-  return { main: NAV.filter((n) => !n.admin), admin: admin ? NAV.filter((n) => n.admin) : [] }
+/** The two groups of the sidebar: the host's screens, then the admin group (empty for a host). Screens for people who
+ * take bookings (Availability) are left out for an admin without a host profile (owner, 12 Dec 2026). */
+export function navGroups(admin: boolean, takesBookings = true): { main: NavItem[]; admin: NavItem[] } {
+  const shown = (n: NavItem) => takesBookings || !n.host
+  return { main: NAV.filter((n) => !n.admin && shown(n)), admin: admin ? NAV.filter((n) => n.admin && shown(n)) : [] }
 }

@@ -1,0 +1,4 @@
+/* The token file may hold every literal. */
+@font-face { font-family: 'Fixture Sans'; src: url(/fonts/fixture.woff2) format('woff2'); }
+:root { --color-paper: oklch(97% 0.006 80); --color-ink: #1F1D1A; --font-sans: 'Fixture Sans', system-ui; }
+.dark { --color-paper: rgb(20 20 20); }

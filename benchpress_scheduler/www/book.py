@@ -7,7 +7,7 @@ Frappe then demands the header)."""
 import frappe
 
 from benchpress_scheduler.security.headers import page_nonce
-from benchpress_scheduler.www.scheduler import _single, get_branding
+from benchpress_scheduler.www.scheduler import _single, get_branding, site_lang
 
 no_cache = 1
 
@@ -18,6 +18,7 @@ def _flag(value, default=1) -> int:
 
 def get_context(context):
 	settings = _single("Scheduler Settings")
+	lang = site_lang()
 	embed = 1 if (frappe.form_dict.get("embed") or "") in ("1", "true") else 0
 	sched_boot = {
 		"kind": "guest",
@@ -28,11 +29,13 @@ def get_context(context):
 		"week_start": settings.get("week_start") or "Monday",
 		"time_format": settings.get("time_format") or "12 h",
 		"embed": bool(embed),
+		"lang": lang,
 	}
 	boot = {"sched_boot": sched_boot}
 	if frappe.session.user != "Guest":
 		boot["csrf_token"] = frappe.sessions.get_csrf_token()
 	context.boot = boot
+	context.lang = lang
 	context.csp_nonce = page_nonce()
 	context.no_cache = 1
 	return context

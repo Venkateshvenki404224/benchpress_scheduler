@@ -1,8 +1,14 @@
 <script setup lang="ts">
-// One row: globe, "Asia/Kolkata (IST)", Change, and a small 12/24 hour toggle (reka-ui ToggleGroup). Change swaps the
-// row for a searchable list (UiCombobox). Both only change what is shown; no server call.
+// The time zone row beside the times (owner fe2, T-31; ux spec 44 §4.1 item 4): the detected zone
+// ("Asia/Kolkata (GMT+5:30)") with "Change" (a quiet UiButton) at the end of that line, and the 12h/24h toggle
+// (UiToggleGroup, segmented) on its own line below. Change swaps the row for a searchable list (UiCombobox) and a Cancel button. Both
+// only change what is shown; no server call.
+//   <ZonePicker :tz="bk.tz" :hour12="bk.hour12" @update:tz="bk.setZone" @update:hour12="bk.setHour12" />
+// Escape while searching closes the search and gives the focus back to Change; it never reaches the page, so in an
+// embedding frame it does not close the popup (BookingPage only posts 'benchpress:close' for an Escape nobody took).
 import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
-import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui'
+import type { ComponentPublicInstance } from 'vue'
+import { UiButton, UiToggleGroup } from '@/components/ui'
 import type { UiComboOption } from '@/components/ui'
 import { __ } from '@/i18n'
 import { zoneAbbr, zoneText } from '@/stores/booking'
@@ -17,7 +23,7 @@ const props = defineProps<{ tz: string; hour12: boolean }>()
 const emit = defineEmits<{ 'update:tz': [string]; 'update:hour12': [boolean] }>()
 
 const editing = ref(false)
-const changeBtn = ref<HTMLButtonElement | null>(null)
+const changeBtn = ref<ComponentPublicInstance | null>(null)
 const box = ref<HTMLElement | null>(null)
 
 // Browsers list old IANA names (Asia/Calcutta): the list holds the current names only (lib/zones.ts), and a search
@@ -29,7 +35,7 @@ let cache: UiComboOption[] | null = null
 function zones(): UiComboOption[] {
   let names: string[] = []
   try {
-    names = (Intl as any).supportedValuesOf('timeZone') as string[]
+    names = (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf('timeZone')
   } catch {
     names = []
   }
@@ -54,6 +60,11 @@ const filter = (o: UiComboOption, q: string) => {
 }
 
 const current = computed(() => zoneText(props.tz))
+const clock = computed(() => (props.hour12 ? '12' : '24'))
+const clockOptions = computed(() => [
+  { value: '12', label: __('12h'), ariaLabel: __('12h, 12 hour clock'), testid: 'clock-12' },
+  { value: '24', label: __('24h'), ariaLabel: __('24h, 24 hour clock'), testid: 'clock-24' },
+])
 
 // Keys pressed after Change and before the list is on screen are kept and handed to the search box, so a visitor
 // who starts typing at once loses nothing.
@@ -64,6 +75,17 @@ function early(e: KeyboardEvent) {
   else if (e.key.length === 1) typed += e.key
   else return
   e.preventDefault()
+}
+const frame = () => new Promise<void>((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 16)))
+/** Puts the kept keys into the search box once the list has settled (it writes the chosen zone into it on mount). */
+async function handOver(input: HTMLInputElement) {
+  input.focus()
+  if (!typed) return
+  for (let i = 0; i < 3; i++) await frame()
+  if (!editing.value || !input.isConnected) return
+  input.value = typed
+  typed = ''
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 async function open() {
   typed = ''
@@ -78,63 +100,61 @@ async function open() {
   for (let i = 0; i < 40 && editing.value; i++) {
     await nextTick()
     const input = box.value?.querySelector('input')
-    if (input) {
-      input.focus()
-      if (typed) {
-        input.value = typed
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-        typed = ''
-      }
-      return
-    }
+    if (input) return handOver(input)
     await new Promise((r) => setTimeout(r, 25))
   }
 }
 async function close() {
   editing.value = false
+  typed = ''
   await nextTick()
-  changeBtn.value?.focus()
+  ;(changeBtn.value?.$el as HTMLElement | undefined)?.focus?.()
 }
 function pick(v: string | number | null) {
   if (typeof v === 'string' && v) emit('update:tz', v)
   void close()
 }
-function onFormat(v: unknown) {
-  // ToggleGroup single mode reports undefined when the pressed item is pressed again: keep the current one.
+function onFormat(v: string | string[]) {
   if (v === '12' || v === '24') emit('update:hour12', v === '12')
 }
 </script>
 
 <template>
   <div data-testid="zone-picker">
-    <div v-if="!editing" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0 text-sm">
-      <span class="lucide-globe size-4 shrink-0 text-ink-faint" aria-hidden="true"></span>
-      <p class="min-w-0 flex-1 basis-[11rem] break-words text-ink-muted" :title="current" data-testid="zone-line">
-        <span class="sr-only">{{ __('Times shown in') }} </span>{{ current }}
-      </p>
-      <button ref="changeBtn" type="button" class="btn btn-link -mx-1 min-h-11 shrink-0 px-1 text-sm lg:min-h-8" data-testid="zone-change" @pointerenter="loadCombobox" @focus="loadCombobox" @touchstart.passive="loadCombobox" @click="open">
-        {{ __('Change') }}
-      </button>
-      <ToggleGroupRoot
-        type="single"
-        :model-value="hour12 ? '12' : '24'"
-        :aria-label="__('Clock format')"
-        class="ml-auto inline-flex shrink-0 overflow-hidden rounded-md border border-line text-xs font-semibold"
-        @update:model-value="onFormat"
-      >
-        <ToggleGroupItem
-          v-for="f in ['12', '24']"
-          :key="f"
-          :value="f"
-          class="min-h-11 min-w-11 px-2 tabular-nums focus-visible:outline focus-visible:outline-2 lg:min-h-7 lg:min-w-8"
-          :class="(f === '12') === hour12 ? 'bg-primary text-primary-fg' : 'bg-surface text-ink-muted hover:bg-subtle'"
-          :data-testid="'clock-' + f"
-          >{{ f }}h</ToggleGroupItem
+    <!-- T-51 (finish review, booking 1): Change stays at the end of the zone line it changes at every width; the
+         clock toggle has its own line below, so it never reads as what Change changes. -->
+    <div v-if="!editing" class="flex flex-col items-start gap-1 text-sm">
+      <div class="flex w-full min-w-0 items-center gap-x-2">
+        <span class="lucide-globe size-4 shrink-0 text-ink-2" aria-hidden="true"></span>
+        <p class="min-w-0 flex-1 break-words text-ink-2" data-testid="zone-line">
+          <span class="visually-hidden">{{ __('Times in') }} </span>{{ current }}
+        </p>
+        <UiButton
+          ref="changeBtn"
+          variant="quiet"
+          size="touch"
+          class="-me-2 shrink-0 px-2 text-sm"
+          :aria-label="__('Change time zone')"
+          data-testid="zone-change"
+          @pointerenter="loadCombobox"
+          @focus="loadCombobox"
+          @touchstart.passive="loadCombobox"
+          @click="open"
+          >{{ __('Change') }}</UiButton
         >
-      </ToggleGroupRoot>
+      </div>
+      <UiToggleGroup
+        :model-value="clock"
+        :options="clockOptions"
+        :label="__('Clock format')"
+        size="touch"
+        @update:model-value="onFormat"
+      />
     </div>
-    <div v-else ref="box" tabindex="-1" class="flex items-start gap-2 outline-none" @keydown.esc.stop="close" @keydown="early">
-      <div class="min-w-0 flex-1">
+    <div v-else ref="box" tabindex="-1" class="flex flex-wrap items-start gap-2 outline-none" @keydown.esc.stop.prevent="close" @keydown="early">
+      <!-- T-33: in a narrow times column (the 960 px page and inline embed) the search box takes the whole row and
+           Cancel wraps below it, so the zone name stays readable. -->
+      <div class="min-w-0 flex-1 basis-56">
         <UiCombobox
           :model-value="canonicalZone(tz)"
           :options="options"
@@ -146,7 +166,7 @@ function onFormat(v: unknown) {
           @update:model-value="pick"
         />
       </div>
-      <button type="button" class="btn btn-outline min-h-11" @click="close">{{ __('Cancel') }}</button>
+      <UiButton size="touch" :label="__('Cancel')" data-testid="zone-cancel" @click="close" />
     </div>
   </div>
 </template>

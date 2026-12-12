@@ -767,7 +767,7 @@ def calendar_scope(host: str) -> str:
 def run_calendar_job(job) -> dict:
 	"""Handler for ``calendar`` jobs of a host with a Google connection. Runs under the booking and host lock (R-04)."""
 	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
-		return {"status": "Skipped", "reason": "the booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	with locks.booking_lock(job.booking, calendar_scope(job.host)):
 		return _run_calendar_locked(job)
 
@@ -775,16 +775,16 @@ def run_calendar_job(job) -> dict:
 def _run_calendar_locked(job) -> dict:
 	booking, conn = _load(job)
 	if booking is None:
-		return {"status": "Skipped", "reason": "the booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	if conn is None:
-		return {"status": "Skipped", "reason": "host has no Google account connected"}
+		return {"status": "Skipped", "reason": "The host has no Google account connected."}
 	if conn.status != "Active":
 		raise ProviderError("needs_reauth", False, "Google needs to be connected again.")
 	row = _host_row(booking, job.host)
 	if row is None:
 		gone = engine.dropped_event_id(booking, job.host, "Google") if job.action == "cancelled" else ""
 		if not gone:
-			return {"status": "Skipped", "reason": "the host is not on this booking"}
+			return {"status": "Skipped", "reason": "The host is not on this booking."}
 		GoogleCalendar().cancel_event(conn, gone)  # the booking moved to another host
 		return {"status": "Sent", "response_code": 204, "response_excerpt": "Event deleted"}
 	event_id = row.calendar_event_id if row.calendar_provider == "Google" else ""
@@ -792,22 +792,22 @@ def _run_calendar_locked(job) -> dict:
 	action = job.action
 	if action == "cancelled":
 		if not event_id:
-			return {"status": "Skipped", "reason": "nothing was sent to Google for this booking"}
+			return {"status": "Skipped", "reason": "Nothing was sent to Google for this booking."}
 		if _holds_session_meet(booking, event_id):
-			return {"status": "Skipped", "reason": "this event carries the Meet link of a group session that still has seats"}
+			return {"status": "Skipped", "reason": "This event carries the Meet link of a group session that still has seats."}
 		adapter.cancel_event(conn, event_id)
 		for held in _held_session_events(booking):  # last seat: end the session's Meet event too
 			if held != event_id:
 				adapter.cancel_event(conn, held)
 		return {"status": "Sent", "response_code": 204, "response_excerpt": "Event deleted"}
 	if booking.status != "Confirmed":
-		return {"status": "Skipped", "reason": "booking is not confirmed"}
+		return {"status": "Skipped", "reason": "The booking is not confirmed."}
 	if action == "rescheduled" and event_id:
 		adapter.update_event(conn, event_id, booking, job.host)
 		return {"status": "Sent", "response_code": 200, "response_excerpt": "Event updated"}
 	if action in ("created", "rescheduled"):
 		if event_id:
-			return {"status": "Skipped", "reason": "already in Google Calendar", "response_code": 200}
+			return {"status": "Skipped", "reason": "Already in Google Calendar.", "response_code": 200}
 		meet = (
 			booking.location_type == "Google Meet" and job.host == _organizer(booking) and not booking.join_url
 			and not _session_has_meeting(booking)
@@ -816,7 +816,7 @@ def _run_calendar_locked(job) -> dict:
 		if meet and info.get("created") and info.get("meet_state") != "none":
 			engine.set_external(booking, MEET_EVENT_KEY, info["event_id"])
 		return {"status": "Sent", "response_code": 201, "response_excerpt": "Event created" if info["created"] else "Event already existed"}
-	return {"status": "Skipped", "reason": f"nothing to send to Google for '{action}'"}
+	return {"status": "Skipped", "reason": f"Nothing to send to Google for '{action}'."}
 
 
 def _poll(conn, event_id: str) -> dict:
@@ -840,7 +840,7 @@ def run_meeting_job(job) -> dict:
 	"""Handler for ``meeting`` jobs with provider Google: make the event with a Meet request, read the link. It shares
 	the calendar job's lock, so the two never create the organiser's event twice (R-13)."""
 	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
-		return {"status": "Skipped", "reason": "the booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	with locks.booking_lock(job.booking, calendar_scope(job.host)):
 		return _run_meeting_locked(job)
 
@@ -848,17 +848,14 @@ def run_meeting_job(job) -> dict:
 def _run_meeting_locked(job) -> dict:
 	booking, conn = _load(job)
 	if booking is None:
-		return {"status": "Skipped", "reason": "the booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	if job.action == "cancelled":
-		return {"status": "Skipped", "reason": "a Google Meet link ends with its calendar event"}
+		return {"status": "Skipped", "reason": "A Google Meet link ends with its calendar event."}
 	if conn is None:
-		return {"status": "Skipped", "reason": "host has no Google account connected"}
-	try:
-		payload = json.loads(job.payload or "{}")
-	except ValueError:
-		payload = {}
+		return {"status": "Skipped", "reason": "The host has no Google account connected."}
+	payload = frappe.parse_json(job.payload or "{}")
 	if booking.status != "Confirmed":
-		return {"status": "Skipped", "reason": "booking is not confirmed"}
+		return {"status": "Skipped", "reason": "The booking is not confirmed."}
 	if payload.get("phase") == "late":
 		return _late(job, booking, conn)
 	try:
@@ -900,7 +897,7 @@ def _timed_out(job, booking) -> dict:
 		)
 		doc.insert(ignore_permissions=True)
 	_wake_mails(booking.name)
-	return {"status": "Sent", "reason": "Meet link not ready after 60 s; it will be added later", "response_code": 200}
+	return {"status": "Sent", "reason": "The Meet link was not ready after 60 s. It will be added later.", "response_code": 200}
 
 
 def _late(job, booking, conn) -> dict:
@@ -910,7 +907,7 @@ def _late(job, booking, conn) -> dict:
 	row = _host_row(booking, job.host)
 	event_id = row.calendar_event_id if row else ""
 	if not event_id:
-		return {"status": "Skipped", "reason": "no Google event to read"}
+		return {"status": "Skipped", "reason": "There is no Google event to read."}
 	info = GoogleCalendar().get_event(conn, event_id)
 	if info["meet_state"] == "success":
 		sequence = int(booking.sequence or 0) + 1
@@ -923,5 +920,5 @@ def _late(job, booking, conn) -> dict:
 		return {"status": "Sent", "response_code": 200, "response_excerpt": "Meet link added; updated invitation queued"}
 	if info["meet_state"] == "failure" or (job.attempts or 0) >= LATE_MAX_ATTEMPTS:
 		engine.set_join_url(booking, "", "Failed")
-		return {"status": "Skipped", "reason": "Google never produced a Meet link"}
+		return {"status": "Skipped", "reason": "Google never made a Meet link."}
 	raise ProviderError("meet_pending", True, "Google is still creating the Meet link.", retry_after=300)

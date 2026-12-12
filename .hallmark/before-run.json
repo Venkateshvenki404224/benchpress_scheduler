@@ -1,0 +1,728 @@
+{
+  "summary": {
+    "fails": 27,
+    "reflex": 20,
+    "warns": 32,
+    "waived": 0,
+    "rejected": 0,
+    "answered": 0,
+    "dismissed": 0,
+    "notes": 0,
+    "files": 97,
+    "render": "off",
+    "before": "before: recorded 17 links, 4 fields, 268 handlers, 507 test hooks, 0 script hooks in .hallmark/before.json; --kept checks a redesign against it"
+  },
+  "findings": [
+    {
+      "gate": "10a",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/design/care.css",
+      "line": 275,
+      "evidence": "transitioning width on .bc-aside",
+      "fix": "Animate transform or opacity instead"
+    },
+    {
+      "gate": "26a",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/common/ForbiddenPage.vue",
+      "line": 1,
+      "evidence": "no :focus-visible styling anywhere",
+      "fix": "A focus ring at 3:1 or better, instant"
+    },
+    {
+      "gate": "26a",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 1,
+      "evidence": "no :focus-visible styling anywhere",
+      "fix": "A focus ring at 3:1 or better, instant"
+    },
+    {
+      "gate": "27",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/BookingForm.vue",
+      "line": 251,
+      "evidence": "motion utilities (animate-spin) with no motion-reduce: or motion-safe: variant anywhere",
+      "fix": "Add motion-reduce: fallbacks, or put the motion behind motion-safe:"
+    },
+    {
+      "gate": "27",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/ClientForm.vue",
+      "line": 64,
+      "evidence": "motion utilities (animate-spin) with no motion-reduce: or motion-safe: variant anywhere",
+      "fix": "Add motion-reduce: fallbacks, or put the motion behind motion-safe:"
+    },
+    {
+      "gate": "27",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/pages/guest/HostPage.vue",
+      "line": 111,
+      "evidence": "motion utilities (a transition on a transform) with no motion-reduce: or motion-safe: variant anywhere",
+      "fix": "Add motion-reduce: fallbacks, or put the motion behind motion-safe:"
+    },
+    {
+      "gate": "34",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/design/care.css",
+      "line": 120,
+      "evidence": "overflow-x: hidden on body (breaks sticky)",
+      "fix": "Use overflow-x: clip on both html and body, never hidden"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/eventtype/EventTypeCard.vue",
+      "line": 41,
+      "evidence": "inline-style colour literal #c8d0dc",
+      "fix": "Lift the value into the token block"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/reports/BookingsChart.vue",
+      "line": 109,
+      "evidence": "colour literal focus-visible:fill-[rgb(15_140_128/0.10)] in a class on <rect class=\"cursor-default outline-none foc…\">",
+      "fix": "Lift the value into the token block (@theme or :root) and use its utility name"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/reports/BreakdownTable.vue",
+      "line": 44,
+      "evidence": "inline-style colour literal #0F8C80",
+      "fix": "Lift the value into the token block"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/reports/Heatmap.vue",
+      "line": 37,
+      "evidence": "inline-style colour literal rgb(15 140 128 / ${level(grid…",
+      "fix": "Lift the value into the token block"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/ui/UiCombobox.vue",
+      "line": 170,
+      "evidence": "colour literal dark:bg-[#1b2e4b] in a class on <ComboboxContent class=\"z-[58] w-[var(--reka-combobox-t…\">",
+      "fix": "Lift the value into the token block (@theme or :root) and use its utility name"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/ui/UiSelect.vue",
+      "line": 102,
+      "evidence": "colour literal dark:bg-[#1b2e4b] in a class on <SelectContent class=\"z-[58] w-[var(--reka-select-tri…\">",
+      "fix": "Lift the value into the token block (@theme or :root) and use its utility name"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/design/care.css",
+      "line": 124,
+      "evidence": "font-family literal \"theme('fontFamily.num')\" on .tabular-nums",
+      "fix": "Lift the value into the token block"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/design/care.css",
+      "line": 292,
+      "evidence": "colour literal rgba(14, 23, 38, 0.18) outside tokens (box-shadow on .bc-shell[data-sidebar='rail'…)",
+      "fix": "Lift the value into the token block"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Reports.vue",
+      "line": 281,
+      "evidence": "colour literal bg-[#0F8C80] in a class on <span class=\"size-2.5 rounded-full bg-[#0F8C…\">",
+      "fix": "Lift the value into the token block (@theme or :root) and use its utility name"
+    },
+    {
+      "gate": "48",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Reports.vue",
+      "line": 282,
+      "evidence": "colour literal bg-[#FF8A3D] in a class on <span class=\"size-2.5 rounded-full bg-[#FF8A…\">",
+      "fix": "Lift the value into the token block (@theme or :root) and use its utility name"
+    },
+    {
+      "gate": "63",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/shell/UserMenu.vue",
+      "line": 83,
+      "evidence": "middle-dot meta string \"{{ username }} · {{ roleLabel() }} · {{ __('Demo …\"",
+      "fix": "Line breaks, columns or hairlines; one dot in a byline at most"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 191,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-1 text-xs font-semibold uppe…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 194,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-1 mt-4 text-xs font-semibold…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 196,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-1 mt-4 text-xs font-semibold…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 204,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-1 text-xs font-semibold uppe…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 216,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-2 text-xs font-semibold uppe…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 226,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-2 text-xs font-semibold uppe…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 240,
+      "evidence": "uppercase at 12px on <h3 class=\"mb-2 text-xs font-semibold uppe…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/components/ui/UiCalendar.vue",
+      "line": 137,
+      "evidence": "uppercase at 12px on <CalendarHeadCell class=\"pb-1 text-center text-xs font-b…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "67",
+      "grade": "FAIL",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Branding.vue",
+      "line": 175,
+      "evidence": "uppercase at 11px on <span class=\"pb-1 font-bold uppercase text-i…\">",
+      "fix": "Sentence case in the body face, a step smaller, untracked: drop uppercase and the tracking-* class"
+    },
+    {
+      "gate": "24b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/design/care.css",
+      "line": 283,
+      "evidence": "padding-left: 70px (off the 4px scale) on .bc-shell[data-sidebar='rail'] .bc-main",
+      "fix": "Use the 4px spacing scale"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/common/ForbiddenPage.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/common/ForbiddenPage.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/guest/BookingForm.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/guest/BookingForm.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/host/BookingDrawer.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/host/eventtype/ColorSwatches.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/host/eventtype/ColorSwatches.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/host/integrations/CalendarSelect.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/host/integrations/CalendarSelect.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/shell/AppHeader.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/shell/AppHeader.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/components/ui/UiBadge.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/design/care.css",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/pages/guest/BookingPage.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/pages/guest/BookingPage.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/pages/host/Availability.vue",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/pages/host/Availability.vue",
+      "line": 1,
+      "evidence": "no :disabled styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "26b",
+      "grade": "REFLEX",
+      "tier": "reflex",
+      "file": "frontend/src/style.css",
+      "line": 1,
+      "evidence": "no :active styling anywhere",
+      "fix": "All eight states; guard: not a form control, no aria-disabled anywhere"
+    },
+    {
+      "gate": "10b",
+      "grade": "WARN",
+      "tier": "reflex",
+      "file": "frontend/src/design/care.css",
+      "line": 276,
+      "evidence": "transitioning padding on .bc-main",
+      "fix": "Animate transform or opacity instead"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/common/NoticeCard.vue",
+      "line": 17,
+      "evidence": "long clickable label \"{{ __('Go to Dashboard') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/BookingForm.vue",
+      "line": 105,
+      "evidence": "long clickable label \"{{ __('Back to times') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/BookingForm.vue",
+      "line": 244,
+      "evidence": "long clickable label \"{{ pending ? __('Request booking') …\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/CancelDialog.vue",
+      "line": 42,
+      "evidence": "long clickable label \"{{ busy ? __('Cancelling') : __('Ca…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/Confirmation.vue",
+      "line": 106,
+      "evidence": "long clickable label \"{{ __('Download .ics') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/Confirmation.vue",
+      "line": 109,
+      "evidence": "long clickable label \"{{ __('Google Calendar') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/SlotList.vue",
+      "line": 44,
+      "evidence": "long clickable label \"{{ label(s.start) }} {{ seats(s.sea…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/guest/StateScreens.vue",
+      "line": 197,
+      "evidence": "long clickable label \"{{ kind === 'ratelimited' && wait >…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/BrandForm.vue",
+      "line": 115,
+      "evidence": "long clickable label \"{{ uploading === s.key ? __('Upload…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/DashboardWarnings.vue",
+      "line": 52,
+      "evidence": "long clickable label \"{{ __('Add email account') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/DateFilter.vue",
+      "line": 22,
+      "evidence": "long clickable label \"{{ modelValue || __('Any date') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/DateOverrides.vue",
+      "line": 118,
+      "evidence": "long clickable label \"{{ __('Add a date override') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/OnboardingChecklist.vue",
+      "line": 108,
+      "evidence": "long clickable label \"{{ r.action === 'copy' ? __('Copy l…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/ProfileForm.vue",
+      "line": 60,
+      "evidence": "long clickable label \"{{ uploading ? __('Uploading') : mo…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/ReschedulePicker.vue",
+      "line": 72,
+      "evidence": "long clickable label \"{{ fmt(s.start, { hour: 'numeric', …\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/ClientForm.vue",
+      "line": 63,
+      "evidence": "long clickable label \"{{ saved ? __('Replace keys') : __(…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/MailLine.vue",
+      "line": 43,
+      "evidence": "long clickable label \"{{ __('Send from my Gmail') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/MailLine.vue",
+      "line": 46,
+      "evidence": "long clickable label \"{{ __('Stop sending from my Gmail')…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/SecretDialog.vue",
+      "line": 26,
+      "evidence": "long clickable label \"{{ __('I have saved it') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/WebhookDialog.vue",
+      "line": 100,
+      "evidence": "long clickable label \"{{ hook ? __('Save') : __('Add webh…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/host/integrations/WebhooksPanel.vue",
+      "line": 133,
+      "evidence": "long clickable label \"{{ __('Rotate secret') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/components/shell/UserMenu.vue",
+      "line": 63,
+      "evidence": "long clickable label \"{{ userInitials }} {{ shortName }} …\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/guest/ManageBooking.vue",
+      "line": 324,
+      "evidence": "long clickable label \"{{ __('Cancel booking') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/guest/ManageBooking.vue",
+      "line": 361,
+      "evidence": "long clickable label \"{{ __('Keep my current time') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/guest/ManageBooking.vue",
+      "line": 373,
+      "evidence": "long clickable label \"{{ __('Pick another time') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/guest/ManageBooking.vue",
+      "line": 374,
+      "evidence": "long clickable label \"{{ busy ? __('Rescheduling') : __('…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Bookings.vue",
+      "line": 190,
+      "evidence": "long clickable label \"{{ __('Clear filters') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/EventTypes.vue",
+      "line": 142,
+      "evidence": "long clickable label \"{{ __('New event type') }}\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Integrations.vue",
+      "line": 175,
+      "evidence": "long clickable label \"{{ c.state === 'error' ? __('Test a…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Integrations.vue",
+      "line": 194,
+      "evidence": "long clickable label \"{{ c.state === 'needs_reauth' ? __(…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    },
+    {
+      "gate": "49",
+      "grade": "WARN",
+      "tier": "floor",
+      "file": "frontend/src/pages/host/Integrations.vue",
+      "line": 198,
+      "evidence": "long clickable label \"{{ c.state === 'error' ? __('Test a…\" without nowrap",
+      "fix": "Shorten the label or set nowrap"
+    }
+  ]
+}

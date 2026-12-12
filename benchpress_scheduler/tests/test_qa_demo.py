@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import frappe
+from frappe.utils import cint
 from frappe.tests import IntegrationTestCase
 
 from benchpress_scheduler.demo import data as D
@@ -65,6 +66,11 @@ class TestQaDemo(IntegrationTestCase):
 		if not PWD:
 			self.skipTest("SCHED_DEMO_PASSWORD is not set")
 		frappe.set_user("Administrator")
+		# These tests check the default demo, where mail is muted. A site may have a local mail catcher configured
+		# (`scheduler_mail_catcher`, Mailpit); it is off inside each test and back for the class teardown's reload.
+		self._catcher = mock.patch.object(load, "_mail_catcher", return_value=None)
+		self._catcher.start()
+		self.addCleanup(self._catcher.stop)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -224,6 +230,100 @@ class TestQaDemo(IntegrationTestCase):
 		india_1630 = D.local_to_utc(day, "16:30", "Asia/Kolkata").isoformat() + "Z"
 		self.assertEqual(india_1630, at11)  # 16:30 India is the same instant as 11:00 London
 
+	# --------------------------------------------------------------------- assignment rules (A-07)
+	def _support(self):
+		return frappe.get_doc("Scheduler Event Type", {"route_key": "t/demo-sales/support-call"})
+
+	def _rules_on(self, event_type: str) -> list[str]:
+		return frappe.get_all(
+			"Scheduler Assignment Rule Event Type",
+			filters={"parenttype": "Scheduler Assignment Rule", "event_type": event_type},
+			pluck="parent",
+		)
+
+	def _demo_hosts(self) -> dict:
+		return {k: frappe.db.get_value("Scheduler Host", {"user": v[0]}) for k, v in D.USERS.items()}
+
+	def test_support_call_has_the_product_question_and_the_hardware_rule(self):
+		self._run()
+		self._run()  # twice: still one rule, one question
+		ev = self._support()
+		hosts = self._demo_hosts()
+		self.assertEqual((ev.kind, ev.assignment_method), ("Round robin", "Round Robin"))
+		self.assertEqual(
+			[(q.key, q.label, q.type, cint(q.required), q.options.split("\n")) for q in ev.questions],
+			[("product", "Which product is this about?", "dropdown", 0, ["Hardware", "Software", "Billing"])],
+		)
+		self.assertFalse(ev.rr_last_host)
+		rule = frappe.get_doc("Scheduler Assignment Rule", {"title": "Hardware questions"})
+		self.assertEqual(self._rules_on(ev.name), [rule.name])
+		self.assertEqual(
+			(rule.rule, rule.disabled, rule.priority, rule.question_key, rule.answer_values),
+			("Round Robin", 0, 10, "product", "Hardware"),
+		)
+		self.assertEqual([r.event_type for r in rule.event_types], [ev.name])
+		self.assertEqual([r.day for r in rule.days], [])  # every day
+		self.assertEqual([r.host for r in rule.hosts], [hosts["host2"], hosts["host3"]])
+		self.assertFalse(rule.last_host)
+		# the other demo event types have no question; the counts of plan §6 are unchanged (test_load_twice_gives_one_set)
+		others = frappe.get_all("Scheduler Event Type", filters={"is_demo": 1, "name": ("!=", ev.name)}, pluck="name")
+		self.assertEqual(frappe.db.count("Scheduler Event Question", {"parent": ("in", others)}), 0)
+
+	def test_hardware_takes_turns_and_other_answers_use_the_event_types_own_turn(self):
+		"""Plan §7 and the A-10 e2e story, through the engine: Hardware goes to Demo Host Two, then Demo Host Three;
+		Software and no answer fall back to the event type's Round Robin. A reset empties both pointers again."""
+		from benchpress_scheduler.engine import booking as eng
+
+		info, _ = self._run()
+		ev = self._support()
+		hosts = self._demo_hosts()
+		rule = frappe.db.get_value("Scheduler Assignment Rule", {"title": "Hardware questions"})
+		day = datetime.strptime(info["demo_day"], "%Y-%m-%d").date()
+		lo = datetime.combine(day, datetime.min.time())
+		both = [s for s in slots.compute_slots(ev, lo, lo + timedelta(days=1)) if {hosts["host2"], hosts["host3"]} <= set(s["hosts"])]
+		self.assertGreaterEqual(len(both), 4, "Demo Host Two and Three share free afternoon times (London) on the demo day")
+
+		def book(slot, n, answers):
+			res = eng.create(
+				ev.name, slot["start"], name=f"Rule Check {n}", email=f"demo.rulecheck{n}@{D.DOMAIN}", tz="Europe/London",
+				answers=answers, consent=True,
+			)
+			b = frappe.get_doc("Scheduler Booking", res.booking.name)
+			return [h.host for h in b.hosts if h.role == "Assigned"], b.assignment_rule
+
+		with mock.patch.object(frappe, "enqueue"):
+			self.assertEqual(book(both[0], 1, {"product": "Hardware"}), ([hosts["host2"]], rule))
+			self.assertEqual(book(both[1], 2, {"product": "Hardware"}), ([hosts["host3"]], rule))  # strict turns
+			self.assertEqual(frappe.db.get_value("Scheduler Assignment Rule", rule, "last_host"), hosts["host3"])
+			for n, answers, slot in ((3, {"product": "Software"}, both[2]), (4, {}, both[3])):
+				assigned, by_rule = book(slot, n, answers)
+				self.assertFalse(by_rule, answers)
+				self.assertEqual(len(assigned), 1)
+				self.assertIn(assigned[0], slot["hosts"])
+		# the next reset puts both pointers back to empty
+		self._run()
+		self.assertFalse(frappe.db.get_value("Scheduler Assignment Rule", {"title": "Hardware questions"}, "last_host"))
+		self.assertFalse(self._support().rr_last_host)
+		self.assertEqual(frappe.db.count("Scheduler Booking", {"invitee_email": ("like", f"demo.rulecheck%@{D.DOMAIN}")}), 0)
+
+	def test_wipe_takes_the_rules_on_demo_rows(self):
+		"""A rule an admin made on the demo's event type goes with it; the loaded title is always free again."""
+		self._run()
+		ev = self._support()
+		hosts = self._demo_hosts()
+		frappe.get_doc(
+			{"doctype": "Scheduler Assignment Rule", "title": "A07 admin rule", "rule": "Load Balancing",
+			 "event_types": [{"event_type": ev.name}], "hosts": [{"host": hosts["host1"]}]}
+		).insert(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual(len(self._rules_on(ev.name)), 2)
+		self._run()
+		self.assertFalse(frappe.db.exists("Scheduler Assignment Rule", {"title": "A07 admin rule"}))
+		ev = self._support()
+		self.assertEqual(
+			[frappe.db.get_value("Scheduler Assignment Rule", n, "title") for n in self._rules_on(ev.name)], ["Hardware questions"]
+		)
+
 	def test_load_queues_nothing(self):
 		with mock.patch.object(frappe, "enqueue") as enq:
 			self._run()
@@ -314,6 +414,30 @@ class TestQaDemo(IntegrationTestCase):
 		with open(common) as fh:
 			self.assertNotIn("scheduler_demo_mode", json.load(fh))
 
+	def test_demo_workspace_zone_is_the_admins_and_remove_puts_the_old_one_back(self):
+		"""DR2-01: the demo workspace is in the admin's zone, so a Mon to Fri rule judges an India Monday 04:00 meeting
+		(Sunday 22:30 UTC) as Monday; a reload keeps the first "before"; remove puts that zone back."""
+		from benchpress_scheduler.engine import assign
+
+		with redirect_stdout(io.StringIO()):
+			load.remove()
+		load._write_workspace_zone("Europe/Paris")  # a zone the workspace had before the demo
+		frappe.db.commit()  # nosemgrep
+		try:
+			self._run()
+			self._run()  # a second load (reset) must not record the demo zone as "before"
+			self.assertEqual(D.DEMO_ZONE, "Asia/Kolkata")
+			self.assertEqual(assign.workspace_zone(), D.DEMO_ZONE)
+			self.assertEqual(frappe.local.conf.get(D.ZONE_BEFORE_KEY), "Europe/Paris")
+			self.assertEqual(assign.meeting_weekday(datetime(2026, 12, 13, 22, 30), assign.workspace_zone()), "Monday")
+			with redirect_stdout(io.StringIO()):
+				load.remove()
+			self.assertEqual(frappe.db.get_single_value("Scheduler Settings", "default_timezone"), "Europe/Paris")
+			self.assertNotIn(D.ZONE_BEFORE_KEY, frappe.local.conf)
+		finally:
+			load._write_workspace_zone("UTC")
+			frappe.db.commit()  # nosemgrep
+
 	# ---------------------------------------------------------------------------------- remove
 	def test_remove_leaves_nothing(self):
 		self._run()
@@ -333,6 +457,7 @@ class TestQaDemo(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("User", {"name": ("like", "demo.%")}), 0)
 		self.assertEqual(frappe.db.count("Email Account", {"email_id": ("like", DEMO_LIKE)}), 0)
 		self.assertEqual(frappe.db.count("Scheduler Job"), 0)
+		self.assertFalse(frappe.db.exists("Scheduler Assignment Rule", {"title": ("in", [r["title"] for r in D.ASSIGNMENT_RULES])}))
 		with open(frappe.get_site_path("site_config.json")) as fh:
 			conf = json.load(fh)
 		for key in D.SITE_CONFIG_KEYS:
@@ -412,7 +537,7 @@ class TestQaDemo(IntegrationTestCase):
 		frappe.db.commit()  # nosemgrep
 
 		load.reset(with_branding=True)
-		self.assertEqual(frappe.get_doc("Scheduler Branding").organisation_name, "Demo Co")
+		self.assertEqual(frappe.get_doc("Scheduler Branding").organisation_name, D.WORKSPACE_NAME)
 
 	def _staff(self) -> str:
 		"""A System Manager with no scheduler role (Benchpress staff), removed after the test."""
@@ -483,6 +608,36 @@ class TestQaDemo(IntegrationTestCase):
 		self.assertEqual(frappe.local.conf.get("mute_emails"), 1)
 
 	# ----------------------------------------------------------------------------------- mail
+	def test_mail_catcher_points_the_outbox_at_it_and_unmutes(self):
+		catcher = {"host": "mailpit.example.internal", "port": 1025}
+		with mock.patch.object(load, "_mail_catcher", return_value=catcher):
+			self._run()
+			self.assertEqual(frappe.local.conf.get("mute_emails"), 0)
+			acct = frappe.get_doc("Email Account", D.OUTBOX_ACCOUNT)
+			self.assertEqual((acct.smtp_server, cint(acct.smtp_port), acct.no_smtp_authentication), ("mailpit.example.internal", 1025, 1))
+		# switched off without a reset: muted again and the outbox back at the default
+		with redirect_stdout(io.StringIO()):
+			out = load.use_mail_catcher()
+		self.assertEqual(out, {"catcher": None, "mute_emails": 1})
+		self.assertEqual(frappe.local.conf.get("mute_emails"), 1)
+		self.assertEqual(frappe.db.get_value("Email Account", D.OUTBOX_ACCOUNT, "smtp_server"), "localhost")
+
+	def test_mail_catcher_reads_the_site_config(self):
+		with mock.patch.dict(frappe.local.conf, {"scheduler_mail_catcher": {"host": " mailpit.example.internal ", "port": "2025"}}):
+			self.assertEqual(self._real_catcher(), {"host": "mailpit.example.internal", "port": 2025})
+		with mock.patch.dict(frappe.local.conf, {"scheduler_mail_catcher": '{"host": "mp"}'}):
+			self.assertEqual(self._real_catcher(), {"host": "mp", "port": 1025})
+		for bad in ("", "not json", {"port": 1025}, {"host": "  "}, 5):
+			with mock.patch.dict(frappe.local.conf, {"scheduler_mail_catcher": bad}):
+				self.assertIsNone(self._real_catcher(), bad)
+
+	def _real_catcher(self):
+		self._catcher.stop()
+		try:
+			return load._mail_catcher()
+		finally:
+			self._catcher.start()
+
 	def test_a_test_booking_queues_the_full_mail_and_sends_nothing(self):
 		self._run()
 		self.assertTrue(frappe.conf.get("mute_emails"))

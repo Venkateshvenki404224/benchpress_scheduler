@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import get_datetime, validate_email_address
 
+from benchpress_scheduler.engine.slots import MAX_BOOKING_SPAN
 from benchpress_scheduler.engine.validation import bad, plain, utcnow
 
 ACTIVE = ("Pending", "Confirmed")
@@ -61,6 +62,9 @@ class SchedulerBooking(Document):
 			bad(_("Start and end are required."))
 		if get_datetime(self.end_utc) <= get_datetime(self.start_utc):
 			bad(_("The end must be after the start."))
+		if get_datetime(self.end_utc) - get_datetime(self.start_utc) > MAX_BOOKING_SPAN:
+			# the booking reads turn "ended after" into a start range on this bound (api/booking_reads.start_range)
+			bad(_("A booking cannot last longer than {0} hours.").format(int(MAX_BOOKING_SPAN.total_seconds() // 3600)))
 		self.sequence = max(int(self.sequence or 0), 0)
 
 	def _check_invitee(self):
@@ -86,8 +90,8 @@ class SchedulerBooking(Document):
 				bad(_("The answers are not valid."))
 		seen = set()
 		for row in self.hosts or []:
-			if row.host in seen and row.role != "Fixed":
-				bad(_("A host is listed twice."))
+			if row.host in seen:
+				bad(_("A host is listed twice."))  # the lists and reports count a booking once per host row
 			seen.add(row.host)
 
 	def _check_history_append_only(self):
@@ -140,3 +144,10 @@ def _norm(value):
 	if hasattr(value, "year") and hasattr(value, "hour"):
 		return _stamp(value)
 	return str(value)
+
+
+def on_doctype_update():
+	"""Composite indexes (setup/install.py COMPOSITE_INDEXES); Frappe runs this when the DocType is installed or changes."""
+	from benchpress_scheduler.setup.install import add_indexes_of
+
+	add_indexes_of("Scheduler Booking")

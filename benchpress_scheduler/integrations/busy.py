@@ -94,8 +94,9 @@ def _get_busy(hosts: list, start: datetime, end: datetime) -> dict:
 	out: dict[str, list] = {}
 	deadline = time.monotonic() + BUDGET_SECONDS
 	frappe.local.flags.sched_deadline = deadline
+	connections = state.host_calendar_connections(hosts)
 	for host in hosts:
-		conn = state.host_calendar_connection(host)
+		conn = connections.get(host)
 		if not conn:
 			continue
 		provider = conn["provider"]

@@ -11,7 +11,9 @@
  * <button data-benchpress-popup data-url="..." data-label="Book a time">Book a time</button>
  * <div data-benchpress-floating data-url="..." data-label="Book a time" data-color="#0e7c66"></div>
  * Both open the booking page in a plain overlay that closes on Esc, on a click
- * outside the panel, or with the Close button. A booking posts
+ * outside the panel, or with the Close button. While it is open, Tab stays inside it,
+ * the page behind it is inert, and on close focus goes back to the button that opened it
+ * (WAI-ARIA APG modal dialog: https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). A booking posts
  * {type:'benchpress:booked', uid, start} from the frame; the script re-dispatches
  * it on the parent page as a 'benchpress:booked' window message and CustomEvent.
  *
@@ -95,13 +97,42 @@
   var COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
   var overlay = null;
 
+  // The page behind an open popup is made inert (https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inert):
+  // only siblings of the overlay that were not inert already are marked, and exactly those are unmarked on close,
+  // so an element the page made inert itself stays inert.
+  function inertSiblings(root) {
+    var marked = [];
+    var kids = root.parentNode ? root.parentNode.children : [];
+    for (var i = 0; i < kids.length; i++) {
+      var s = kids[i];
+      if (s === root || s.hasAttribute("inert")) continue;
+      s.setAttribute("inert", "");
+      marked.push(s);
+    }
+    return marked;
+  }
+
   function closeOverlay() {
     if (!overlay) return;
-    document.removeEventListener("keydown", overlay.onKey, true);
-    if (overlay.root.parentNode) overlay.root.parentNode.removeChild(overlay.root);
-    var back = overlay.opener;
+    var o = overlay;
     overlay = null;
+    document.removeEventListener("keydown", o.onKey, true);
+    document.removeEventListener("focusin", o.onFocusIn, true);
+    // inert comes off before focus returns: focus() on an inert opener does nothing.
+    for (var i = 0; i < o.inerted.length; i++) o.inerted[i].removeAttribute("inert");
+    if (o.root.parentNode) o.root.parentNode.removeChild(o.root);
+    var back = o.opener;
     if (back && back.focus) back.focus();
+  }
+
+  // Zero-size, invisible focus stops at both ends of the overlay: Tab out of the frame's last control lands on the
+  // end stop and goes back to Close; Shift+Tab from Close lands on the start stop and goes into the frame.
+  function focusStop() {
+    var s = document.createElement("span");
+    s.tabIndex = 0;
+    s.setAttribute("data-benchpress-focus-stop", "");
+    s.style.cssText = "position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;outline:none;pointer-events:none;";
+    return s;
   }
 
   function openOverlay(el, opener) {
@@ -132,22 +163,48 @@
     f.setAttribute("allow", "clipboard-write");
     f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
     f.style.cssText = "width:100%;height:100%;border:0;display:block;";
+    var startStop = focusStop();
+    var endStop = focusStop();
     panel.appendChild(close);
     panel.appendChild(f);
+    root.appendChild(startStop);
     root.appendChild(panel);
+    root.appendChild(endStop);
     close.addEventListener("click", closeOverlay);
     root.addEventListener("mousedown", function (e) {
       if (e.target === root) closeOverlay();
     });
+    startStop.addEventListener("focus", function () {
+      f.focus();
+    });
+    endStop.addEventListener("focus", function () {
+      close.focus();
+    });
+    // Keys typed inside the frame stay in the frame; these only see keys on this page (Close, the stops).
     function onKey(e) {
       if (e.key === "Escape" || e.key === "Esc") {
         e.stopPropagation();
         closeOverlay();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      var a = document.activeElement;
+      if (a === close && e.shiftKey) {
+        e.preventDefault();
+        f.focus();
+      } else if (!root.contains(a) || a === startStop || a === endStop) {
+        e.preventDefault();
+        close.focus();
       }
     }
+    // Focus that still reaches the page (a browser without inert, a node added while open) is sent back to Close.
+    function onFocusIn(e) {
+      if (overlay && !root.contains(e.target)) close.focus();
+    }
     document.addEventListener("keydown", onKey, true);
+    document.addEventListener("focusin", onFocusIn, true);
     document.body.appendChild(root);
-    overlay = { root: root, frame: f, origin: u.origin, onKey: onKey, opener: opener || el };
+    overlay = { root: root, frame: f, origin: u.origin, onKey: onKey, onFocusIn: onFocusIn, opener: opener || el, inerted: inertSiblings(root) };
     close.focus();
   }
 

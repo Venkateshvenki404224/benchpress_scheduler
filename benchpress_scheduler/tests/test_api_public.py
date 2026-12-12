@@ -716,8 +716,13 @@ class TestSpamChecks(GuestCase):
 			rs.replace(responses.POST, antispam.TURNSTILE_VERIFY_URL, status=500, body="down")
 			self.fails("INVALID", public.create_booking, **self.args(captcha="XXXX.DUMMY.TOKEN.XXXX"))  # fail closed
 		self.assertEqual(frappe.db.count("Scheduler Booking", {"event_type": self.ev.name}), 1)
-		# a site key without a secret leaves the check off
-		self.turnstile(secret="")
+		# a site key without a secret leaves the check off. The Scheduler Settings controller no longer saves that pair
+		# (findings.md 1.3), so it is written the way it can still be there: stored before, or in the database
+		from frappe.utils.password import remove_encrypted_password
+
+		remove_encrypted_password("Scheduler Settings", "Scheduler Settings", "turnstile_secret_key")
+		frappe.db.set_single_value("Scheduler Settings", {"turnstile_site_key": "1x00000000000000000000AA", "turnstile_secret_key": ""})
+		frappe.clear_document_cache("Scheduler Settings", "Scheduler Settings")
 		self.assertEqual(antispam.captcha_site_key(), "")
 
 	def test_an_email_that_holds_a_seat_gets_the_same_answer_as_a_new_booking(self):

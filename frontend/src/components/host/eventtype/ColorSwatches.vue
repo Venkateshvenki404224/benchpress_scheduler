@@ -1,57 +1,39 @@
 <script setup lang="ts">
-// Colour picker: eight swatches (UiRadioGroup, reka-ui) plus a #RRGGBB text field. No native colour input.
-// A typed colour that is not a swatch selects none and shows only the hex. Invalid hex shows the error and leaves
-// the model on the last good colour.
-import { __ } from '@/i18n'
+// The event type colour (44-ux-spec.md section 6.2, Details tab): a thin use of UiColorField with the event type
+// palette from design/swatches.json. The swatches are radios named by their label ("Teal", "Orange"), the hex field
+// takes #RRGGBB. It keeps the editor's own words for a colour that is not #RRGGBB, and the test ids color-swatches
+// (the group), color-hex (the field) and color-dot (the colour chip, the dot at aed3158; plan 8.2.4).
 import { computed, ref, watch } from 'vue'
-import { UiInput, UiRadioGroup } from '@/components/ui'
-import { HEX_RE, SWATCHES } from './model'
+import { UiColorField } from '@/components/ui'
+import { HEX_RE, colourMessage } from './model'
 
 const props = defineProps<{ modelValue: string; error?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 
-const text = ref(props.modelValue)
-watch(() => props.modelValue, (v) => { if (HEX_RE.test(text.value) ? text.value.toUpperCase() !== v.toUpperCase() : true) text.value = v })
-const typedError = computed(() => (HEX_RE.test(text.value) ? '' : __('Enter a colour like #4361EE.')))
-const options = computed(() => SWATCHES.map((s) => ({ value: s.value, label: __(s.label) })))
-const selected = computed(() => (SWATCHES.some((s) => s.value.toUpperCase() === props.modelValue.toUpperCase()) ? props.modelValue.toUpperCase() : null))
-
-function onType(v: string) {
-  let t = v.trim()
-  if (t && !t.startsWith('#')) t = '#' + t
-  text.value = t.slice(0, 7)
-  if (HEX_RE.test(text.value)) emit('update:modelValue', text.value.toUpperCase())
-}
-function pick(v: string) {
-  text.value = v
+// What the field last sent; it starts as the colour the form holds and follows the form when that changes.
+const typed = ref(props.modelValue)
+watch(
+  () => props.modelValue,
+  (v) => (typed.value = v),
+)
+function onChange(v: string) {
+  typed.value = v
   emit('update:modelValue', v)
 }
+const shown = computed(() => props.error || (HEX_RE.test(typed.value || '') ? '' : colourMessage()))
 </script>
 
 <template>
-  <div data-testid="color-swatches">
-    <p id="et-color-label" class="form-label">{{ __('Colour') }}</p>
-    <UiRadioGroup :model-value="selected" :options="options" variant="swatches" :aria-label="__('Colour')" @update:model-value="pick" />
-    <div class="mt-1 flex items-center gap-3">
-      <div class="color-field relative">
-        <span class="pointer-events-none absolute left-3 top-[1.1rem] z-10 size-4 -translate-y-1/2 rounded-full border border-black/10" :style="{ backgroundColor: HEX_RE.test(text) ? text : modelValue }" aria-hidden="true" data-testid="color-dot"></span>
-      <UiInput
-        :model-value="text"
-        :label="__('Colour code')"
-        hide-label
-        maxlength="7"
-        autocomplete="off"
-        spellcheck="false"
-        class="w-40"
-        data-testid="color-hex"
-        :error="error || (text !== modelValue ? typedError : '')"
-        @update:model-value="onType"
-      />
-      </div>
-    </div>
-  </div>
+  <UiColorField
+    :model-value="typed"
+    palette="event_type"
+    :label="__('Colour')"
+    :help="__('Marks this event type in your lists.')"
+    :error="shown || undefined"
+    name="color"
+    data-testid="color-swatches"
+    hex-testid="color-hex"
+    chip-testid="color-dot"
+    @update:model-value="onChange"
+  />
 </template>
-
-<style>
-.color-field input { padding-left: 2.25rem; }
-</style>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// Optional Cloudflare Turnstile check on the booking form (SEC-04). Shown only when the workspace set its keys
-// (get_public_page sends captcha_site_key). Cloudflare's script loads only then; without keys no outside script runs.
+// Optional Cloudflare Turnstile check on the booking form (owner fe2, T-31; SEC-04). Shown only when the workspace set
+// its keys (get_public_page sends captcha_site_key). Cloudflare's script loads only then; without keys no outside
+// script runs (plan 40 §8.1 rule 9, the one recorded exception). The widget is Cloudflare's own iframe; this file
+// draws no control, only the error line ("Complete the check, then confirm again.", ux spec 44 §4.3).
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BookingStore } from '@/stores/booking'
 
@@ -68,7 +70,11 @@ onBeforeUnmount(() => {
 <template>
   <div data-field="captcha" data-testid="bf-captcha">
     <div ref="box"></div>
-    <p v-if="failed" role="alert" class="mt-1 text-sm text-bc-danger-ink">{{ __('The check could not load. Reload the page and try again.') }}</p>
-    <p v-else-if="store.fieldErrors.captcha" role="alert" class="mt-1 text-sm text-bc-danger-ink" data-testid="bf-captcha-error">{{ store.fieldErrors.captcha }}</p>
+    <p v-if="failed" role="alert" class="mt-1 text-sm font-medium text-danger" data-testid="bf-captcha-error">
+      <span class="visually-hidden">{{ __('Error:') }} </span>{{ __('The check did not load. Reload the page and try again.') }}
+    </p>
+    <p v-else-if="store.fieldErrors.captcha" role="alert" class="mt-1 text-sm font-medium text-danger" data-testid="bf-captcha-error">
+      <span class="visually-hidden">{{ __('Error:') }} </span>{{ store.fieldErrors.captcha }}
+    </p>
   </div>
 </template>

@@ -99,7 +99,7 @@ class TestR01R02MailFollowsTheBooking(m.MailCase):
 			runner.run_job(n)
 		rows = job_rows(created)
 		self.assertEqual({r.status for r in rows.values()}, {"Skipped"}, rows)
-		self.assertEqual({r.reason for r in rows.values()}, {"booking is not confirmed"})
+		self.assertEqual({r.reason for r in rows.values()}, {"The booking is not confirmed."})
 		subjects = [q.subject for q in self.queued(doc)]
 		self.assertTrue(subjects and all(s.startswith("Cancelled") for s in subjects), subjects)
 
@@ -217,7 +217,7 @@ class TestR03R04Crm(crm.CrmCase):
 		_, cancel = self.run_crm("cancelled")
 		_, create = self.run_crm("created")
 		self.assertEqual(cancel.status, "Skipped")
-		self.assertEqual((create.status, create.reason), ("Skipped", "booking is not confirmed"))
+		self.assertEqual((create.status, create.reason), ("Skipped", "The booking is not confirmed."))
 		self.assertEqual(calls, [])
 		self.assertEqual(self.external(), {})
 
@@ -320,7 +320,7 @@ class TestR05MailDelivery(m.MailCase):
 		frappe.db.commit()  # nosemgrep
 		self.assertEqual(delivery.sync_mail_jobs()["sent"], 1)
 		row = frappe.db.get_value("Scheduler Job", job, ["status", "reason"], as_dict=True)
-		self.assertEqual((row.status, row.reason), ("Sent", "sent"))
+		self.assertEqual((row.status, row.reason), ("Sent", "The email server took this email."))
 		self.assertEqual(frappe.db.count("__Auth", {"doctype": "Scheduler Job", "name": job}), 0)
 
 	def test_a_queue_row_in_error_fails_the_job_and_shows_in_health_and_dashboard(self):
@@ -627,8 +627,10 @@ class TestR11Purge(m.MailCase):
 			frappe.db.set_value("Scheduler Job", job.name, "modified", old, update_modified=False)
 			names.append(job.name)
 		frappe.db.commit()  # nosemgrep
-		with mock.patch.object(tasks, "PURGE_LIMIT", 2):
-			tasks.purge()
+		from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_job import scheduler_job
+
+		with mock.patch.object(scheduler_job, "CLEAR_BATCH", 2):
+			self.assertGreaterEqual(scheduler_job.SchedulerJob.clear_old_logs(7), 5)
 		self.assertEqual(frappe.db.count("Scheduler Job", {"name": ("in", names)}), 0)
 
 	def test_the_reminder_scan_has_an_index(self):

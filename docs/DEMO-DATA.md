@@ -3,7 +3,7 @@
 Demo data is invented and obviously fake: "Demo Co", `demo.host1@example.com` and similar. It exists to show the product and is off by default. It loads only when the site's own config has `scheduler_allow_demo` set; developer mode alone is not enough, because it is often switched on for the whole bench. Otherwise loading, resetting and removing refuse to run. Only a System Manager (or `bench execute`, which runs as Administrator) can load, reset or remove it; a Scheduler Admin cannot.
 
 > [!WARNING]
-> Load demo data only on a demo or test site. Loading, resetting and removing it also clear the Google and Zoho client keys and switch off Frappe's Google Settings. Loading turns on `mute_emails` for the whole site and adds a "Demo outbox" Email Account as the default outgoing account.
+> Load demo data only on a demo or test site. Loading, resetting and removing it also clear the Google and Zoho client keys and switch off Frappe's Google Settings. Loading turns on `mute_emails` for the whole site and adds a "Demo outbox" Email Account as the default outgoing account. On a development machine you can send the demo's mail to a local [Mailpit](https://mailpit.axllent.org/) inbox instead: see "Email testing with Mailpit" in [Development](DEVELOPMENT.md).
 
 Load it (safe to repeat: it replaces the demo rows and never makes a second set). The password for the demo users comes from an environment variable. It is never printed or written to a file; Frappe keeps only the usual password hash:
 
@@ -40,3 +40,5 @@ bench --site your-site.example.com execute benchpress_scheduler.demo.load.remove
 ```
 
 Everything the loader makes carries `is_demo = 1`. Your own event types, hosts and bookings are not touched, except that load, reset and remove also delete any booking whose invitee matches `demo.%@example.com` or that has a demo host, any event type owned by a demo host or team and its bookings, the jobs of those bookings, and the demo users' calendar connections. The Google and Zoho keys are cleared as described in the warning above.
+
+The demo users' faces are [DiceBear](https://www.dicebear.com/) "notionists" avatars by [Zoish](https://heyzoish.gumroad.com/l/notionists), CC0 1.0 (public domain), made with `@dicebear/core` 9.4.3 and kept in `benchpress_scheduler/public/demo/demo-avatar-1..4` (PNG and SVG). Nothing is loaded from DiceBear at run time.

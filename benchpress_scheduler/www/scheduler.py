@@ -45,6 +45,16 @@ def get_branding() -> dict:
 	return out
 
 
+_LANG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+
+
+def site_lang() -> str:
+	"""The site language (System Settings `language`, for example 'en' or 'ar') for `<html lang>` and the boot data
+	of both shells (plan 40 §3.6). Anything that is not a plain language tag reads as 'en'."""
+	value = str(frappe.get_system_settings("language") or "").strip()
+	return value if _LANG.match(value) else "en"
+
+
 def _host_profile(user: str):
 	try:
 		if not frappe.db.exists("DocType", "Scheduler Host"):
@@ -74,13 +84,23 @@ def demo_allowed(user: str, user_roles: set) -> bool:
 	return user == "Administrator" or "System Manager" in user_roles
 
 
+def _page_tokens() -> dict:
+	"""The light token values in hex for the not-allowed page, from the mail token dict (one place, notify/tokens.py)."""
+	from benchpress_scheduler.notify.tokens import mail_tokens
+
+	return mail_tokens()
+
+
 def get_context(context):
 	user = frappe.session.user
 	if user == "Guest":
 		_login_redirect()
 
+	lang = site_lang()
+	context.lang = lang
 	user_roles = set(frappe.get_roles(user))
 	if not user_roles & set(SCHEDULER_ROLES + ("System Manager",)):
+		context.tok = _page_tokens()
 		context.template = "templates/scheduler_not_allowed.html"
 		context.http_status_code = 403
 		context.no_cache = 1
@@ -108,6 +128,7 @@ def get_context(context):
 		"demo_mode": demo,
 		"demo_allowed": demo_allowed(user, user_roles),
 		"site_name": site_name,
+		"lang": lang,
 	}
 	context.boot = {"sched_boot": sched_boot, "csrf_token": frappe.sessions.get_csrf_token()}
 	context.csp_nonce = page_nonce()

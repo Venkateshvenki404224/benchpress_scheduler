@@ -7,6 +7,7 @@ and frappe.client.get_list/get, all as a non-admin session user.
 """
 
 import json
+import os
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -302,13 +303,16 @@ class TestDoctypes(IntegrationTestCase):
 		b = frappe.get_doc("Scheduler Branding")
 		self.assertEqual(b.organisation_name, "Benchpress Scheduler")
 		self.assertEqual(b.short_name, "Scheduler")
-		self.assertEqual(b.primary_color, "#0F766E")
-		self.assertEqual(b.accent_color, "#3D9C94")
+		# C2 (plan 40 §8.3, T-24): the default colours are the ones in design/brand-defaults.json
+		with open(os.path.join(frappe.get_app_path("benchpress_scheduler"), "design", "brand-defaults.json")) as f:
+			defaults = json.load(f)
+		self.assertEqual(b.primary_color, defaults["primary_color"])
+		self.assertEqual(b.accent_color, defaults["accent_color"])
 		s = frappe.get_doc("Scheduler Settings")
 		self.assertEqual(
 			(s.week_start, s.time_format, s.default_min_notice_minutes, s.default_window_days,
 			 s.pending_expiry_hours, s.jitsi_base_url, s.show_powered_by, s.log_retention_days),
-			("Monday", "12 h", 60, 30, 48, "https://meet.jit.si", 1, 90),
+			("Monday", "12 h", 60, 30, 48, "https://meet.jit.si", 1, 7),
 		)
 		self.assertTrue(s.default_timezone)
 
@@ -361,7 +365,8 @@ class TestDoctypes(IntegrationTestCase):
 			("jitsi_base_url", "https://user:pw@meet.example.com"),
 			("privacy_policy_url", "javascript:alert(1)"),
 			("embed_allowed_origins", "https://a.example.com/path"),
-			("log_retention_days", 1),
+			("log_retention_days", 0),
+			("log_retention_days", 91),
 			("default_window_days", 0),
 		):
 			doc = frappe.get_doc("Scheduler Settings")
@@ -406,7 +411,9 @@ class TestDoctypes(IntegrationTestCase):
 		text = re.sub(r"<[^>]+>", " ", html)
 		self.assertNotIn("Frappe", text)
 		self.assertIn("Benchpress Scheduler", html)
-		self.assertIn("Sign in to Benchpress Scheduler", html)
+		# the app's own sign-in page (www/login.py, owner 12 Dec 2026) draws "Sign in" in the browser; the server page
+		# carries the product name and the app's assets, never Frappe's login form
+		self.assertNotIn('id="login_email"', html)
 		self.assertIn("/assets/benchpress_scheduler/", html)
 
 	# ------------------------------------------------------------------ permissions: read isolation

@@ -544,6 +544,6 @@ class TestTestConnectionAndDisconnect(ZohoCase):
 		self.as_user(STAFF)
 		card = api.get_cards()["cards"][1]
 		self.assertEqual((card["provider"], card["state"]), ("zoho", "not_configured"))
-		self.assertIn("Not yet verified live", card["notes"])
+		self.assertIn("Not yet tested with a real Zoho account", card["notes"])
 		self.assertEqual(len(card["redirect_uris"]), 1)
 		self.assertTrue(re.search(r"/api/method/benchpress_scheduler\.api\.oauth\.zoho_callback$", card["redirect_uris"][0]))

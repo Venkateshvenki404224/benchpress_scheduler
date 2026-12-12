@@ -196,7 +196,7 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     pageAt: 0,
     submitting: false,
     fieldErrors: {} as Record<string, string>,
-    formError: '' as '' | 'ratelimited' | 'error',
+    formError: '' as '' | 'ratelimited' | 'error' | 'offline',
     outside: { earliest: '', latest: '', notice: '' },
     confirmation: null as Confirmation | null,
     prefill: { answers: {} } as Prefill,
@@ -399,12 +399,13 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     for (const q of s.event?.questions || []) {
       const a = questionAnswer(q, s.answers[q.key]).trim()
       const type = q.type.toLowerCase()
-      if (q.required && (!a || (type === 'checkbox' && a !== 'Yes'))) e['q:' + q.key] = __('This answer is needed.')
+      if (q.required && type === 'checkbox' && a !== 'Yes') e['q:' + q.key] = __('Tick this box to book.')
+      else if (q.required && !a) e['q:' + q.key] = __('Answer this question to book.')
       else if (a && type === 'email' && !EMAIL_RE.test(a)) e['q:' + q.key] = __('Enter an email address like name@example.com.')
       else if (a.length > 1000) e['q:' + q.key] = __('Use 1000 characters or fewer.')
     }
-    if (consentText && !s.consent) e.consent = __('Please agree to continue.')
-    if (s.event?.captcha_site_key && !s.captcha) e.captcha = __('Please complete the check, then confirm again.')
+    if (consentText && !s.consent) e.consent = __('Tick the box to agree, then confirm.')
+    if (s.event?.captcha_site_key && !s.captcha) e.captcha = __('Complete the check, then confirm again.')
     return e
   }
 
@@ -427,6 +428,15 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     return out
   }
 
+  const fieldKey = (k: string) => (k === 'name' || k === 'email' || k === 'consent' || k === 'captcha' ? k : 'q:' + k)
+  /** The words for a field the server turned down, by field (the server's own sentence is not used). */
+  function serverFieldMessage(k: string): string {
+    if (k === 'email') return __('Enter an email address like name@example.com.')
+    if (k === 'consent') return __('Tick the box to agree, then confirm.')
+    if (k === 'captcha') return __('Complete the check, then confirm again.')
+    return __('Check this answer and confirm again.')
+  }
+
   function keyScope(): string {
     return `create:${s.eventRef}:${s.start}:${s.email.trim().toLowerCase()}`
   }
@@ -436,6 +446,11 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
     if (s.submitting || !s.start) return false
     s.fieldErrors = validate(consentText)
     if (Object.keys(s.fieldErrors).length) return false
+    // Offline: nothing is sent and nothing is lost; the form says so under the button (ux spec 44 §4.3).
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      s.formError = 'offline'
+      return false
+    }
     s.submitting = true
     s.formError = ''
     const scope = keyScope()
@@ -492,14 +507,16 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
         clearAttemptKey(scope)
         s.state = err.data?.reason === 'too_soon' ? 'toosoon' : 'outside'
       } else if (code === 'INVALID') {
+        // Our own words for each field the server named; its sentence is never shown (plan R-17, ux spec 44 §4.3).
         const f: Record<string, string> = {}
-        for (const k of (err.data?.fields as string[]) || []) {
-          f[k === 'name' || k === 'email' || k === 'consent' || k === 'captcha' ? k : 'q:' + k] = err.messages[0] || __('Please check this field.')
-        }
+        for (const k of (err.data?.fields as string[]) || []) f[fieldKey(k)] = serverFieldMessage(k)
+
         s.fieldErrors = f
         if (!Object.keys(f).length) s.formError = 'error'
-      } else if (err.status === 429) {
+      } else if (err.status === 429 || code === 'RATE_LIMITED') {
         s.formError = 'ratelimited'
+      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        s.formError = 'offline'
       } else {
         // Dropped answer, 5xx, offline: the key stays, so the retry is the same attempt.
         s.formError = 'error'

@@ -120,6 +120,60 @@ def host_calendar_connection(host: str) -> dict | None:
 	return None
 
 
+CONNECTION_FIELDS = [
+	"name", "provider", "scope", "user", "account_label", "dc", "api_domain", "status", "status_reason",
+	"verified_at_utc", "expires_at_utc", "last_error",
+]
+
+
+def names_with_password(doctype: str, names, fieldname: str) -> set[str]:
+	"""Which of `names` have a stored value in a Password field, in one query. Never decrypts it."""
+	names = list(dict.fromkeys(names))
+	if not names:
+		return set()
+	auth = frappe.qb.DocType("__Auth")
+	return set(
+		frappe.qb.from_(auth)
+		.select(auth.name)
+		.where(auth.doctype == doctype)
+		.where(auth.fieldname == fieldname)
+		.where(auth.name.isin(names))
+		.run(pluck=True)
+	)
+
+
+def host_calendar_connections(hosts) -> dict[str, dict]:
+	"""`host_calendar_connection` for many hosts in three queries: Google first, then Zoho, the newest row of each,
+	with a refresh token. Hosts without one are left out."""
+	hosts = [host for host in dict.fromkeys(hosts or ()) if host]
+	if not hosts:
+		return {}
+	users = {
+		host: user
+		for host, user in frappe.get_all("Scheduler Host", filters={"name": ("in", hosts)}, fields=["name", "user"], as_list=True)
+		if user
+	}
+	if not users:
+		return {}
+	newest: dict[tuple, dict] = {}
+	for row in frappe.get_all(
+		"Scheduler Connection",
+		filters={"scope": "Host", "provider": ("in", ["Google", "Zoho"]), "user": ("in", sorted(set(users.values())))},
+		fields=CONNECTION_FIELDS,
+		order_by="creation desc",
+	):
+		newest.setdefault((row.provider, row.user), row)
+	with_token = names_with_password("Scheduler Connection", (row.name for row in newest.values()), "refresh_token")
+	connections = {}
+	for host, user in users.items():
+		for provider in ("Google", "Zoho"):
+			row = newest.get((provider, user))
+			if row is not None and row.name in with_token:
+				connections[host] = dict(row, has_refresh_token=True)
+				break
+	return connections
+
+
 def workspace_zoho_connection() -> dict | None:
 	conn = get_connection("Zoho", "Workspace")
 	return conn if conn and conn["has_refresh_token"] else None

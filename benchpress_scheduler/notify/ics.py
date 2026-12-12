@@ -1,6 +1,5 @@
-"""iCalendar (RFC 5545 / RFC 5546) writer for booking mail and the browser download.
-
-Own small writer, no new package (PM-10). Three flavours:
+"""iCalendar (RFC 5545 / RFC 5546) for booking mail and the browser download, written with vobject (a Frappe
+dependency). Three flavours:
 
 * ``METHOD:REQUEST``  the mailed invitation for an invitee: ORGANIZER and that invitee's ATTENDEE line.
   Same UID for the life of a booking, SEQUENCE rising on every change.
@@ -8,9 +7,9 @@ Own small writer, no new package (PM-10). Three flavours:
 * ``METHOD:PUBLISH``  the browser download of the guest API (plan §3.2, V-03): no ORGANIZER, no ATTENDEE,
   no email address, so a guest cannot harvest host emails.
 
-No flavour ever carries the manage link (reschedule and cancel). DTSTART and DTEND are UTC. Every text
-value is escaped, every control character (CR, LF included) is stripped, every line is folded at 75
-octets on a character boundary and ends in CRLF, so an invitee name can never add a line.
+No flavour ever carries the manage link (reschedule and cancel). DTSTART and DTEND are UTC, so there is no
+VTIMEZONE. Control characters (CR, LF included) are stripped from every value before vobject escapes it, so an
+invitee name can never add a line.
 """
 
 from __future__ import annotations
@@ -18,28 +17,29 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
+import vobject
+from vobject.icalendar import utc as vobject_utc
+
 PRODID = "-//Benchpress//Benchpress Scheduler//EN"
 UID_SUFFIX = "@benchpress-scheduler"
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\u2028\u2029]")
 _NEWLINES = re.compile(r"\r\n|\r|\n")
 _ADDR = re.compile(r"^[^\s<>\"',;:\\()\[\]]+@[^\s<>\"',;:\\()\[\]]+$")
 METHODS = ("REQUEST", "CANCEL", "PUBLISH")
+# vobject folds by characters, not octets (vobject 0.9.10 base.foldOneLine): it writes every line unfolded and
+# fold() cuts it at 75 octets, as RFC 5545 §3.1 asks.
+UNFOLDED = 1 << 20
 
 
-def escape_text(value) -> str:
-	"""RFC 5545 §3.3.11 TEXT: escape backslash, semicolon, comma; newlines become the two characters \\n;
-	every other control character is dropped."""
-	text = _NEWLINES.sub("\n", str(value if value is not None else ""))
-	text = _CTRL.sub("", text)
-	text = text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
-	return text
+def plain_text(value) -> str:
+	"""A TEXT value before escaping: newlines kept as LF, every other control character dropped."""
+	return _CTRL.sub("", _NEWLINES.sub("\n", str(value if value is not None else "")))
 
 
-def _param_value(value) -> str:
-	"""A quoted parameter value (CN): no quotes, no control characters, no separators that end a value."""
-	text = _CTRL.sub("", _NEWLINES.sub(" ", str(value or "")))
-	text = text.replace('"', "'").replace("\\", "")
-	return '"' + " ".join(text.split())[:100] + '"'
+def parameter_text(value) -> str:
+	"""A parameter value (CN): one line, no double quote (vobject refuses one), at most 100 characters."""
+	text = _CTRL.sub("", _NEWLINES.sub(" ", str(value or ""))).replace('"', "'").replace("\\", "")
+	return " ".join(text.split())[:100]
 
 
 def clean_address(value) -> str:
@@ -66,17 +66,30 @@ def fold(line: str) -> str:
 	return "\r\n ".join(parts)
 
 
-def _utc(value) -> str:
+def as_utc(value) -> datetime:
+	"""A naive UTC, aware or ISO text datetime as an aware UTC one vobject writes with a Z."""
 	if isinstance(value, str):
 		value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-	if value.tzinfo is not None:
-		value = value.astimezone(UTC).replace(tzinfo=None)
-	return value.strftime("%Y%m%dT%H%M%SZ")
+	if value.tzinfo is None:
+		value = value.replace(tzinfo=UTC)
+	return value.astimezone(vobject_utc)
 
 
-def _url(value) -> str:
+def safe_url(value) -> str:
 	value = str(value or "").strip()
 	return value if re.match(r"^https?://[^\s<>\"]+$", value) and len(value) <= 500 else ""
+
+
+def add_person(event, name: str, address: str, display_name: str, **params) -> None:
+	"""An ORGANIZER or ATTENDEE line, left out when the address is not a bare mailbox."""
+	address = clean_address(address)
+	if not address:
+		return
+	line = event.add(name)
+	line.value = f"mailto:{address}"
+	line.params["CN"] = [parameter_text(display_name) or address]
+	for key, value in params.items():
+		line.params[key] = [value]
 
 
 def build(
@@ -102,40 +115,35 @@ def build(
 	if method not in METHODS:
 		raise ValueError("method")
 	cancel = method == "CANCEL"
-	status = "CANCELLED" if cancel else (status or "CONFIRMED")
-	uid = _CTRL.sub("", _NEWLINES.sub("", str(uid))).strip() or "unknown" + UID_SUFFIX
-	lines = [
-		"BEGIN:VCALENDAR",
-		"VERSION:2.0",
-		f"PRODID:{PRODID}",
-		"CALSCALE:GREGORIAN",
-		f"METHOD:{method}",
-		"BEGIN:VEVENT",
-		f"UID:{escape_uid(uid)}",
-		f"DTSTAMP:{_utc(now or datetime.now(UTC))}",
-		f"SEQUENCE:{max(int(sequence or 0), 0)}",
-		f"DTSTART:{_utc(start)}",
-		f"DTEND:{_utc(end)}",
-		f"SUMMARY:{escape_text(summary)}",
-	]
-	if description:
-		lines.append(f"DESCRIPTION:{escape_text(description)}")
-	if location:
-		lines.append(f"LOCATION:{escape_text(location)}")
-	if _url(url):
-		lines.append(f"URL:{_url(url)}")
+	calendar = vobject.iCalendar()
+	calendar.add("prodid").value = PRODID
+	calendar.add("calscale").value = "GREGORIAN"
+	calendar.add("method").value = method
+	event = calendar.add("vevent")
+	values = {
+		"uid": escape_uid(plain_text(uid)) or "unknown" + UID_SUFFIX,
+		"dtstamp": as_utc(now or datetime.now(UTC)),
+		"sequence": str(max(int(sequence or 0), 0)),
+		"dtstart": as_utc(start),
+		"dtend": as_utc(end),
+		"summary": plain_text(summary),
+		"description": plain_text(description),
+		"location": plain_text(location),
+		"url": safe_url(url),
+	}
+	for key, value in values.items():
+		if value or key == "summary":
+			event.add(key).value = value
 	if method != "PUBLISH":
-		org = clean_address(organizer_email)
-		if org:
-			lines.append(f"ORGANIZER;CN={_param_value(organizer_name or org)}:mailto:{org}")
-		att = clean_address(attendee_email)
-		if att:
-			lines.append(
-				f"ATTENDEE;CN={_param_value(attendee_name or att)};CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;"
-				f"PARTSTAT={'NEEDS-ACTION' if not cancel else 'DECLINED'};RSVP={'FALSE' if cancel else 'TRUE'}:mailto:{att}"
-			)
-	lines += [f"STATUS:{status}", "TRANSP:OPAQUE" if not cancel else "TRANSP:TRANSPARENT", "END:VEVENT", "END:VCALENDAR"]
-	return "".join(fold(line) + "\r\n" for line in lines)
+		add_person(event, "organizer", organizer_email, organizer_name)
+		add_person(
+			event, "attendee", attendee_email, attendee_name, CUTYPE="INDIVIDUAL", ROLE="REQ-PARTICIPANT",
+			PARTSTAT="DECLINED" if cancel else "NEEDS-ACTION", RSVP="FALSE" if cancel else "TRUE",
+		)
+	event.add("status").value = "CANCELLED" if cancel else (status or "CONFIRMED")
+	event.add("transp").value = "TRANSPARENT" if cancel else "OPAQUE"
+	lines = calendar.serialize(lineLength=UNFOLDED).split("\r\n")
+	return "".join(fold(line) + "\r\n" for line in lines if line)
 
 
 def escape_uid(uid: str) -> str:
@@ -152,26 +160,21 @@ def _booking(booking):
 	return frappe.get_doc("Scheduler Booking", booking) if isinstance(booking, str) else booking
 
 
-def _parts(booking):
-	"""Plain facts of a booking for the writer. Imports Frappe lazily so ``build`` stays pure."""
+def _parts(booking, hosts: list[dict] | None = None):
+	"""Plain facts of a booking for the writer. Imports Frappe lazily so ``build`` stays pure. ``hosts`` is
+	``notify.hosts.get_booking_hosts(booking)`` when the caller already has it."""
 	import frappe
+
+	from benchpress_scheduler.notify.hosts import get_booking_hosts, get_organizer
 
 	doc = _booking(booking)
 	event = frappe.db.get_value(
 		"Scheduler Event Type", doc.event_type, ["title", "location_value"], as_dict=True
 	) or {}
-	names, organizer = [], None
-	for row in doc.hosts or []:
-		info = frappe.db.get_value("Scheduler Host", row.host, ["display_name", "user"], as_dict=True) or {}
-		names.append(info.get("display_name") or "")
-		if organizer is None and row.role in ("Organizer", "Assigned"):
-			organizer = info
-	if organizer is None and doc.hosts:
-		organizer = frappe.db.get_value("Scheduler Host", doc.hosts[0].host, ["display_name", "user"], as_dict=True)
-	organizer = organizer or {}
-	organizer_email = frappe.db.get_value("User", organizer["user"], "email") if organizer.get("user") else ""
+	hosts = get_booking_hosts(doc) if hosts is None else hosts
+	organizer = get_organizer(hosts) or {}
 	title = event.get("title") or "Meeting"
-	names = [n for n in names if n]
+	names = [host["display_name"] for host in hosts if host["display_name"]]
 	location = doc.location_text or ""
 	if not location and doc.location_type in ("Phone", "In person"):
 		location = event.get("location_value") or ""
@@ -188,7 +191,7 @@ def _parts(booking):
 		"description": description,
 		"url": doc.join_url or "",
 		"organizer_name": organizer.get("display_name") or "",
-		"organizer_email": organizer_email or "",
+		"organizer_email": organizer.get("email") or "",
 	}
 
 
@@ -198,12 +201,12 @@ def _drop_join_link(p: dict, doc) -> None:
 	p["description"] = p["url"] = ""
 
 
-def for_invitee(booking, *, cancel: bool = False, now=None) -> str:
+def for_invitee(booking, *, cancel: bool = False, now=None, hosts: list[dict] | None = None) -> str:
 	"""The mailed invitation: METHOD:REQUEST (or CANCEL) with the organiser and this booking's invitee only.
 
 	Every booking has exactly one invitee, so a group session gives each invitee an .ics with the organiser
 	and themselves, never the other attendees. No manage link."""
-	p = _parts(booking)
+	p = _parts(booking, hosts)
 	doc = p["doc"]
 	if doc.status != "Confirmed":  # R-02: the join link is not the invitee's until the host accepts
 		_drop_join_link(p, doc)

@@ -24,7 +24,7 @@ from benchpress_scheduler.integrations.base import log_error_redacted
 CONNECTED_APP = google.CONNECTED_APP
 SUCCESS_URI = "/scheduler/integrations?gmail=1"
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
-LINE_DEFAULT = "Sends from the default account, Reply-To host"
+LINE_DEFAULT = "Booking emails go out from the workspace address. Replies come to you."
 LINE_NONE = "No outgoing email account is set up."
 
 

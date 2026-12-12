@@ -192,11 +192,11 @@ def _settle_failure(booking) -> str:
 def run_job(job) -> dict:
 	"""Handler for ``meeting`` jobs with provider Zoho."""
 	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
-		return {"status": "Skipped", "reason": "the booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	booking = frappe.get_doc(BOOKING, job.booking)
 	conn = _connection_doc(job.host)
 	if conn is None:
-		return {"status": "Skipped", "reason": "host has no Zoho account connected"}
+		return {"status": "Skipped", "reason": "The host has no Zoho account connected."}
 	if conn.status != "Active":
 		raise ProviderError("needs_reauth", False, "Zoho needs to be connected again.")
 	adapter = ZohoMeeting()
@@ -206,16 +206,16 @@ def run_job(job) -> dict:
 		if not key:  # a group session's one meeting may be stored on another (cancelled) seat
 			holder, key = _session_meeting(booking)
 		if not key:
-			return {"status": "Skipped", "reason": "no Zoho meeting was made for this booking"}
+			return {"status": "Skipped", "reason": "No Zoho meeting was made for this booking."}
 		if booking.get("kind") == "Group" and booking.get("session_key") and _active_mates(booking):
-			return {"status": "Skipped", "reason": "the group session still has seats"}
+			return {"status": "Skipped", "reason": "The group session still has seats."}
 		adapter.delete_meeting(conn, key)
 		engine.set_external(holder or booking, KEY_EXTERNAL, "")
 		return {"status": "Sent", "response_code": 200, "response_excerpt": "Meeting deleted"}
 	if booking.status != "Confirmed":
-		return {"status": "Skipped", "reason": "booking is not confirmed"}
+		return {"status": "Skipped", "reason": "The booking is not confirmed."}
 	if key or (booking.conference_state == "Ready" and booking.join_url):
-		return {"status": "Skipped", "reason": "the booking already has a video link"}
+		return {"status": "Skipped", "reason": "The booking already has a video link."}
 	was_failed = booking.conference_state == "Failed"
 	try:
 		made = adapter.create_meeting(conn, booking)

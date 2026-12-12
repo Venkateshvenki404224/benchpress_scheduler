@@ -1,62 +1,28 @@
-// Shell layout state (R-05, design/reskin/layout.md §2): sidebar open / rail / drawer, by viewport width.
-//   >= 1536 px  open (260 px) by default        1024-1535 px  rail (70 px) by default     < 1024 px  drawer
-// The user's open/rail choice is remembered per browser (localStorage `sched-sidebar`, try/catch); it never changes the
-// drawer behaviour on phones.
-import { computed, reactive } from 'vue'
+// Shell layout state (44-ux-spec.md section 2.1): a sidebar with labels from 1024 px, and below that a navigation
+// drawer (UiDrawer). There is no icon rail and nothing animates a width (plan 40 D-21).
+import { reactive } from 'vue'
 
-const KEY = 'sched-sidebar'
-function stored(): 'open' | 'rail' | null {
-  try {
-    const v = window.localStorage.getItem(KEY)
-    return v === 'open' || v === 'rail' ? v : null
-  } catch {
-    return null
-  }
-}
+/** The width from which the sidebar is shown (Tailwind `lg`). */
+export const SIDEBAR_FROM = 1024
 
-const mqLg = window.matchMedia('(min-width: 1024px)')
-const mqWide = window.matchMedia('(min-width: 1536px)')
+const mqLg = window.matchMedia(`(min-width: ${SIDEBAR_FROM}px)`)
 
 export const layout = reactive({
+  /** 1024 px and wider: the sidebar is shown and the drawer is not used. */
   lg: mqLg.matches,
-  wide: mqWide.matches,
-  pref: stored(),
-  drawerOpen: false,
+  /** The navigation drawer is open (below 1024 px only). */
+  navOpen: false,
 })
 
-const onChange = () => {
+mqLg.addEventListener?.('change', () => {
   layout.lg = mqLg.matches
-  layout.wide = mqWide.matches
-  if (layout.lg) layout.drawerOpen = false
-}
-mqLg.addEventListener?.('change', onChange)
-mqWide.addEventListener?.('change', onChange)
-
-/** open | rail | drawer | drawer-open (the `data-sidebar` attribute care.css styles). */
-export const sidebarState = computed(() => {
-  if (!layout.lg) return layout.drawerOpen ? 'drawer-open' : 'drawer'
-  return layout.pref || (layout.wide ? 'open' : 'rail')
+  if (layout.lg) layout.navOpen = false
 })
 
-function remember(v: 'open' | 'rail') {
-  layout.pref = v
-  try {
-    window.localStorage.setItem(KEY, v)
-  } catch {
-    // storage blocked: the choice lasts for this page only
-  }
+/** Header menu button (below 1024 px). */
+export function openNav() {
+  if (!layout.lg) layout.navOpen = true
 }
-
-/** Header ≡: open <-> rail at lg+, opens the drawer below lg. */
-export function toggleSidebar() {
-  if (!layout.lg) layout.drawerOpen = !layout.drawerOpen
-  else remember(sidebarState.value === 'open' ? 'rail' : 'open')
-}
-/** Sidebar head « / ×: rail at lg+, closes the drawer below lg. */
-export function collapseSidebar() {
-  if (!layout.lg) layout.drawerOpen = false
-  else remember('rail')
-}
-export function closeDrawer() {
-  layout.drawerOpen = false
+export function closeNav() {
+  layout.navOpen = false
 }

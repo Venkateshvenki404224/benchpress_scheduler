@@ -1,9 +1,16 @@
-"""T-15: team scheduling, round robin (plan 2.7, gates G8 and G9) and the shared team fixtures.
+"""T-15: team scheduling, round robin, and the shared team fixtures (rewritten for assignment rules, A-02).
+
+Owner decision D-2 (docs/assignment-rules/40-plan.md §2, §4) removed the fair-share pick (priority, bookings per
+weight, booked longest ago, random), so its tests went. What still holds stays here: the slots are the union of the
+rotating hosts, a fixed host cuts that union, a cancelled booking frees the time, a reschedule keeps the host when
+they are free, round robin and one-on-one share a host and a start, and strict turns give an equal share. Who gets
+the meeting (Round Robin, Load Balancing, rules, pointers, fallback, concurrency) is tests/test_eng_assign.py.
 
 Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_eng_roundrobin
 
 Fixtures are committed (a second DB connection is used in test_eng_collective) and removed in
-tearDownClass: users t12.t15*, host slugs t12-t15*, team slugs t12-t15-team-*. frappe.enqueue is patched.
+tearDownClass: users t12.t15*, host slugs t12-t15*, team slugs t12-t15-team-*, assignment rules on those hosts
+or titled "T15 ...". frappe.enqueue is patched. A subclass may set `prefix` to use other names.
 """
 
 from datetime import datetime, timedelta
@@ -25,12 +32,19 @@ _n = [0]
 
 
 class TeamFixtures:
-	"""Mixin: committed hosts and teams under the t15 prefix, wiped before and after the class."""
+	"""Mixin: committed hosts and teams under the t15 prefix (or `prefix`), wiped before and after the class."""
+
+	prefix = PREFIX
 
 	@classmethod
 	def wipe(cls):
+		PREFIX = cls.prefix  # noqa: N806
 		frappe.db.rollback()
 		hosts = frappe.get_all("Scheduler Host", filters={"slug": ("like", f"t12-{PREFIX}%")}, pluck="name")
+		rules = set(frappe.get_all("Scheduler Assignment Rule Host", filters={"host": ("in", hosts or ["~none~"])}, pluck="parent"))
+		rules |= set(frappe.get_all("Scheduler Assignment Rule", filters={"title": ("like", f"{PREFIX.upper()} %")}, pluck="name"))
+		for n in rules:
+			frappe.delete_doc("Scheduler Assignment Rule", n, force=True, ignore_permissions=True)
 		events = set(frappe.get_all("Scheduler Event Type", filters={"host": ("in", hosts or ["~none~"])}, pluck="name"))
 		events |= set(frappe.get_all("Scheduler Event Host", filters={"host": ("in", hosts or ["~none~"])}, pluck="parent"))
 		for n in frappe.get_all("Scheduler Booking Host", filters={"host": ("in", hosts or ["~none~"])}, pluck="parent"):
@@ -38,6 +52,7 @@ class TeamFixtures:
 				frappe.delete_doc("Scheduler Job", j, force=True, ignore_permissions=True)
 			frappe.delete_doc("Scheduler Booking", n, force=True, ignore_permissions=True)
 		for n in events:
+			frappe.db.set_value("Scheduler Event Type", n, "rr_last_host", None, update_modified=False)
 			frappe.delete_doc("Scheduler Event Type", n, force=True, ignore_permissions=True)
 		for n in frappe.get_all("Scheduler Team", filters={"slug": ("like", f"t12-{PREFIX}-team-%")}, pluck="name"):
 			frappe.db.delete("Scheduler Team Member", {"parent": n})
@@ -54,23 +69,20 @@ class TeamFixtures:
 
 	def new_host(self, tag):
 		_n[0] += 1
-		h = make_host(f"{PREFIX}{tag}{_n[0]}")
+		h = make_host(f"{self.prefix}{tag}{_n[0]}")
 		s = make_schedule(h.name)
 		frappe.db.set_value("Scheduler Host", h.name, "default_schedule", s.name)
 		frappe.db.commit()  # nosemgrep
 		return h
 
-	def team_event(self, kind, rotating=(), fixed=(), weights=None, priorities=None, **kw):
-		weights, priorities = weights or {}, priorities or {}
+	def team_event(self, kind, rotating=(), fixed=(), **kw):
+		"""A team event type; the rotating hosts in the given order (the turn order)."""
 		team = frappe.get_doc(
-			{"doctype": "Scheduler Team", "title": "T15 team",
-			 "slug": f"t12-{PREFIX}-team-{frappe.generate_hash(length=6).lower()}",
+			{"doctype": "Scheduler Team", "title": f"{self.prefix.upper()} team",
+			 "slug": f"t12-{self.prefix}-team-{frappe.generate_hash(length=6).lower()}",
 			 "members": [{"host": h.name} for h in [*fixed, *rotating]]}
 		).insert(ignore_permissions=True)
-		rows = [{"host": h.name, "role": "Fixed"} for h in fixed] + [
-			{"host": h.name, "role": "Rotating", "priority": priorities.get(h.name, "Medium"), "weight": weights.get(h.name, 100)}
-			for h in rotating
-		]
+		rows = [{"host": h.name, "role": "Fixed"} for h in fixed] + [{"host": h.name, "role": "Rotating"} for h in rotating]
 		ev = make_event(team=team.name, kind=kind, hosts=rows, **kw)
 		frappe.db.commit()  # nosemgrep
 		return ev
@@ -108,7 +120,7 @@ class TeamFixtures:
 
 	def purge_bookings(self):
 		frappe.db.rollback()
-		hosts = frappe.get_all("Scheduler Host", filters={"slug": ("like", f"t12-{PREFIX}%")}, pluck="name")
+		hosts = frappe.get_all("Scheduler Host", filters={"slug": ("like", f"t12-{self.prefix}%")}, pluck="name")
 		for n in set(frappe.get_all("Scheduler Booking Host", filters={"host": ("in", hosts or ["~none~"])}, pluck="parent")):
 			for j in frappe.get_all("Scheduler Job", filters={"booking": n}, pluck="name"):
 				frappe.delete_doc("Scheduler Job", j, force=True, ignore_permissions=True)
@@ -173,123 +185,21 @@ class TestRoundRobin(TeamFixtures, IntegrationTestCase):
 		self.assertNotIn("2027-01-05T11:00:00Z", starts)
 		self.assertIn("2027-01-05T09:00:00Z", starts)
 		self.assertEqual(self.err(eng.create, ev, T10, now=NOW, **args()), "SLOT_TAKEN")
-		# a fixed host stays on the booking next to the assigned rotating host
+		# a fixed host stays on the booking next to the assigned rotating host, and is never the one picked
 		r = self.book(ev, T10.replace(hour=9))
 		roles = {x.role: x.host for x in r.booking.hosts}
 		self.assertEqual(roles["Fixed"], fixed.name)
-		self.assertIn(roles["Assigned"], (self.a.name, self.b.name))
-
-	# ---------------------------------------------------------------------------- G8: the rule, in order
-	def pick(self, ev, hosts, uid="bk_fixed", now=NOW, keep=None):
-		frappe.db.rollback()
-		return eng.pick_round_robin(ev, [h.name for h in hosts], uid, now, keep=keep)
-
-	def test_priority_beats_ratio(self):
-		ev = self.team_event("Round robin", [self.a, self.b, self.c], priorities={self.a.name: "Low", self.b.name: "High", self.c.name: "Medium"})
-		for i in range(5):
-			self.seed(ev, self.b, day_offset=i)  # b has the most bookings but the highest priority
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev, [self.a, self.b, self.c]), self.b.name)
-		self.assertEqual(self.pick(ev, [self.a, self.c]), self.c.name)  # Medium over Low
-
-	def test_ratio_beats_recency(self):
-		ev = self.team_event("Round robin", [self.a, self.b])
-		self.seed(ev, self.a, created=NOW - timedelta(hours=1))  # a: 1 booking, assigned very recently
-		for i in range(3):
-			self.seed(ev, self.b, created=NOW - timedelta(days=20), day_offset=i)  # b: 3 bookings, long ago
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev, [self.a, self.b]), self.a.name)
-
-	def test_ratio_uses_weight(self):
-		ev = self.team_event("Round robin", [self.a, self.b], weights={self.a.name: 200, self.b.name: 100})
-		for i in range(2):
-			self.seed(ev, self.a, day_offset=i)  # 2 / 200 = 0.01
-		self.seed(ev, self.b, day_offset=5)  # 1 / 100 = 0.01: a tie, so recency decides
-		frappe.db.commit()  # nosemgrep
-		# equal ratio: a was assigned at the same time as b, tie goes to random but both stay eligible
-		self.assertIn(self.pick(ev, [self.a, self.b]), (self.a.name, self.b.name))
-		self.seed(ev, self.b, day_offset=6)  # b: 2 / 100 = 0.02 > a 0.01
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev, [self.a, self.b]), self.a.name)
-
-	def test_recency_beats_random(self):
-		ev = self.team_event("Round robin", [self.a, self.b])
-		self.seed(ev, self.a, created=NOW - timedelta(days=2))
-		self.seed(ev, self.b, created=NOW - timedelta(days=10), day_offset=1)
-		frappe.db.commit()  # nosemgrep
-		for n in range(25):
-			self.assertEqual(self.pick(ev, [self.a, self.b], uid=f"bk_seed{n}"), self.b.name)
-
-	def test_never_assigned_counts_as_longest_ago(self):
-		ev = self.team_event("Round robin", [self.a, self.b, self.c])
-		# all three have 1 booking in the window except c which has none: ratio picks c
-		self.seed(ev, self.a)
-		self.seed(ev, self.b, day_offset=1)
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev, [self.a, self.b, self.c]), self.c.name)
-
-	def test_same_uid_same_pick_and_random_spreads(self):
-		ev = self.team_event("Round robin", [self.a, self.b, self.c])
-		picks = [self.pick(ev, [self.a, self.b, self.c], uid="bk_same") for _ in range(5)]
-		self.assertEqual(len(set(picks)), 1)
-		self.assertEqual(picks[0], self.pick(ev, [self.c, self.a, self.b], uid="bk_same"))  # input order does not matter
-		spread = {self.pick(ev, [self.a, self.b, self.c], uid=f"bk_{n}") for n in range(30)}
-		self.assertGreater(len(spread), 1)
-
-	def test_cancelled_declined_and_old_bookings_do_not_count(self):
-		ev = self.team_event("Round robin", [self.a, self.b])
-		for i, st in enumerate(["Cancelled", "Declined", "Cancelled"]):
-			self.seed(ev, self.a, status=st, day_offset=i)
-		self.seed(ev, self.b, day_offset=9)
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev, [self.a, self.b]), self.a.name)  # a counts 0
-		# bookings assigned more than 30 days ago do not count either
-		ev2 = self.team_event("Round robin", [self.a, self.b])
-		for i in range(4):
-			self.seed(ev2, self.a, created=NOW - timedelta(days=31 + i), day_offset=i)
-		self.seed(ev2, self.b, created=NOW - timedelta(days=29))
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev2, [self.a, self.b]), self.a.name)
-
-	def test_pending_confirmed_completed_and_no_show_all_count(self):
-		for status in ("Pending", "Confirmed", "Completed", "No-show"):
-			ev = self.team_event("Round robin", [self.a, self.b])
-			self.seed(ev, self.a, status=status)
-			frappe.db.commit()  # nosemgrep
-			self.assertEqual(self.pick(ev, [self.a, self.b]), self.b.name, status)
-
-	def test_count_is_per_event_type(self):
-		ev1, ev2 = self.team_event("Round robin", [self.a, self.b]), self.team_event("Round robin", [self.a, self.b])
-		for i in range(3):
-			self.seed(ev1, self.a, day_offset=i)
-		frappe.db.commit()  # nosemgrep
-		self.assertEqual(self.pick(ev1, [self.a, self.b]), self.b.name)
-		self.assertIn(self.pick(ev2, [self.a, self.b]), (self.a.name, self.b.name))
-		self.assertEqual(self.pick(ev2, [self.a, self.b], uid="bk_x"), self.pick(ev2, [self.a, self.b], uid="bk_x"))
-
-	def test_completed_and_future_bookings_both_count(self):
-		ev = self.team_event("Round robin", [self.a, self.b, self.c])
-		made = [self.book(ev, T10 + timedelta(days=d), i=d + 1, now=NOW + timedelta(minutes=d)) for d in (0, 1, 2, 3, 6, 7)]
-		uid = "bk_probe"
-		before = self.pick(ev, [self.a, self.b, self.c], uid=uid, now=NOW + timedelta(days=1))
-		past = [m.booking.name for m in made[:3]]
-		for n in past:
-			frappe.db.set_value("Scheduler Booking", n, "status", "Completed")
-		frappe.db.commit()  # nosemgrep
-		after = self.pick(ev, [self.a, self.b, self.c], uid=uid, now=NOW + timedelta(days=1))
-		self.assertEqual(before, after)
-		counts = self.counts(ev)
-		self.assertEqual(sorted(counts.values()), [2, 2, 2])  # completed ones are still in the count
+		self.assertEqual(roles["Assigned"], self.a.name)  # first in the turn order
 
 	def counts(self, ev):
-		rows = frappe.get_all("Scheduler Booking", filters={"event_type": ev.name, "status": ("in", list(eng.RR_COUNTED))}, pluck="name")
+		rows = frappe.get_all("Scheduler Booking", filters={"event_type": ev.name, "status": ("in", ["Pending", "Confirmed"])}, pluck="name")
 		out = {}
 		for n in rows:
 			h = self.assigned_of(frappe.get_doc("Scheduler Booking", n))
 			out[h] = out.get(h, 0) + 1
 		return out
 
-	# ------------------------------------------------------------------------------ G9: fairness
+	# ------------------------------------------------------------------------------ fairness
 	def run_bookings(self, ev, n):
 		for i in range(n):
 			day, slot = divmod(i, 6)
@@ -303,25 +213,19 @@ class TestRoundRobin(TeamFixtures, IntegrationTestCase):
 		ev = self.team_event("Round robin", [self.a, self.b, self.c])
 		counts = self.run_bookings(ev, 30)
 		self.assertEqual(sum(counts.values()), 30)
-		self.assertLessEqual(max(counts.values()) - min(counts.values()), 1, counts)
-
-	def test_fairness_weight_two_to_one(self):
-		ev = self.team_event("Round robin", [self.a, self.b], weights={self.a.name: 200, self.b.name: 100})
-		counts = self.run_bookings(ev, 30)
-		self.assertEqual(sum(counts.values()), 30)
-		self.assertLessEqual(abs(counts[self.a.name] - 20), 2, counts)
-		self.assertLessEqual(abs(counts[self.b.name] - 10), 2, counts)
+		self.assertEqual(counts, {self.a.name: 10, self.b.name: 10, self.c.name: 10})  # strict turns
 
 	# ------------------------------------------------------------------------------ lifecycle
-	def test_cancelled_booking_frees_the_count(self):
+	def test_cancelled_booking_frees_the_time(self):
 		ev = self.team_event("Round robin", [self.a, self.b])
 		r1 = self.book(ev, T10, i=1)
+		r2 = self.book(ev, T10, i=2, now=NOW + timedelta(minutes=1))
+		self.assertEqual({self.assigned_of(r1.booking), self.assigned_of(r2.booking)}, {self.a.name, self.b.name})
+		self.assertEqual(self.err(eng.create, ev, T10, now=NOW + timedelta(minutes=2), **args(3)), "SLOT_TAKEN")
 		first = self.assigned_of(r1.booking)
-		eng.cancel(r1.booking.name, "test", "host", now=NOW)
-		r2 = self.book(ev, T10.replace(hour=11), i=2, now=NOW + timedelta(minutes=1))
-		# the cancelled booking no longer counts, so the first host is a candidate again (both at zero)
-		self.assertIn(self.assigned_of(r2.booking), (self.a.name, self.b.name))
-		self.assertEqual(self.counts(ev).get(first, 0) + sum(v for k, v in self.counts(ev).items() if k != first), 1)
+		eng.cancel(r1.booking.name, "test", "host", now=NOW + timedelta(minutes=3))
+		r3 = self.book(ev, T10, i=4, now=NOW + timedelta(minutes=4))
+		self.assertEqual(self.assigned_of(r3.booking), first)  # the only host free at 10:00 again
 
 	def test_reschedule_keeps_the_host_when_free_and_moves_when_busy(self):
 		ev = self.team_event("Round robin", [self.a, self.b])
@@ -334,7 +238,7 @@ class TestRoundRobin(TeamFixtures, IntegrationTestCase):
 		self.block(self.a if host == self.a.name else self.b, T10.replace(hour=14))
 		moved = eng.reschedule(r.booking.name, T10.replace(hour=14), actor="host", now=NOW + timedelta(minutes=6))
 		self.assertEqual(self.assigned_of(moved.booking), other.name)
-	
+
 	def test_round_robin_and_one_on_one_share_a_host_and_start(self):
 		ev = self.team_event("Round robin", [self.a])
 		own = self.own_event(self.a)

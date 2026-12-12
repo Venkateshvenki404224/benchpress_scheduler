@@ -1,9 +1,0 @@
-{%- set kind = 'reminder' -%}
-{%- extends "benchpress_scheduler/notify/templates/base.html" -%}
-{%- block title %}{% if audience == 'host' %}You have a meeting soon{% else %}Your meeting is coming up{% endif %}{% endblock -%}
-{%- block preheader %}{{ when_text|e }}{% endblock -%}
-{%- block heading %}{% if audience == 'host' %}You have a meeting soon{% else %}Your meeting is coming up{% endif %}{% endblock -%}
-{%- block intro %}A reminder: you meet {% if audience == 'host' %}{{ invitee.name|e }}{% else %}{{ host_names|e }}{% endif %} {{ relative|e }}.{% endblock -%}
-{%- block button_url %}{% if booking.join_url %}{{ booking.join_url }}{% elif audience == 'host' %}{{ booking_url }}{% endif %}{% endblock -%}
-{%- block button_label %}{% if booking.join_url %}Join meeting{% else %}Open booking{% endif %}{% endblock -%}
-{%- block links %}{% if audience != 'host' and manage_token_url %}<a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Reschedule</a> &nbsp;&middot;&nbsp; <a href="{{ manage_token_url|e }}" style="color:{{ link|e }};text-decoration:underline;">Cancel booking</a>{% endif %}{% endblock -%}

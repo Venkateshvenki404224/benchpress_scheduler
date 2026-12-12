@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 import frappe
+from frappe.utils import create_batch
 
 from benchpress_scheduler.engine.validation import utcnow
 from benchpress_scheduler.integrations.base import log_error_redacted
 from benchpress_scheduler.jobs import outbox, runner
 
 SWEEP_LIMIT = 200
-PURGE_LIMIT = 1000  # rows per batch; the purge repeats batches until nothing old is left (R-11)
-PURGE_MAX_BATCHES = 500
+HANDOFF_BATCH = 1000
 
 
 def sweep() -> list[str]:
@@ -71,42 +69,29 @@ def _rescue_stale(now) -> None:
 	frappe.db.commit()
 
 
-def purge() -> int:
-	"""Daily: remove finished jobs older than the log retention, in batches of 1000 until none is left, and drop the
-	hand-off token of a Failed mail job once the booking's manage link has expired. Never raises."""
+def remove_expired_handoffs() -> int:
+	"""Daily: a Failed mail job keeps its hand-off token, so Retry still sends the manage link; once the booking's link
+	has expired the token goes. Finished jobs themselves are removed by Frappe's Log Settings clean-up
+	(``SchedulerJob.clear_old_logs``). Returns how many tokens went. Never raises."""
 	try:
-		return _purge()
-	except Exception:
-		log_error_redacted("Scheduler: purge failed")
-		return 0
-
-
-def _purge() -> int:
-	now = utcnow()
-	days = frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 90
-	cutoff = now - timedelta(days=int(days))
-	for name, expires in frappe.db.sql(
-		"""select j.name, b.token_expires_utc from `tabScheduler Job` j
-		join `tabScheduler Booking` b on b.name = j.booking
-		where j.status = 'Failed' and j.handoff is not null and j.handoff != ''""",
-	):
-		if expires and expires < now:
-			runner._drop_handoff(name)
-	frappe.db.commit()  # nosemgrep: the hand-off clean-up above stands on its own
-	removed = 0
-	for _batch in range(PURGE_MAX_BATCHES):
-		names = frappe.get_all(
-			"Scheduler Job",
-			filters={"status": ["in", ["Sent", "Skipped", "Dead", "Failed"]], "modified": ["<", cutoff]},
-			pluck="name",
-			limit=PURGE_LIMIT,
+		job, booking = frappe.qb.DocType("Scheduler Job"), frappe.qb.DocType("Scheduler Booking")
+		names = (
+			frappe.qb.from_(job)
+			.join(booking)
+			.on(booking.name == job.booking)
+			.select(job.name)
+			.where(job.status == "Failed")
+			.where(job.handoff.isnotnull())
+			.where(job.handoff != "")
+			.where(booking.token_expires_utc < utcnow())
+			.run(pluck=True)
 		)
-		if not names:
-			break
-		frappe.db.delete("__Auth", {"doctype": "Scheduler Job", "name": ["in", names]})
-		frappe.db.delete("Scheduler Job", {"name": ["in", names]})
-		frappe.db.commit()  # nosemgrep: one batch at a time keeps the locks short
-		removed += len(names)
-		if len(names) < PURGE_LIMIT:
-			break
-	return removed
+		for batch in create_batch(names, HANDOFF_BATCH):
+			frappe.db.delete("__Auth", {"doctype": "Scheduler Job", "name": ("in", batch), "fieldname": "handoff"})
+			frappe.db.set_value("Scheduler Job", {"name": ("in", batch)}, "handoff", None, update_modified=False)
+			frappe.db.commit()  # nosemgrep: a scheduled task commits its own work
+		return len(names)
+	except Exception:
+		frappe.db.rollback()
+		log_error_redacted("Scheduler: removing expired hand-off tokens failed")
+		return 0

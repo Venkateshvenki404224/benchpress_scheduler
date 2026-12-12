@@ -67,6 +67,8 @@ class Base(IntegrationTestCase):
 
 	def move(self, name, start, minutes=30):
 		frappe.db.set_value(BOOKING, name, {"start_utc": start, "end_utc": start + timedelta(minutes=minutes)})
+		# the host rows carry the start too (the document keeps them equal on every save; the lists walk them)
+		frappe.db.set_value("Scheduler Booking Host", {"parent": name}, "booking_start_utc", start)
 		frappe.db.commit()  # nosemgrep
 
 
@@ -316,19 +318,25 @@ class TestDashboard(Base):
 		A no-show is not held, so it is in the Past list but not in the count."""
 		from benchpress_scheduler.api import reports
 
+		from zoneinfo import ZoneInfo
+
 		w = self.w
-		now = datetime.utcnow()
+		# A10R2-D1: the tiles count host A's days (Europe/Berlin), so each booking sits at midday of the Berlin date
+		# N days ago (as naive UTC), never near a day edge: the test gives the same counts at any hour of the UTC day.
+		berlin = ZoneInfo("Europe/Berlin")
+		zone_today = datetime.now(berlin).date()
 		made = []
 		for days_ago in (1, 3, 6, 10, 20, 29, 40):
 			b = self.new_booking(w.event_a.name, days=25 + len(made), hour=10)
-			self.move(b.name, now - timedelta(days=days_ago, hours=2))
+			noon = datetime.combine(zone_today - timedelta(days=days_ago), datetime.min.time().replace(hour=12), berlin)
+			self.move(b.name, noon.astimezone(ZoneInfo("UTC")).replace(tzinfo=None))
 			made.append(b.name)
 		before = self.call("host_a", "get_dashboard")["counts"]
 		frappe.db.set_value(BOOKING, made[0], "no_show", 1)  # 1 day ago, marked as a no-show
 		frappe.db.commit()  # nosemgrep
 		after = self.call("host_a", "get_dashboard")["counts"]
 		self.assertEqual((after["d7"], after["d30"]), (before["d7"] - 1, before["d30"] - 1), "a no-show is not a meeting held")
-		zone_today = datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Berlin")).date()
+		zone_today = datetime.now(berlin).date()  # again, in case the Berlin day turned while the test ran
 		for key, days in (("d7", 7), ("d30", 30)):
 			lo = (zone_today - timedelta(days=days - 1)).isoformat()
 			count = after[key]
@@ -376,8 +384,22 @@ class TestTeamCounts(Base):
 	def test_counts_the_assigned_host_and_gives_the_rule(self):
 		w = self.w
 		res = self.call("manager", "get_team_counts", name=w.team.name)
-		self.assertIn("fewest bookings for their weight", res["rule_text"])
+		# assignment rules (44-ux §3): the general text, one text per method and the rules line; no fair-share words
+		self.assertIn("assignment rules are checked first, highest priority first", res["rule_text"])
+		self.assertEqual(set(res["rule_texts"]), {"Round Robin", "Load Balancing"})
+		# 53-design-review §2 (DR1-02): the order note says the turn order, so each method's line adds one new fact
+		self.assertEqual(
+			res["rule_texts"]["Round Robin"],
+			"A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.",
+		)
+		self.assertEqual(res["rule_texts"]["Load Balancing"], "Upcoming meetings are counted across all of a host's event types.")
+		self.assertTrue(res["rules_text"].startswith("Assignment rules are checked first."))
+		for text in (res["rule_text"], res["rules_text"], *res["rule_texts"].values()):
+			self.assertNotIn("weight", text)
+			self.assertNotIn("random", text)
 		by = {r["host"]: r for r in res["rows"]}
+		for r in res["rows"]:
+			self.assertEqual(set(r), {"host", "display_name", "confirmed"})
 		self.assertEqual(set(by), {w.host_m.name, w.host_a.name})
 		self.assertEqual(by[w.team_booking_host]["confirmed"], 1)
 		self.assertEqual(sum(r["confirmed"] for r in res["rows"]), 1)

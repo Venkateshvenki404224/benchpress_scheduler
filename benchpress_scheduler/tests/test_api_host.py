@@ -225,6 +225,10 @@ class TestApiHost(IntegrationTestCase):
 		self.assertEqual(api.save_event_type({"name": et["name"], "title": "Renamed"})["title"], "Renamed")
 		as_user(B)  # plain member: may read, may not write
 		self.assertEqual(api.get_event_type(et["name"])["title"], "Renamed")
+		# DR1-08: each host row carries its photo ('' when none) for the Team tab's list
+		frappe.db.set_value("Scheduler Host", self.ha.name, "photo", "/files/t16-a.png")
+		self.assertEqual([h["photo"] for h in api.get_event_type(et["name"])["hosts"]], ["/files/t16-a.png", ""])
+		frappe.db.set_value("Scheduler Host", self.ha.name, "photo", None)
 		self.assertIn(et["name"], [r["name"] for r in api.list_event_types("team")])
 		with self.assertRaises(frappe.PermissionError):
 			api.save_event_type({"name": et["name"], "title": "No"})
@@ -240,6 +244,31 @@ class TestApiHost(IntegrationTestCase):
 		as_user(A)
 		with self.assertRaises(frappe.ValidationError):  # hosts must be team members
 			api.save_event_type({"name": et["name"], "hosts": [{"host": self.hc.name, "role": "Rotating"}]})
+
+	def test_saving_hosts_keeps_stored_priority_and_weight(self):
+		"""R2-03, plan §3 (no data loss): a save keeps each existing host's stored priority and weight; a new host takes
+		the defaults; priority/weight sent in the payload are still ignored (D-2)."""
+		as_user(A)  # team manager
+		et = api.save_event_type({"owner_kind": "Team", "team": self.team.name, "title": "Keep rows", "slug": "t16-keep-rows",
+			"kind": "Round robin", "hosts": [{"host": self.ha.name, "role": "Rotating"}]})
+		row = frappe.get_doc("Scheduler Event Type", et["name"]).hosts[0]
+		frappe.db.set_value("Scheduler Event Host", row.name, {"priority": "High", "weight": 300})
+
+		def stored():
+			return {r.host: (r.role, r.priority, r.weight) for r in frappe.get_doc("Scheduler Event Type", et["name"]).hosts}
+
+		api.save_event_type({"name": et["name"], "hosts": [
+			{"host": self.hb.name, "role": "Rotating", "priority": "Low", "weight": 5},
+			{"host": self.ha.name, "role": "Fixed", "priority": "Low", "weight": 5},
+		]})
+		self.assertEqual(stored(), {self.ha.name: ("Fixed", "High", 300), self.hb.name: ("Rotating", "Medium", 100)})
+		self.assertEqual([r["host"] for r in api.get_event_type(et["name"])["hosts"]], [self.hb.name, self.ha.name])
+		# a save that does not send hosts leaves the rows alone; dropping and re-adding a host starts it from the defaults
+		api.save_event_type({"name": et["name"], "title": "Keep rows 2"})
+		self.assertEqual(stored()[self.ha.name], ("Fixed", "High", 300))
+		api.save_event_type({"name": et["name"], "hosts": [{"host": self.hb.name, "role": "Rotating"}]})
+		api.save_event_type({"name": et["name"], "hosts": [{"host": self.hb.name, "role": "Rotating"}, {"host": self.ha.name, "role": "Rotating"}]})
+		self.assertEqual(stored()[self.ha.name], ("Rotating", "Medium", 100))
 
 	def test_duplicate_and_active(self):
 		as_user(A)

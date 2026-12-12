@@ -1,0 +1,16 @@
+{#- E-06 Connect the calendar again, host only (R-06, ux spec §8.2). No time well and no rows: there is no booking.
+    Context (notify/connection.py): audience, kind, lang, tok, brand, subject, host_name, provider, integrations_url. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.html" -%}
+{%- block preheader %}{{ provider|e }} stopped accepting the connection. Your booking links keep working.{% endblock -%}
+{%- block heading %}Connect your {{ provider|e }} calendar again{% endblock -%}
+{%- block people %}{{ provider|e }} no longer accepts the connection to your account.{% endblock -%}
+{%- block body %}
+    <p style="margin:12px 0 0 0;font-size:16px;line-height:24px;color:{{ tok['ink']|e }};">Until you connect it again, people can book times when your calendar is busy, and new bookings are not added to your calendar. Your booking links keep working.</p>
+{%- endblock -%}
+{%- block well %}{% endblock -%}
+{%- block button %}integrations{% endblock -%}
+{%- block button_label %}Open Integrations{% endblock -%}
+{%- block after_button %}On the Integrations page, choose Sign in again on the {{ provider|e }} card.{% endblock -%}
+{%- block rows %}{% endblock -%}
+{%- block calendar_line %}{% endblock -%}
+{%- block manage %}{% endblock -%}

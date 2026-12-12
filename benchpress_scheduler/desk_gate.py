@@ -113,4 +113,7 @@ def home_page(user: str | None = None):
 	roles = set(frappe.get_roles(user))
 	if user == "Administrator" or roles.intersection({HOST_ROLE, ADMIN_ROLE, *DESK_ROLES}):
 		return "scheduler"
-	return None
+	# A fresh account with no Scheduler role (a sign-up) lands on the calm /welcome page, not an error (auth_pages.py).
+	from benchpress_scheduler.auth_pages import no_role_home_page
+
+	return no_role_home_page(user, roles)

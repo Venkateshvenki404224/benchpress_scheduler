@@ -504,10 +504,13 @@ class TestSurface(GuestSurfaceCase):
 			self.assertNotIn("<img", text.lower())
 		# the host app renders every string with Vue interpolation only
 		src = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend", "src")
+		# product files only: unit tests (*.vitest.ts, __tests__/) clear the jsdom body with innerHTML and
+		# name v-html inside forbidden-pattern regexes; they never ship (T-48 finding, fixed in fdev close-out)
 		bad = []
-		for base, _, files in os.walk(src):
+		for base, dirs, files in os.walk(src):
+			dirs[:] = [d for d in dirs if d not in ("__tests__", "__fixtures__")]
 			for fn in files:
-				if fn.endswith((".vue", ".ts")):
+				if fn.endswith((".vue", ".ts")) and not fn.endswith((".vitest.ts", ".spec.ts", ".test.ts")):
 					code = "\n".join(ln for ln in open(os.path.join(base, fn)).read().splitlines() if not ln.strip().startswith(("//", "*", "/*")))
 					if "v-html" in code or re.search(r"\.innerHTML\s*=|insertAdjacentHTML", code):
 						bad.append(os.path.join(base, fn).split("/src/")[-1])
@@ -531,11 +534,13 @@ class TestSurface(GuestSurfaceCase):
 				if frappe.db.get_value("Scheduler Job", n, "kind") == "mail":
 					runner.run_job(n, force=True)
 		self.assertTrue(sent, "no mail was rendered")
-		for kw in sent:
-			html = kw["message"]
+		from frappe.utils.jinja import get_email_from_template
+
+		htmls = [get_email_from_template(kw["template"], kw["args"])[0] for kw in sent]  # as frappe.sendmail renders it
+		for html in htmls:
 			self.assertNotIn("<script", html.lower())
 			self.assertNotIn("<img src=x", html.lower())
-		self.assertTrue(any("&lt;script&gt;" in kw["message"] for kw in sent), "the raw script text should appear escaped")
+		self.assertTrue(any("&lt;script&gt;" in html for html in htmls), "the raw script text should appear escaped")
 		NOTE.append("<script> in name and <img onerror> in an answer: stripped on input, host API answers carry none, mail escapes the raw text "
 			"(&lt;script&gt;), no v-html or innerHTML sink in frontend/src")
 

@@ -23,8 +23,9 @@ KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 MAX_QUESTIONS = 20
 MAX_OPTIONS = 50
 MAX_REMINDERS = 5
-MAX_HOSTS = 20
+MAX_HOSTS = 50  # owner, 12 Dec 2026: 50 hosts, the same as an assignment rule
 PROTECTED = ("owner_kind", "host", "team", "route_key", "is_demo")
+ASSIGNMENT_METHODS = ("Round Robin", "Load Balancing")
 
 
 class SchedulerEventType(Document):
@@ -56,8 +57,30 @@ class SchedulerEventType(Document):
 		self._check_schedule()
 		self._check_location()
 		self._check_hosts()
+		self._check_assignment()
 		self._check_questions()
 		self._check_reminders()
+
+	def on_trash(self):
+		"""An assignment rule no longer covers a deleted event type (its row goes, the rule stays)."""
+		frappe.db.delete(
+			"Scheduler Assignment Rule Event Type",
+			{"parenttype": "Scheduler Assignment Rule", "event_type": self.name},
+		)
+
+	# -- assignment (assignment rules plan §3)
+	def _check_assignment(self):
+		"""`assignment_method` is how a round robin type picks a host when no assignment rule does.
+		`rr_last_host` is its Round Robin pointer: only the engine moves it (frappe.db.set_value inside the
+		booking lock), so a save keeps the stored value whatever the client sent."""
+		if self.assignment_method not in ASSIGNMENT_METHODS:
+			if self.assignment_method:
+				bad(_("Choose how the host is picked."))
+			self.assignment_method = "Round Robin"
+		if self.is_new():
+			self.rr_last_host = None
+		else:
+			self.rr_last_host = frappe.db.get_value(self.doctype, self.name, "rr_last_host")
 
 	# -- protection (plan §2.4-3)
 	def _protect_fields(self):

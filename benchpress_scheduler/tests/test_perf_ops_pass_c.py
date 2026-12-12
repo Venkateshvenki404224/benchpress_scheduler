@@ -96,12 +96,25 @@ class TestPassC(IntegrationTestCase):
 		before = have()
 		for doctype, fields in install.COMPOSITE_INDEXES:
 			self.assertIn(fields, list(before[doctype].values()), f"{doctype} {fields}")
-		for wanted in (["status", "end_utc"], ["status", "start_utc"], ["status", "expires_at_utc"], ["event_type", "invitee_email"]):
+		for wanted in (
+			["status", "end_utc"],
+			["status", "start_utc", "end_utc", "no_show", "event_type"],
+			["status", "expires_at_utc"],
+			["event_type", "invitee_email"],
+		):
 			self.assertIn((BOOKING, wanted), install.COMPOSITE_INDEXES)
+		from benchpress_scheduler.patches import scale_read_indexes
+
 		booking_indexes.execute()
 		booking_indexes.execute()
+		scale_read_indexes.execute()
+		scale_read_indexes.execute()
 		install.ensure_indexes()
 		self.assertEqual(have(), before)  # nothing added twice, nothing dropped
+		# P5/P6: the wide status index replaced (status, start_utc); the single status and start_utc ones are gone
+		names = {r.Key_name for r in frappe.db.sql(f"show index from `tab{BOOKING}`", as_dict=True)}
+		self.assertIn("status_start_utc_end_utc_no_show_event_type_index", names)
+		self.assertFalse(names & {"status_start_utc_index", "status", "start_utc"}, names)
 
 	def test_the_patch_is_listed_after_the_model_sync(self):
 		"""I-06: patches.txt has both sections, lists every patch file once, and the patch that needs the new column
@@ -125,7 +138,7 @@ class TestPassC(IntegrationTestCase):
 			("upcoming count", "select count(*) from `tabScheduler Booking` where status = 'Confirmed' and end_utc > %s", (now,), "status_end_utc_index"),
 			("completion scan", "select name from `tabScheduler Booking` where status = 'Confirmed' and end_utc <= %s order by end_utc limit 200", (now,), "status_end_utc_index"),
 			("expiry scan", "select name from `tabScheduler Booking` where status = 'Pending' and expires_at_utc <= %s order by expires_at_utc limit 200", (now,), "status_expires_at_utc_index"),
-			("dashboard count", "select count(*) from `tabScheduler Booking` where status in ('Confirmed', 'Completed') and start_utc >= %s and start_utc < %s", (now - timedelta(days=30), now), "status_start_utc_index"),
+			("dashboard count", "select count(*) from `tabScheduler Booking` where status in ('Confirmed', 'Completed') and start_utc >= %s and start_utc < %s", (now - timedelta(days=30), now), "status_start_utc_end_utc_no_show_event_type_index"),
 			("an invitee's bookings", "select name from `tabScheduler Booking` where event_type = %s and invitee_email = %s and status in ('Pending', 'Confirmed') and end_utc > %s", ("x", "x@example.com", now), "event_type_invitee_email_index"),
 		):
 			plan = frappe.db.sql("explain " + sql, args, as_dict=True)[0]
@@ -290,7 +303,7 @@ class TestPassC(IntegrationTestCase):
 	# -- P-09: the report cache -------------------------------------------------------------------------
 	def _report_sql(self, **kw):
 		rep, log = count_sql(lambda: reports.get_report(**({"period": "last_30"} | kw)))
-		return rep, [q for q in log if "from `tabScheduler Booking`" in q]
+		return rep, [q for q in log if "from `tabscheduler booking" in q.lower()]
 
 	def test_a_report_is_computed_once_a_minute_per_user_and_filters(self):
 		report_cache.clear()

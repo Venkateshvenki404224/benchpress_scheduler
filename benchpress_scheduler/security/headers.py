@@ -118,6 +118,12 @@ def _set_same_origin(response):
 	"""Frappe's own pages: framed by this site only. A CSP the page already has keeps its rules."""
 	response.headers["X-Frame-Options"] = SAME_ORIGIN_XFO
 	existing = response.headers.get("Content-Security-Policy") or ""
+	# An app page rendered outside /scheduler and /book (the sign-in pages at /update-password, /welcome and "/", the
+	# product page) set a nonce for its inline scripts: give it the same script policy.
+	scripts = script_policy("other")
+	if scripts and "script-src" not in existing:
+		existing = f"{scripts}; {existing.strip()}" if existing.strip() else scripts
+		response.headers["Content-Security-Policy"] = existing
 	if "frame-ancestors" not in existing:
 		value = f"{existing.rstrip('; ')}; frame-ancestors 'self'" if existing.strip() else "frame-ancestors 'self'"
 		response.headers["Content-Security-Policy"] = value

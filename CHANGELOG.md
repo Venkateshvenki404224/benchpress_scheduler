@@ -4,9 +4,140 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - not tagged yet
+
+A new look for every screen and every booking email, the steps an admin does first said plainly in the app and in
+the docs, Settings in one dialog, guided tours, and assignment rules for round robin. Booking links, email links and
+the embed snippet stay as they were. Migrate the site after the update, as
+in [Running in production](docs/OPERATIONS.md#upgrading). `bench update` builds the frontend; after a pull by hand,
+run `bench build --app benchpress_scheduler`.
+
+### Upgrade notes
+
+- **Frappe 16.50 or later is required** (`pyproject.toml`, and `required_frappe_version` in `hooks.py`). Booking
+  mail now relies on Frappe's own mail redaction (16.28) and on a background job keeping the site language (16.50).
+- **Migrate runs new patches:** new booking indexes (one covering index replaces three), a host is listed once per
+  booking, the activity-log retention moves into Frappe's Log Settings, and booking mail queued before the update is
+  flagged so its manage link is removed after sending. The old activity-log purge job is gone: Log Settings clears
+  finished jobs (never unfinished ones). Do not use `bench clear-log-table --doctype "Scheduler Job"`.
+- **Breaking for API callers:** the `system.*` methods and `integrations.get_outgoing_email`,
+  `save_outgoing_email` and `send_test_email` are removed. Settings › Email and Settings › System now use Frappe's
+  own records (Email Account, Scheduler Settings, User roles, Website Settings). `admin.save_settings` no longer
+  changes the Jitsi server, request expiry or the bot-check keys (System Manager only, by field permission level).
+- **The built frontend is no longer in git.** `bench get-app`, `bench update` and `bench build` build it (a
+  `package.json` at the app root runs `yarn build` in `frontend/`), with the Node and Yarn the bench already has.
+  After a `git pull` by hand, run `bench build --app benchpress_scheduler`, or `/scheduler` and `/book` stay on the
+  old screens.
+- **Migrate runs one patch.** A workspace whose branding was never changed (default name, default colours, no logo)
+  moves to the new default colour. A workspace that changed any of these keeps its own. Safe to run more than once.
+- **Migrate also sets how round robin picks a host.** Every round robin event type gets the method **Round Robin**
+  (strict turns in the order of its hosts). The old pick by priority, then bookings per weight, then whoever was booked
+  longest ago is gone; the priority and weight values stay in the database but nothing reads them. To route bookings
+  by the customer's answer or the day, add assignment rules (see [Assignment rules](docs/ASSIGNMENT-RULES.md)).
+- **No setting to change.** Every booking link, email link, embed option and permission works as before. The old
+  addresses of Settings, Integrations, the Activity log, People, Branding and Workspace open the new Settings dialog.
 
 ### Changed
+
+- **New look.** One calm design for the host app and the booking pages: warm neutrals, one accent colour used only
+  where it means something (the main action, the chosen day and time), a self-hosted typeface, tabular figures for
+  times and counts, and light and dark modes. Your brand colour still drives the accent; where it would be hard to
+  read, the app and the emails darken or lighten it until text on it reads clearly.
+- **One component kit.** Every button, field, menu, dialog, tab, calendar and message is built from the same set of
+  parts, so they look and behave the same on every screen: the same keyboard keys, a visible focus ring, targets of at
+  least 24 by 24 px (44 px on the booking pages and on touch screens), and words that screen readers announce.
+- **Every data screen has the same states:** loading, empty, error, no access and offline, each saying what to do
+  next. A save shows "Saved" beside the button instead of a message in the corner; Copy link shows its result on the
+  button.
+- **The side menu has words.** It is 240 px wide with labels on wide screens and opens as a drawer on narrow ones.
+- **Booking page:** rebuilt for a phone first, with larger day and time targets and error messages tied to each field.
+  It keeps working inside an embed.
+- **Booking emails:** one 600 px column built for phones, desktop mail apps and dark mode, with the tenant's logo
+  and colour, a button made of a table cell and a link rather than an image, and a plain-text part that reads well on
+  its own. The subjects are the same as before. Links go only to the booking and app pages.
+- **Branding:** one brand colour field, with a live preview of the booking page in light and dark. The second
+  (accent) colour is no longer asked for; the stored value is left as it is.
+- **Not allowed page:** the page a signed-in person without a Scheduler role gets now matches the app and offers
+  one link, to sign in with another account. Pages that a role cannot open say "Ask a Scheduler admin in your
+  workspace for access."
+- **Page language:** the app and the booking pages tell the browser the site's language.
+- **Settings is one dialog.** Settings opens from the user menu, under your name, as one large dialog with its
+  sections on the side: Profile; for admins General (the workspace defaults), Branding, People and Assignment rules;
+  Calendars and apps, and the Activity log. The side menu keeps the daily screens: Dashboard, Event types, Bookings,
+  Availability, Teams and Reports. The dialog keeps the screen behind it, so an event type you are editing stays as
+  it is.
+- **Integrations cards are short.** Each card shows its name, status, one line and its buttons, and the cards line
+  up. Keys, Zoho CRM settings and webhooks open in their own dialogs.
+- **Dark by default.** The app and the booking pages open in the dark theme; Light and System stay in the user menu,
+  and a choice already made is kept. An embedded booking page stays light, as it sits on your own website.
+- **Round robin** picks a host by the event type's method, Round Robin or Load Balancing, after any assignment rule
+  that fits (see Added).
+
+### Added
+
+- **Built to scale.** Tested with 1,000 hosts and 1,000,000 bookings (see [Scale](docs/SCALE.md)): booking lists,
+  dashboards, free times and reports read through indexes; lists show "10,000+" past ten thousand; a 2-year report no
+  longer overloads the database. Event types take up to 50 hosts, like assignment rules.
+- **Mail fixes.** Booking mail is rendered once, in the site language; calendar invites are built with vobject;
+  manage links are removed from stored mail by Frappe's own redaction.
+- **Account emails in the Scheduler look.** The welcome / set-password email, password reset and sign-in link (and
+  Frappe's two-factor code and invitation emails, through their shared layout) now use the booking emails' card, the
+  workspace logo, colour and footer, with Scheduler wording: no Frappe name or logo. The welcome subject is
+  "Your {workspace} account is ready", and Website Settings' app name follows the workspace name, so Frappe's own
+  subjects ("Login To ...") do too. Other sites on the same bench keep Frappe's emails.
+- **"Powered by Benchpress Scheduler", linked to https://benchpress.cloud,** on every booking page and embed, the
+  sign-in pages, the sidebar and the Settings dialog. It is part of the product, so the Workspace switch that hid it
+  is gone.
+- **Settings › Email.** The outgoing email account is set up in the app, not in Desk. Pick the mail provider (Google
+  Workspace or Gmail, Microsoft 365 or Outlook, Zoho Mail, Amazon SES or another server; each links to its page on app
+  passwords), enter the address, sender name and password, and **Save and check**: the mail server must accept the
+  sign-in or nothing is saved. **Send test email** sends one message at once. Benchpress staff (System Manager) set it
+  up; a Scheduler Admin sees the address and what to ask for. The password is never shown again. Every "Add email
+  account" button (dashboard, workspace setup, Health) now opens this section, and the user menu no longer offers
+  "Open Desk".
+- **Settings › System, for System Managers only.** What before needed Desk: the Cloudflare Turnstile bot check (site
+  key and secret key; the secret is never shown again; **Turn off the bot check** removes both), the Jitsi server, how
+  many hours an unanswered request stays open, and **Scheduler admins** (add someone by email; a new address gets an
+  account and an email to set a password; remove the role, the account and its bookings stay). Workspace admins do
+  not see the section, and `admin.save_settings` no longer changes the Jitsi server or the request expiry.
+- **Admin first.** An admin's dashboard shows **Set up the workspace**: five steps in order (outgoing email, calendar
+  provider keys, branding, people, teams), who does each, which are required, and one button for the next step. When
+  the required steps are done it reads **Workspace is ready**, with **What hosts do next**. For an admin who is not a
+  System Manager, the steps a System Manager does have **Copy request**, a ready message to send.
+- **Waiting for your admin.** A host blocked by a step the admin has not done sees what is missing, what it means for
+  them and what to ask for, for example "Waiting for a Scheduler admin in your workspace to set up email." No admin is
+  named. Admin-only screens say in one line under the title that the admin sets them up for the whole workspace.
+- **Invited, not signed in yet.** People shows who was invited but has not signed in, with **Resend**.
+- **Assignment rules,** modelled on Frappe's own Assignment Rule. A rule covers one or more round robin event types,
+  can require an answer to a booking question (for example "Which product?" is Hardware) and certain weekdays, and
+  lists its hosts in turn order. **Round Robin** gives the meeting to the next host in turn who is free at that time;
+  **Load Balancing** to the free host with the fewest upcoming meetings. The highest priority rule that fits wins; if
+  none fits, or none of its hosts is free, the event type's own method applies. The booking shows which rule or
+  method assigned it. In Settings, for admins.
+- **Getting started.** Guided tours at the foot of the side menu: the admin tour (set-up checklist, branding, people,
+  defaults, calendars and apps, teams, reports) and the host tour (create an event type from a template, share it,
+  hours, bookings, profile and calendar). Each step points at the part of the screen it explains; progress is kept,
+  so a tour can be continued later.
+- **Your own account in Profile.** Everyone can change their photo, name and time zone in Settings › Profile, also an
+  admin who does not take bookings (for example the site's Administrator).
+- **Email testing with Mailpit (development).** With `scheduler_mail_catcher` in a demo site's config, the demo sends
+  its mail to a local Mailpit inbox instead of muting it. See [Development](docs/DEVELOPMENT.md).
+- **Docs:** the README, the wiki and the user guide carry the same five steps, in the same order, as the dashboard.
+  The interface and email rules, with the source of each and the check that enforces it, are in
+  [UI standards](docs/UI-STANDARDS.md).
+
+### Not changed
+
+- **Routes and links:** `/scheduler` and every page under it, `/book` and every booking, host, team and manage link
+  are the same. Links already sent in emails keep working.
+- **API:** no method or argument is removed or renamed. Added: the admin-first setup state, invite states and
+  resend; the assignment rule methods; `account.get_account` and `account.save_account`. The team counts no longer
+  carry `priority` and `weight`; the event type carries `assignment_method`, the booking detail `assigned_by`.
+- **Embeds:** the snippet, its options and the resize message are the same.
+- **Data:** new DocTypes for assignment rules (the rule, its event types, days and hosts); new fields: the event
+  type's `assignment_method`, the booking's `assignment_rule`. Nothing is removed.
+
+### Changed since 0.2.1
 
 - **Reports, "This month":** now the whole calendar month, the days still to come included, compared with the whole
   previous month. Before, it ran to today, so a meeting booked for later this month showed as 0 in Reports while the
@@ -22,14 +153,14 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
   A mail the server does not take at once stays in the queue and is retried in the background as before. The
   "Connect your account again" email is sent at once too. No setting to change.
 
-### Added
+### Added since 0.2.1
 
 - **Integrations, Google and Zoho keys (Benchpress staff):** setup links above the key form. Google: turn on the
   Calendar and Gmail APIs, the OAuth consent screen, and create the OAuth client in Google Cloud. Zoho: the Zoho API
   Console of the chosen data centre (.com, .in or .eu). Both link to the setup guide (docs/INTEGRATIONS.md). Each
   opens in a new tab.
 
-### Fixed
+### Fixed since 0.2.1
 
 - **Stored booking mail kept the manage link (Frappe 16.55):** the 5-minute step that removes the invitee's
   reschedule and cancel link from sent mail kept in the Email Queue imported a Frappe helper that 16.55 removed, and
@@ -179,6 +310,7 @@ First public release.
 - Integrations: Google Calendar, Meet and Gmail; Zoho CRM, Calendar and Meeting; Jitsi; signed webhooks; an
   activity log.
 
+[0.3.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.2.1...HEAD
 [0.2.1]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Venkateshvenki404224/benchpress_scheduler/releases/tag/v0.1.0

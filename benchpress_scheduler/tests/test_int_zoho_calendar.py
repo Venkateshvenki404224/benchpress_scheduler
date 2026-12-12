@@ -221,7 +221,7 @@ class TestLiveCheckAndCard(CalendarCase):
 		card = api.test_connection("zoho", "host")
 		self.assertEqual(card["state"], "error")
 		self.assertEqual(self.flags(), ("", ""))
-		self.assertIn("Not yet verified live", card["notes"])
+		self.assertIn("Not yet tested with a real Zoho account", card["notes"])
 
 	@responses.activate
 	def test_without_zoho_meeting_the_calendar_still_works_and_meeting_is_not_recorded(self):
@@ -231,16 +231,16 @@ class TestLiveCheckAndCard(CalendarCase):
 		card = api.test_connection("zoho", "host")
 		self.assertEqual(card["state"], "connected")
 		self.assertEqual(self.flags(), ("com", ""))
-		self.assertIn("Not yet verified live", card["notes"])
+		self.assertIn("Not yet tested with a real Zoho account", card["notes"])
 
 	def test_note_for_every_data_centre_until_its_own_flag_is_set(self):
 		settings = frappe.get_doc("Scheduler Integration Settings")
 		for dc in ("com", "in", "eu"):
 			note = api.zoho_note("host", dc, settings)
-			self.assertTrue(note.startswith("Not yet verified live with a real Zoho account."), dc)
+			self.assertTrue(note.startswith("Not yet tested with a real Zoho account."), dc)
 			self.assertEqual("unconfirmed" in note, dc != "com", dc)
 		self.assertIn("unconfirmed", api.zoho_note("workspace", "in", settings))
-		self.assertIn("Not yet verified", api.zoho_note("workspace", "com", settings))
+		self.assertIn("Not yet tested", api.zoho_note("workspace", "com", settings))
 		settings.zoho_calendar_verified_dcs = "com"
 		settings.zoho_meeting_verified_dcs = "com\nin"
 		self.assertEqual(api.zoho_note("host", "com", settings), "")

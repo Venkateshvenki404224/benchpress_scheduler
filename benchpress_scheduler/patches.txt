@@ -6,3 +6,11 @@ benchpress_scheduler.patches.hosts_are_website_users
 [post_model_sync]
 # Patches that run after the DocTypes are synced: new columns and tables exist here.
 benchpress_scheduler.patches.booking_indexes
+benchpress_scheduler.patches.default_accent_untouched
+benchpress_scheduler.patches.job_reasons_as_sentences
+benchpress_scheduler.patches.round_robin_assignment_method
+benchpress_scheduler.patches.activity_log_seven_days
+benchpress_scheduler.patches.scale_read_indexes
+benchpress_scheduler.patches.booking_host_once
+benchpress_scheduler.patches.activity_log_in_log_settings
+benchpress_scheduler.patches.booking_mail_redacted_by_frappe

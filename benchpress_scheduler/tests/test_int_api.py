@@ -378,12 +378,13 @@ class TestJobLog(JobsCase):
 			reason="http_error: refresh_token: FAKEREFRESH123456 failed",
 			response_excerpt='{"access_token": "FAKEACCESS987654", "error": "bad"}', response_code=401,
 		)
-		self.make_job(status="Sent", kind="mail", provider="", action="pending")
+		host_mail = self.make_job(status="Sent", kind="mail", provider="", action="pending")
+		invitee_mail = self.make_job(status="Sent", kind="mail", provider="", action="pending", host=None)
 		self.as_user(ADMIN)
 		out = api.list_jobs(booking_uid=self.booking.booking_uid)
 		self.assertGreaterEqual(out["total"], 2)
 		row = next(r for r in out["rows"] if r["name"] == job.name)
-		self.assertEqual(set(row), {"name", "kind", "provider", "action", "booking_uid", "status", "reason", "attempts", "response_code", "response_excerpt", "modified"})
+		self.assertEqual(set(row), {"name", "kind", "provider", "action", "booking_uid", "status", "reason", "attempts", "response_code", "response_excerpt", "modified", "audience"})
 		blob = json.dumps(out)
 		for marker in ("FAKEREFRESH123456", "FAKEACCESS987654"):
 			self.assertNotIn(marker, blob)
@@ -393,6 +394,11 @@ class TestJobLog(JobsCase):
 		self.assertTrue(webhooks and all(r["kind"] == "webhook" for r in webhooks))
 		mails = api.list_jobs(booking_uid=self.booking.booking_uid, provider="email")["rows"]
 		self.assertTrue(mails and all(r["kind"] == "mail" for r in mails))
+		# who each mail went to (T-53): a mail job without a host is the invitee's; other kinds say nothing
+		self.assertEqual({r["name"]: r["audience"] for r in mails if r["name"] in (host_mail.name, invitee_mail.name)},
+			{host_mail.name: "host", invitee_mail.name: "invitee"})
+		self.assertEqual(row["audience"], "")
+		self.assertNotIn("host", row)
 		self.assertEqual({r["status"] for r in api.list_jobs(booking_uid=self.booking.booking_uid, status="Sent")["rows"]}, {"Sent"})
 		self.assertEqual(api.list_jobs(booking_uid="bk_none")["total"], 0)
 		self.assertEqual(api.list_jobs(page=999)["rows"], [])

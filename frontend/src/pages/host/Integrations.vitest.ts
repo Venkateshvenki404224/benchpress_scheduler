@@ -41,6 +41,6 @@ describe('Integrations sign-in result', () => {
     expect(error).toHaveBeenCalledTimes(1)
     expect(error).toHaveBeenCalledWith('The sign-in did not finish.')
     expect(JSON.stringify(error.mock.calls)).not.toContain('555')
-    expect(replace).toHaveBeenCalledWith({ path: '/integrations' })
+    expect(replace).toHaveBeenCalledWith({ path: '/integrations', query: {} })
   })
 })

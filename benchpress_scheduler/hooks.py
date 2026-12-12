@@ -2,9 +2,13 @@ app_name = "benchpress_scheduler"
 app_title = "Benchpress Scheduler"
 app_publisher = "Benchpress"
 app_description = "Scheduling for meetings and appointments"
-app_email = "dev@benchpress.example.com"
+app_email = "dev@benchpress.cloud"
 app_license = "agpl-3.0"
 app_logo_url = "/assets/benchpress_scheduler/images/benchpress-scheduler.svg"
+
+# Bench enforces this range from pyproject.toml [tool.bench.frappe-dependencies]; tests/test_packaging.py keeps the two
+# equal. 16.28 brings sendmail(redact_message_after_send=...), 16.50 a background job's own language in print_language.
+required_frappe_version = ">=16.50.0,<17.0.0"
 
 # The v16 apps screen (/apps) and the apps list in the Scheduler user menu (frappe.apps.get_apps).
 add_to_apps_screen = [
@@ -34,7 +38,7 @@ before_request = [
 	"benchpress_scheduler.desk_gate.before_request",
 	"benchpress_scheduler.api.public.before_request",
 ]
-page_renderer = ["benchpress_scheduler.desk_gate.DeskGatePage"]
+page_renderer = ["benchpress_scheduler.desk_gate.DeskGatePage", "benchpress_scheduler.landing.ProductPage"]
 extend_bootinfo = ["benchpress_scheduler.desk_gate.refuse_desk_boot"]
 get_website_user_home_page = "benchpress_scheduler.desk_gate.home_page"
 
@@ -81,7 +85,13 @@ _REPORTS_CHANGED = {
 	"on_trash": "benchpress_scheduler.api.report_cache.clear",
 }
 doc_events = {
-	"Email Account": {"on_update": "benchpress_scheduler.notify.delivery.on_email_account_change"},
+	"Email Account": {
+		# Frappe checks the mail server on save only when a password is set; check a no-sign-in relay too
+		"validate": "benchpress_scheduler.notify.email_account.validate_relay",
+		"on_update": "benchpress_scheduler.notify.delivery.on_email_account_change",
+	},
+	# without it Frappe's home page check clears home_page = product on the save that turns the page on
+	"Website Settings": {"before_validate": "benchpress_scheduler.landing.allow_home_page"},
 	"Scheduler Booking": _REPORTS_CHANGED,
 	"Scheduler Event Type": _REPORTS_CHANGED,
 	"Scheduler Host": _REPORTS_CHANGED,
@@ -93,5 +103,12 @@ scheduler_events = {
 		"* * * * *": ["benchpress_scheduler.jobs.tasks.sweep"],
 		"*/5 * * * *": ["benchpress_scheduler.engine.tasks.every_five_minutes"],
 	},
-	"daily": ["benchpress_scheduler.jobs.tasks.purge"],
+	"daily": ["benchpress_scheduler.jobs.tasks.remove_expired_handoffs"],
 }
+
+default_log_clearing_doctypes = {"Scheduler Job": [7]}
+
+# Account emails in the Scheduler look (notify/account_mail.py): the templates read the brand through this method, and
+# the welcome / set-password email gets the workspace's subject.
+jinja = {"methods": ["benchpress_scheduler.notify.account_mail.bp_account_mail"]}
+welcome_email = "benchpress_scheduler.notify.account_mail.welcome_subject"

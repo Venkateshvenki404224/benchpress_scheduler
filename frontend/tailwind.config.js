@@ -1,20 +1,21 @@
-import forms from '@tailwindcss/forms'
-// frappe-ui 1.1.0's lucide icon plugin, imported by path (its package `exports` map does not list it). It keeps
-// every `lucide-*` icon class the screens use.
-import lucide from './node_modules/frappe-ui/tailwind/lucideIconsPlugin.js'
-import care from './src/design/tailwind.preset.js'
+// The `lucide-*` icon classes the screens use: the same icons and classes as frappe-ui 1.1.0's lucide plugin, written
+// compact (src/design/tailwind.icons.js, T56-16: the entry stylesheet blocks the booking page's first paint).
+import lucide from './src/design/tailwind.icons.js'
+import { theme } from './src/design/tailwind.theme.js'
 
-// The Vristo / Benchpress preset replaces frappe-ui's own preset: frappe-ui stays a JavaScript library (data layer,
-// call, vFocus, the Vite plugin); its Tailwind preset, style.css and visual components are not used.
-// src/design/tailwind.preset.js is a verbatim copy of benchpress-care/design/reskin/theme/tailwind.preset.js:
-// re-copy it when the designer changes it, never edit it here.
+// The Benchpress Scheduler theme is the whole theme (plan 40 D-17, 31 D5): colours, fonts, sizes, radius, shadows,
+// durations and z-index are REPLACED by src/design/tailwind.theme.js, whose every value is a var() of
+// src/design/tokens.css. A stock palette class, `transition-all` or an alpha tint has nothing to compile to.
+// Tailwind's default spacing, screens and keyframes stay.
 
 /** @type {import('tailwindcss').Config} */
 export default {
-  presets: [care],
+  darkMode: 'class',
+  // Phones keep :hover after a tap; only devices that can point get hover styles.
+  future: { hoverOnlyWhenSupported: true },
   content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
+  theme,
   plugins: [
-    forms({ strategy: 'class' }),
     lucide,
     // Container-width variants for the guest pages: GuestShell sets bp-w2 (>= 640 px) and bp-w3 (>= 880 px) on its root from
     // the width of the page itself, so an inline embed in a wide iframe lays out like the full page (viewport breakpoints cannot).

@@ -53,7 +53,7 @@ describe('Team detail editor', () => {
     admin.value = false
     const w = await openEditor()
     expect(q('[data-testid=team-members-readonly]')).not.toBeNull()
-    expect(q('[data-testid=team-members-note]')?.textContent).toBe('Only an admin can add or remove members or change who is a manager.')
+    expect(q('[data-testid=team-members-note]')?.textContent).toBe('Only a Scheduler admin can add or remove members or change who is a manager.')
     expect(document.body.textContent).not.toContain('Add a member')
     expect(document.body.querySelectorAll('[data-testid=team-edit-dialog] button').length).toBeGreaterThan(0)
     expect([...document.body.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Remove')).toBe(false)
@@ -79,6 +79,32 @@ describe('Team detail editor', () => {
       { host: 'H1', is_manager: 1 },
       { host: 'H2', is_manager: 0 },
     ])
+    w.unmount()
+  })
+
+  it('removing a member asks first (UiAlertDialog, focus on Keep member) and only an admin sees Remove', async () => {
+    admin.value = false
+    let w = mount(TeamDetail, { attachTo: document.body, global: { stubs: { RouterLink: true, TeamCounts: true } } })
+    await flushPromises()
+    expect(q('[data-testid^="member-remove-"]')).toBeNull()
+    w.unmount()
+    document.body.replaceChildren()
+
+    admin.value = true
+    post.mockReset().mockImplementation((_u: string, body: any) => Promise.resolve({ ...team, members: team.members.filter((m) => body.team.members.some((x: any) => x.host === m.host)) }))
+    w = mount(TeamDetail, { attachTo: document.body, global: { stubs: { RouterLink: true, TeamCounts: true } } })
+    await flushPromises()
+    ;(q('[data-testid=member-remove-H2]') as HTMLButtonElement).click()
+    await flushPromises()
+    const dlg = q('[data-testid=member-remove-dialog]')
+    expect(dlg?.getAttribute('role')).toBe('alertdialog')
+    expect(dlg?.textContent).toContain('Remove Demo Host Two from Demo Sales?')
+    expect(post).not.toHaveBeenCalled()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('member-remove-keep')
+    ;(q('[data-testid=member-remove-confirm]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('host.save_team', { team: { name: 'TEAM-1', members: [{ host: 'H1', is_manager: 1 }] } })
+    expect(q('[data-testid=member-H2]')).toBeNull()
     w.unmount()
   })
 })

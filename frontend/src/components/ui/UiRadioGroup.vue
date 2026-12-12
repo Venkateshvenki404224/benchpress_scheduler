@@ -1,9 +1,26 @@
 <script setup lang="ts">
-// Radio group on reka-ui's RadioGroup parts (design notes §6.8). Variants: list, cards, swatches.
-// Arrow keys move and select (Reka roving focus). A disabled option with `disabledReason` shows a tooltip and
-// sr-only text. Swatch `value` must be a colour such as #4361EE; its aria-label is `label` or the value.
-import { computed, useId } from 'vue'
+// UiRadioGroup: pick one of a few visible choices. Variants: `list` (a dot and a label per row), `cards` (a bordered
+// card per choice, with an icon and help) and `swatches` (round colour chips; prefer UiColorField for colours).
+// Reka: https://reka-ui.com/docs/components/radio-group
+//   parts: RadioGroup (RadioGroupRoot, RadioGroupItem, RadioGroupIndicator)
+// APG: https://www.w3.org/WAI/ARIA/apg/patterns/radio/
+// Keyboard: Tab enters the group on the checked choice (or the first); arrows move and check, wrapping at the ends;
+//   Space checks the focused choice; Tab leaves the group. Disabled choices are skipped.
+//
+//   <UiRadioGroup v-model="form.kind" :options="kinds" variant="cards" orientation="horizontal" :label="__('Kind')" data-testid="f-kind" />
+//
+// Props kept: modelValue, options ({value, label, help, disabled, disabledReason, icon}), label (names the group),
+//   ariaLabel (when there is no visible label), variant, orientation, disabled, error, help, name. A disabled choice
+//   with `disabledReason` shows it as a tooltip on hover and as hidden text read with the choice. Slot `option`
+//   ({option, checked}) replaces a choice's words. A checked choice shows a filled dot or a check, not colour alone.
+// `orientation` sets the layout only and is not passed to Reka: APG radio moves on both arrow axes (Down/Right next,
+//   Up/Left previous), and Reka's roving focus would ignore the off-axis pair (T-38 apg-radio).
+// Targets: the list dot is 24 px (44 px under a coarse pointer), a card at least 56 px tall, a swatch 44 px.
+// Attributes (data-testid, class) land on the root; the error line gets "<data-testid>-error". An option's own
+//   `testid` lands on its radio (the role="radio" button), like UiToggleGroup's per-item testid.
+import { computed, useAttrs, useId } from 'vue'
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
+import { ON_FILL, SURFACES, contrast } from '@/design/brand.js'
 import UiTooltip from './UiTooltip.vue'
 
 export interface UiRadioOption {
@@ -13,7 +30,10 @@ export interface UiRadioOption {
   disabled?: boolean
   disabledReason?: string
   icon?: string
+  testid?: string
 }
+
+defineOptions({ name: 'UiRadioGroup' })
 const props = withDefaults(
   defineProps<{
     modelValue?: string | null
@@ -27,9 +47,11 @@ const props = withDefaults(
     name?: string
     ariaLabel?: string
   }>(),
-  { variant: 'list', orientation: 'vertical', modelValue: null },
+  { variant: 'list', orientation: 'vertical', modelValue: null, label: undefined, error: undefined, help: undefined, name: undefined, ariaLabel: undefined },
 )
 defineEmits<{ 'update:modelValue': [string] }>()
+const attrs = useAttrs()
+const testid = computed(() => attrs['data-testid'] as string | undefined)
 const uid = useId()
 const legendId = 'ui-rg-' + uid + '-legend'
 const errId = 'ui-rg-' + uid + '-err'
@@ -37,27 +59,21 @@ const helpId = 'ui-rg-' + uid + '-help'
 const describedBy = computed(() => (props.error ? errId : props.help ? helpId : undefined))
 const optId = (i: number) => 'ui-rg-' + uid + '-' + i
 
+/** The check on a swatch: the on-fill near-white or the light ink, whichever reads better on that colour. */
 function readableOn(hex: string) {
-  // White or near-black, whichever has the higher WCAG contrast on the swatch (T-42: the old 0.4 cut-off gave white on green, 3.0:1).
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex)
-  if (!m) return '#ffffff'
-  const n = parseInt(m[1], 16)
-  const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
-  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
-  const onWhite = 1.05 / (L + 0.05)
-  const onDark = (L + 0.05) / (0.0085 + 0.05) // #0E1726 has relative luminance about 0.0085
-  return onWhite >= onDark ? '#ffffff' : '#0E1726'
+  if (!/^#?[0-9a-f]{6}$/i.test(hex)) return ON_FILL
+  const ink = SURFACES.light.ink
+  return contrast(ON_FILL, hex) >= contrast(ink, hex) ? ON_FILL : ink
 }
 </script>
 
 <template>
-  <div :class="error ? 'has-error' : ''">
-    <div v-if="label" :id="legendId" class="form-label">{{ label }}</div>
+  <div class="flex min-w-0 flex-col gap-1.5" :data-invalid="error ? '' : undefined">
+    <div v-if="label" :id="legendId" class="text-sm font-medium text-ink">{{ label }}</div>
     <RadioGroupRoot
       :model-value="modelValue ?? undefined"
       :name="name"
       :disabled="disabled"
-      :orientation="orientation"
       :aria-labelledby="label ? legendId : undefined"
       :aria-label="label ? undefined : ariaLabel"
       :aria-invalid="error ? 'true' : undefined"
@@ -65,65 +81,72 @@ function readableOn(hex: string) {
       class="flex"
       :class="[
         orientation === 'horizontal' || variant === 'swatches' ? 'flex-row flex-wrap' : 'flex-col',
-        variant === 'cards' ? 'gap-2' : variant === 'swatches' ? 'gap-1' : 'gap-0',
+        variant === 'cards' ? 'gap-2' : variant === 'swatches' ? 'gap-1' : orientation === 'horizontal' ? 'gap-x-6 gap-y-1' : 'gap-1',
       ]"
       @update:model-value="(v) => $emit('update:modelValue', String(v))"
     >
       <template v-for="(o, i) in options" :key="o.value">
         <UiTooltip :text="o.disabledReason" :disabled="!o.disabled || !o.disabledReason" side="top">
           <!-- list -->
-          <div v-if="variant === 'list'" class="flex min-h-11 items-start gap-3 py-[11px]" :tabindex="o.disabled && o.disabledReason ? 0 : undefined">
+          <div v-if="variant === 'list'" class="flex items-start gap-2 py-1">
             <RadioGroupItem
               :id="optId(i)"
               :value="o.value"
+            :data-testid="o.testid"
               :disabled="o.disabled"
-              class="mt-px flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-line-strong bg-surface transition-colors data-[state=checked]:border-primary data-[disabled]:cursor-not-allowed data-[disabled]:border-line data-[disabled]:bg-subtle"
-              :class="error ? 'border-danger-solid' : ''"
+              class="group inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full data-[disabled]:cursor-not-allowed data-[disabled]:opacity-60 [@media(pointer:coarse)]:-my-2.5 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:-ms-2.5"
             >
-              <RadioGroupIndicator class="block size-2.5 rounded-full bg-primary" />
+              <span
+                class="flex size-5 items-center justify-center rounded-full border bg-paper-2 transition-colors duration-micro group-data-[state=checked]:border-accent"
+                :class="error ? 'border-danger' : 'border-edge'"
+                aria-hidden="true"
+              >
+                <RadioGroupIndicator class="block size-2.5 rounded-full bg-accent" />
+              </span>
             </RadioGroupItem>
-            <label :for="optId(i)" class="flex-1 cursor-pointer text-sm leading-5" :class="o.disabled ? 'cursor-not-allowed text-ink-disabled' : 'text-ink'">
+            <label :for="optId(i)" class="min-w-0 flex-1 cursor-pointer py-0.5 text-sm leading-5" :class="o.disabled ? 'cursor-not-allowed text-ink-2' : 'text-ink'">
               <slot name="option" :option="o" :checked="modelValue === o.value"
-                ><span class="font-semibold">{{ o.label }}</span
-                ><span v-if="o.help" class="form-help mt-0 block">{{ o.help }}</span></slot
+                ><span class="font-medium">{{ o.label }}</span
+                ><span v-if="o.help" class="mt-0.5 block text-ink-2">{{ o.help }}</span></slot
               >
               <span v-if="o.disabled && o.disabledReason" class="sr-only"> {{ o.disabledReason }}</span>
             </label>
           </div>
-          <!-- cards. A disabled card sits in a focusable span so the tooltip shows on hover and focus (a disabled button gets neither). -->
-          <span v-else-if="variant === 'cards'" class="flex min-w-0 flex-1" :class="orientation === 'horizontal' ? 'basis-[10rem]' : ''" :tabindex="o.disabled && o.disabledReason ? 0 : undefined">
-          <RadioGroupItem
-            :id="optId(i)"
-            :value="o.value"
-            :disabled="o.disabled"
-            class="relative flex min-h-14 w-full flex-1 cursor-pointer items-start gap-3 rounded-md border border-line bg-surface p-3 text-left transition-colors hover:border-line-strong data-[state=checked]:border-primary data-[state=checked]:bg-primary-light data-[disabled]:pointer-events-none data-[disabled]:bg-subtle data-[disabled]:text-ink-disabled data-[disabled]:hover:border-line"
-            :class="error ? 'border-danger-solid' : ''"
-          >
-            <span v-if="o.icon" :class="[o.icon, 'mt-0.5 size-5 shrink-0']" aria-hidden="true"></span>
-            <span class="min-w-0 flex-1 pr-6">
-              <slot name="option" :option="o" :checked="modelValue === o.value"
-                ><span class="block text-sm font-semibold">{{ o.label }}</span
-                ><span v-if="o.help" class="form-help mt-0.5 block">{{ o.help }}</span></slot
-              >
-              <span v-if="o.disabled && o.disabledReason" class="sr-only"> {{ o.disabledReason }}</span>
-            </span>
-            <RadioGroupIndicator class="absolute right-3 top-3 text-primary"
-              ><span class="lucide-check size-4" aria-hidden="true"></span
-            ></RadioGroupIndicator>
-          </RadioGroupItem>
+          <!-- cards. The card sits in a span so the tooltip of a disabled card shows on hover (a disabled button gets none). -->
+          <span v-else-if="variant === 'cards'" class="flex min-w-0 flex-1" :class="orientation === 'horizontal' ? 'basis-40' : ''">
+            <RadioGroupItem
+              :id="optId(i)"
+              :value="o.value"
+              :data-testid="o.testid"
+              :disabled="o.disabled"
+              class="relative flex min-h-14 w-full flex-1 cursor-pointer items-start gap-3 rounded-control border bg-paper-2 p-3 text-start text-ink transition-colors duration-micro hover:bg-sunk data-[disabled]:cursor-not-allowed data-[state=checked]:border-accent data-[state=checked]:bg-accent-soft data-[disabled]:text-ink-2 data-[disabled]:opacity-60"
+              :class="error ? 'border-danger' : 'border-edge'"
+            >
+              <span v-if="o.icon" :class="[o.icon, 'mt-0.5 size-5 shrink-0 text-ink-2']" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1 pe-6">
+                <slot name="option" :option="o" :checked="modelValue === o.value"
+                  ><span class="block text-sm font-medium">{{ o.label }}</span
+                  ><span v-if="o.help" class="mt-0.5 block text-sm text-ink-2">{{ o.help }}</span></slot
+                >
+                <span v-if="o.disabled && o.disabledReason" class="sr-only"> {{ o.disabledReason }}</span>
+              </span>
+              <RadioGroupIndicator class="absolute end-3 top-3 text-accent-strong"
+                ><span class="lucide-check size-4" aria-hidden="true"></span
+              ></RadioGroupIndicator>
+            </RadioGroupItem>
           </span>
           <!-- swatches -->
           <RadioGroupItem
             v-else
             :id="optId(i)"
             :value="o.value"
+            :data-testid="o.testid"
             :disabled="o.disabled"
             :aria-label="o.label || o.value"
-            class="flex size-11 cursor-pointer items-center justify-center rounded-full data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+            class="group flex size-11 cursor-pointer items-center justify-center rounded-full data-[disabled]:cursor-not-allowed data-[disabled]:opacity-60"
           >
             <span
-              class="flex size-9 items-center justify-center rounded-full border border-black/10 transition-shadow"
-              :class="modelValue === o.value ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''"
+              class="flex size-8 items-center justify-center rounded-full border border-line ring-offset-2 ring-offset-paper group-data-[state=checked]:ring-2 group-data-[state=checked]:ring-ink"
               :style="{ backgroundColor: o.value, color: readableOn(o.value) }"
             >
               <RadioGroupIndicator><span class="lucide-check size-4" aria-hidden="true"></span></RadioGroupIndicator>
@@ -132,9 +155,9 @@ function readableOn(hex: string) {
         </UiTooltip>
       </template>
     </RadioGroupRoot>
-    <p v-if="error" :id="errId" class="form-error flex items-center gap-1">
-      <span class="lucide-circle-alert size-3.5 shrink-0" aria-hidden="true"></span>{{ error }}
+    <p v-if="error" :id="errId" data-part="error" :data-testid="testid ? testid + '-error' : undefined" class="flex items-start gap-1.5 text-sm font-medium text-danger">
+      <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span><span><span class="sr-only">{{ __('Error:') }} </span>{{ error }}</span>
     </p>
-    <p v-else-if="help" :id="helpId" class="form-help">{{ help }}</p>
+    <p v-else-if="help" :id="helpId" data-part="help" class="text-sm text-ink-2">{{ help }}</p>
   </div>
 </template>

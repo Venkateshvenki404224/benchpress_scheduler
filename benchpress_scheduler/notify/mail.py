@@ -1,9 +1,11 @@
 """Booking mail: confirmation, request received, rescheduled, cancelled, reminder (plan §3.8, T-19).
 
 ``run_job(job)`` is the handler of every ``kind == "mail"`` Scheduler Job. One job is one message to one
-person: the invitee, or one host. It renders ``notify/templates/<kind>.html`` in the recipient's time zone,
-attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled), and hands it to
-``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer). The Email Queue
+person: the invitee, or one host. It renders ``templates/emails/bp_scheduler_<kind>.html`` in the recipient's time
+zone and the site language, attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled),
+and hands it to ``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer).
+Frappe renders ``template`` with ``args``: the ``.html`` as the HTML part and the written ``.txt`` twin as the text part
+(plan 40 §3.5, D-28). The Email Queue
 row is written in the job's transaction and sent by ``_send_after_commit`` as soon as the job commits, not at
 Frappe's next queue flush (every 4 minutes by default). The job reads ``Sending`` until that row is sent or fails
 (``notify/delivery.py``); a mail the server does not take at once stays in the queue for Frappe's own retries.
@@ -13,27 +15,37 @@ Sender rule: an enabled outgoing Email Account whose address is the host's gives
 no outgoing account the job fails with "Email is not set up" and the booking stays Confirmed.
 
 Nothing here logs or copies the manage token: it is read from the job's hand-off field into a local named
-``manage_token`` (the traceback sanitizer hides such names) and only ever lands in the mail body.
+``manage_token`` (the traceback sanitizer hides such names) and only ever lands in the mail body. A mail that carries it
+is queued with ``redact_message_after_send``: Frappe drops the stored body once the server took it (SEC-05,
+``notify/redact.py`` covers mail that failed for good).
 """
 
 from __future__ import annotations
 
-import json
+import os
 import re
 from datetime import timedelta
 from email.utils import formataddr
 
 import frappe
-from frappe.utils import get_url
+from frappe.translate import print_language
+from frappe.utils import format_date, get_url
 
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.validation import plural, utcnow
 from benchpress_scheduler.integrations.base import ProviderError, log_error_redacted
 from benchpress_scheduler.notify import ics
 from benchpress_scheduler.notify.brand import mail_brand
+from benchpress_scheduler.notify.hosts import get_booking_hosts, get_organizer
+from benchpress_scheduler.notify.tokens import mail_tokens
 
-TEMPLATE_DIR = "benchpress_scheduler/notify/templates"
-WRAPPER = TEMPLATE_DIR + "/wrapper.html"
+# Frappe finds "templates/emails/<name>.html" and ".txt" in every app (frappe/utils/jinja.py get_email_from_template);
+# the bp_scheduler_ prefix keeps the names apart from other apps' templates. The layout and partials sit in
+# templates/emails/bp_scheduler/ and are loaded through the app-prefixed path.
+TEMPLATE_PREFIX = "bp_scheduler_"
+TEMPLATE_DIR = "benchpress_scheduler/templates/emails"
+LAYOUT_DIR = TEMPLATE_DIR + "/bp_scheduler"
+WRAPPER = LAYOUT_DIR + "/wrapper.html"
 KIND_BY_ACTION = {
 	"created": "confirmation",
 	"pending": "request_received",
@@ -73,17 +85,21 @@ def display_name(value, limit: int = 60) -> str:
 	return " ".join(_NAME_UNSAFE.sub(" ", clean_text(value, 200)).split())[:limit]
 
 
-def _lang() -> None:
-	"""A background job starts with an empty language; set it before anything renders or translates."""
-	lang = None
-	try:
-		lang = frappe.db.get_single_value("System Settings", "language")
-	except Exception:
-		frappe.clear_last_message()
-	frappe.local.lang = lang or "en"
+def site_language() -> str:
+	return frappe.get_system_settings("language") or "en"
+
+
+def mail_language():
+	"""Render in the site language. A background job settles its own language (the queuing user's) on its first
+	translation; print_language settles that first, so it cannot undo the switch mid-mail."""
+	return print_language(site_language())
 
 
 # --------------------------------------------------------------------------- times
+
+# Babel patterns (frappe.utils.format_date): day and month names in the language being rendered.
+LONG_DATE = "EEEE d MMMM yyyy"
+SHORT_DATE = "EEE d MMM"
 
 
 def _fmt_time(dt, hour12: bool) -> str:
@@ -114,16 +130,52 @@ def when_text(start, end, tz_name: str, hour12: bool) -> str:
 	"""'Tuesday 8 December 2026, 10:30 to 11:00 (Asia/Kolkata, GMT+5:30)' in the recipient's zone."""
 	zone = _tz.zone(tz_name)
 	s, e = _tz.utc_to_local(start, zone), _tz.utc_to_local(end, zone)
-	day = f"{s:%A} {s.day} {s:%B %Y}"
+	day = format_date(s, LONG_DATE)
 	if s.date() == e.date():
 		span = f"{_fmt_time(s, hour12)} to {_fmt_time(e, hour12)}"
 		return f"{day}, {span} ({_zone_label(s, zone)})"
-	return f"{day}, {_fmt_time(s, hour12)} to {e:%A} {e.day} {e:%B %Y}, {_fmt_time(e, hour12)} ({_zone_label(s, zone)})"
+	return f"{day}, {_fmt_time(s, hour12)} to {format_date(e, LONG_DATE)}, {_fmt_time(e, hour12)} ({_zone_label(s, zone)})"
+
+
+def when_parts(start, end, tz_name: str, hour12: bool) -> dict:
+	"""The time well's lines in the recipient's zone: day_text "Thursday 17 December 2026", time_text "9:00 to 9:30
+	(Asia/Kolkata, GMT+5:30)", start_text "9:00". A meeting that crosses midnight is one line: day_text is the whole
+	when_text and time_text is empty."""
+	zone = _tz.zone(tz_name)
+	s, e = _tz.utc_to_local(start, zone), _tz.utc_to_local(end, zone)
+	start_text = _fmt_time(s, hour12)
+	if s.date() != e.date():
+		return {"day_text": when_text(start, end, tz_name, hour12), "time_text": "", "start_text": start_text}
+	return {
+		"day_text": format_date(s, LONG_DATE),
+		"time_text": f"{start_text} to {_fmt_time(e, hour12)} ({_zone_label(s, zone)})",
+		"start_text": start_text,
+	}
+
+
+# The Where row when the booking has no place text of its own (ux spec §8.2 `{where}`).
+WHERE_LABEL = {
+	"Jitsi": "Jitsi video",
+	"Google Meet": "Google Meet",
+	"Zoho Meeting": "Zoho Meeting",
+	"Custom link": "Video meeting",
+	"Phone": "Phone",
+	"In person": "In person",
+}
+LATE_LINK_TYPES = ("Google Meet", "Zoho Meeting")
+
+
+def where_text(view: dict) -> str:
+	"""The place in words. A custom link that is the join link itself is not repeated: the button carries it."""
+	kind = view.get("location_type") or ""
+	text = clean_text(view.get("location_text"), 300)
+	if text and kind == "Custom link" and re.match(r"^https?://", text):
+		text = ""
+	return text or WHERE_LABEL.get(kind, "")
 
 
 def short_date(start, tz_name: str) -> str:
-	s = _tz.utc_to_local(start, _tz.zone(tz_name))
-	return f"{s:%a} {s.day} {s:%b}"
+	return format_date(_tz.utc_to_local(start, _tz.zone(tz_name)), SHORT_DATE)
 
 
 def relative_text(start, now, tz_name: str) -> str:
@@ -148,17 +200,101 @@ def _settings() -> dict:
 	return {"time_format": row.get("time_format") or "24 h", "show_powered_by": row.get("show_powered_by")}
 
 
+def _logo_size(path: str):
+	"""(width, height) in px of a logo the site serves from /files/, or None when it cannot be read."""
+	if not path.startswith("/files/") or ".." in path:
+		return None
+	try:
+		from urllib.parse import unquote
+
+		from PIL import Image
+
+		with Image.open(frappe.get_site_path("public", unquote(path.split("?")[0]).lstrip("/"))) as image:
+			return image.size
+	except Exception:
+		return None
+
+
+# The logo on its plate, as one image (finding email 1, T-53). A client that forces dark mode (Gmail and Outlook apps,
+# Chromium's auto dark) darkens a plate drawn in HTML along with the card, and a dark logo on it is lost; it leaves
+# image pixels alone. So the plate is drawn into a copy of the logo: paper-2, 8 px around it, 8 px corners, at twice
+# the size shown. The copy is made once per logo file and plate colour, under the site's public files.
+PLATE_DIR = "bp-mail"
+PLATE_PAD = 8
+PLATE_RADIUS = 8
+PLATE_SCALE = 2
+PLATE_VERSION = b"plate-1"
+
+
+def _served_path(path: str) -> str | None:
+	"""The file behind a logo the site serves itself (/files/... public files, /assets/... app assets), else None."""
+	from urllib.parse import unquote
+
+	clean = unquote((path or "").split("?")[0])
+	if ".." in clean:
+		return None
+	if clean.startswith("/files/"):
+		return frappe.get_site_path("public", clean.lstrip("/"))
+	if clean.startswith("/assets/"):
+		return os.path.join(frappe.local.sites_path, clean.lstrip("/"))
+	return None
+
+
+def plated_logo(path: str) -> tuple[str, tuple[int, int]] | None:
+	"""("/files/bp-mail/logo-<hash>.png", (width, height) shown) for a logo the site serves, drawn on its light plate;
+	None for a logo elsewhere or a file PIL cannot read (an SVG): the mail then draws the plate in HTML."""
+	src = _served_path(path)
+	if not src:
+		return None
+	try:
+		import hashlib
+		import io
+
+		from PIL import Image, ImageDraw
+
+		from benchpress_scheduler.notify.brand import logo_box
+
+		with open(src, "rb") as fh:
+			raw = fh.read()
+		plate = mail_tokens()["paper-2"]
+		name = "logo-" + hashlib.sha1(raw + plate.encode() + PLATE_VERSION).hexdigest()[:16] + ".png"
+		with Image.open(io.BytesIO(raw)) as image:
+			logo = image.convert("RGBA")
+		w, h = logo_box(*logo.size)
+		shown = (w + 2 * PLATE_PAD, h + 2 * PLATE_PAD)
+		folder = frappe.get_site_path("public", "files", PLATE_DIR)
+		out = os.path.join(folder, name)
+		if not os.path.exists(out):
+			s = PLATE_SCALE
+			canvas = Image.new("RGBA", (shown[0] * s, shown[1] * s), (0, 0, 0, 0))
+			fill = tuple(int(plate[i : i + 2], 16) for i in (1, 3, 5)) + (255,)
+			ImageDraw.Draw(canvas).rounded_rectangle((0, 0, canvas.width - 1, canvas.height - 1), radius=PLATE_RADIUS * s, fill=fill)
+			canvas.alpha_composite(logo.resize((w * s, h * s), Image.LANCZOS), (PLATE_PAD * s, PLATE_PAD * s))
+			os.makedirs(folder, exist_ok=True)
+			tmp = f"{out}.{os.getpid()}.tmp"
+			canvas.save(tmp, "PNG", optimize=True)
+			os.replace(tmp, out)  # two workers may draw the same logo: the last whole file wins
+		return f"/files/{PLATE_DIR}/{name}", shown
+	except Exception:
+		log_error_redacted("Scheduler: drawing the mail logo plate failed")
+		return None
+
+
 def _brand(settings: dict) -> dict:
 	from benchpress_scheduler.branding import get_branding
 
 	b = get_branding()
 	logo = b.get("logo") or ""
-	if logo.startswith("/"):
-		logo = get_url(logo)
+	logo_dark = b.get("logo_dark") or ""
+	plated = plated_logo(logo) if logo.startswith("/") else None
 	return mail_brand(
 		{
 			"name": b.get("organisation_name"),
-			"logo_url": logo,
+			"logo_url": get_url(plated[0]) if plated else (get_url(logo) if logo.startswith("/") else logo),
+			"logo_plated": bool(plated),
+			"logo_dark_url": get_url(logo_dark) if logo_dark.startswith("/") else logo_dark,
+			# width and height attributes for classic Outlook (T-22): the plated image's, or the logo file's
+			"logo_size": plated[1] if plated else _logo_size(logo),
 			"primary_color": b.get("primary_color"),
 			"footer_text": b.get("email_footer_text"),
 			"show_powered_by": settings.get("show_powered_by") not in (0, "0", None, False),
@@ -166,33 +302,8 @@ def _brand(settings: dict) -> dict:
 	)
 
 
-def _hosts(booking) -> list[dict]:
-	out = []
-	for row in booking.hosts or []:
-		info = frappe.db.get_value(
-			"Scheduler Host", row.host, ["name", "display_name", "user", "timezone", "time_format"], as_dict=True
-		)
-		if info:
-			info["role"] = row.role
-			info["email"] = frappe.db.get_value("User", info.user, "email") if info.user else ""
-			out.append(info)
-	return out
-
-
-def _organizer(hosts: list[dict]) -> dict | None:
-	for h in hosts:
-		if h["role"] in ("Organizer", "Assigned"):
-			return h
-	return hosts[0] if hosts else None
-
-
 def _answers(booking) -> list[dict]:
-	raw = booking.answers
-	if isinstance(raw, str):
-		try:
-			raw = json.loads(raw or "{}")
-		except ValueError:
-			raw = {}
+	raw = frappe.parse_json(booking.answers or "{}")
 	if not isinstance(raw, dict):
 		return []
 	labels = {
@@ -225,7 +336,7 @@ def _who_cancelled(booking, hosts) -> str:
 			break
 	if actor == "invitee":
 		return clean_text(booking.invitee_name, 100)
-	org = _organizer(hosts)
+	org = get_organizer(hosts)
 	return clean_text(org["display_name"], 100) if org and actor in ("host", "admin", "") else "The host"
 
 
@@ -262,14 +373,16 @@ def _send_after_commit(queue_name: str, job_name: str) -> None:
 		log_error_redacted("Scheduler: mail status update failed")  # the minute sweep sets it instead
 
 
-def build_context(booking, kind: str, audience: str, *, host: dict | None, manage_token: str, now=None) -> dict:
+def build_context(
+	booking, kind: str, audience: str, *, host: dict | None, manage_token: str, now=None, hosts: list[dict] | None = None
+) -> dict:
 	"""Everything the template needs (plan §3.8 plus the README variables). Strings are plain text; the
-	templates escape them."""
+	templates escape them. ``hosts`` is ``get_booking_hosts(booking)`` when the caller already has it."""
 	from benchpress_scheduler.engine.booking import public_view
 
 	now = now or utcnow()
 	settings = _settings()
-	hosts = _hosts(booking)
+	hosts = get_booking_hosts(booking) if hosts is None else hosts
 	is_host = audience == "host"
 	tz_name = (host or {}).get("timezone") if is_host else booking.invitee_timezone
 	tz_name = _tz.canonical(tz_name or "UTC")
@@ -282,9 +395,15 @@ def build_context(booking, kind: str, audience: str, *, host: dict | None, manag
 	view["event_title"] = clean_text(view.get("event_title"), 140)
 	ctx = {
 		"audience": audience,
+		"lang": frappe.local.lang or "en",
+		"tok": mail_tokens(),
 		"brand": _brand(settings),
 		"booking": view,
 		"when_text": when_text(booking.start_utc, booking.end_utc, tz_name, hour12),
+		**when_parts(booking.start_utc, booking.end_utc, tz_name, hour12),
+		"where_text": where_text(view),
+		# a Google Meet or Zoho Meeting link not made yet: the Where row says it follows
+		"link_to_follow": view.get("location_type") in LATE_LINK_TYPES and not view.get("join_url") and kind != "cancelled",
 		"host_names": ", ".join(clean_text(h["display_name"], 80) for h in hosts if h["display_name"]),
 		"short_date": short_date(booking.start_utc, tz_name),
 		"ics_attached": (not is_host) and attaches_ics(kind, booking),
@@ -349,8 +468,19 @@ def subject_for(kind: str, audience: str, ctx: dict) -> str:
 	return clean_text(text, 200)
 
 
+def template_name(kind: str) -> str:
+	"""The name frappe.sendmail(template=...) takes: templates/emails/<name>.html and its .txt twin."""
+	return TEMPLATE_PREFIX + kind
+
+
 def render(kind: str, ctx: dict) -> str:
-	return frappe.render_template(f"{TEMPLATE_DIR}/{kind}.html", ctx)
+	"""The HTML part as frappe.sendmail renders it from `template` and `args` (tests and the QA renderer use it)."""
+	return frappe.render_template(f"{TEMPLATE_DIR}/{template_name(kind)}.html", ctx)
+
+
+def render_text(kind: str, ctx: dict) -> str:
+	"""The written text twin, as Frappe renders it for the text part (tests and the QA renderer use it)."""
+	return frappe.render_template(f"{TEMPLATE_DIR}/{template_name(kind)}.txt", ctx)
 
 
 # --------------------------------------------------------------------------- sender
@@ -375,12 +505,19 @@ def sender_for(host: dict | None, *, outgoing=None) -> tuple[str, str | None]:
 
 
 def _system_sender(account=None) -> str:
+	"""From for mail to a host (their booking copies, the reconnect mail): the workspace's brand name
+	(Branding organisation_name, else "Benchpress Scheduler") at the outgoing account's address. Never the
+	Email Account's own name (`default_sender`): that is an admin's label (plan 8.1 rule 7, fix round 1 D4)."""
 	from frappe.email.doctype.email_account.email_account import EmailAccount
 
+	from benchpress_scheduler.branding import get_branding
+
 	account = account or EmailAccount.find_outgoing()
-	if not account or not account.email_id:
+	address = ics.clean_address(account.email_id) if account and account.email_id else ""
+	if not address:
 		raise ProviderError("no_outgoing_email", False, "Email is not set up")
-	return account.default_sender or account.email_id
+	name = display_name(get_branding().get("organisation_name")) or "Benchpress Scheduler"
+	return formataddr((name, address))
 
 
 # --------------------------------------------------------------------------- the handler
@@ -427,53 +564,54 @@ def _wait_for_meet(booking, job) -> None:
 
 def run_job(job):
 	"""Handler for ``kind == "mail"`` (runner contract: dict or None, ProviderError on failure)."""
+	with mail_language():
+		return send_booking_mail(job)
+
+
+def send_booking_mail(job):
 	from benchpress_scheduler.jobs import runner
 
-	_lang()
 	kind = KIND_BY_ACTION.get(job.action)
 	if not kind:
-		return _skip("no mail for this action")
+		return _skip("No email is sent for this change.")
 	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
-		return _skip("booking no longer exists")
+		return _skip("The booking no longer exists.")
 	booking = frappe.get_doc(BOOKING, job.booking)
-	try:
-		payload = json.loads(job.payload or "{}")
-	except ValueError:
-		payload = {}
+	payload = frappe.parse_json(job.payload or "{}")
 	audience = "host" if payload.get("recipient") == "host" else "invitee"
 	now = utcnow()
 
 	if kind in SEND_WHEN and booking.status not in SEND_WHEN[kind]:
 		if kind == "request_received":
-			return _skip("the request was answered or withdrawn")
-		return _skip("booking is not confirmed")
+			return _skip("The request was already answered or withdrawn.")
+		return _skip("The booking is not confirmed.")
 	if kind == "reminder" and booking.start_utc <= now:
-		return _skip("the meeting has already started")
+		return _skip("The meeting has already started.")
 
 	host = None
-	hosts = _hosts(booking)
+	hosts = get_booking_hosts(booking)
 	if audience == "host":
 		host = next((h for h in hosts if h["name"] == job.host), None)
 		if not host or not ics.clean_address(host["email"]):
-			return _skip("host has no email address")
+			return _skip("The host has no email address.")
 		to = host["email"]
 	else:
 		to = ics.clean_address(booking.invitee_email)
 		if not to:
-			return _skip("invitee has no valid email address")
-		host = _organizer(hosts)
+			return _skip("The invitee's email address is not valid.")
+		host = get_organizer(hosts)
 		if kind in GUEST_TRIGGERED_KINDS and recipient_mails_today(to) >= RECIPIENT_MAILS_PER_DAY:
-			return _skip(f"recipient limit: {RECIPIENT_MAILS_PER_DAY} booking mails to this address in 24 hours")
+			return _skip(f"Recipient limit reached: {RECIPIENT_MAILS_PER_DAY} booking emails to this address in 24 hours.")
 
 	link_update = bool(payload.get("link_update"))
 	if kind == "confirmation" and not link_update:
 		_wait_for_meet(booking, job)
 	manage_token = runner.handoff_token(job) if audience == "invitee" else ""
-	ctx = build_context(booking, kind, audience, host=host if audience == "host" else None, manage_token=manage_token, now=now)
-	html = render(kind, ctx)
-	if link_update:
-		ctx["link_update"] = True
-	subject = subject_for(kind, audience, ctx)
+	ctx = build_context(
+		booking, kind, audience, host=host if audience == "host" else None, manage_token=manage_token, now=now, hosts=hosts
+	)
+	subject = subject_for(kind, audience, {**ctx, "link_update": True} if link_update else ctx)
+	ctx["subject"] = subject  # the <title> of the HTML part
 
 	if audience == "invitee":
 		sender, reply_to = sender_for(host)
@@ -485,7 +623,7 @@ def run_job(job):
 		attachments = [
 			{
 				"fname": "invite.ics",
-				"fcontent": ics.for_invitee(booking, cancel=(kind == "cancelled")),
+				"fcontent": ics.for_invitee(booking, cancel=(kind == "cancelled"), hosts=hosts),
 				"content_type": "text/calendar",
 			}
 		]
@@ -495,7 +633,8 @@ def run_job(job):
 		sender=sender,
 		reply_to=reply_to,
 		subject=subject,
-		message=html,
+		template=template_name(kind),
+		args=ctx,
 		attachments=attachments,
 		reference_doctype=BOOKING,
 		reference_name=booking.name,
@@ -503,6 +642,7 @@ def run_job(job):
 		wrapper=WRAPPER,
 		add_css=False,
 		delayed=True,
+		redact_message_after_send="manage_token_url" in ctx,
 	)
 	if not queue:
 		raise ProviderError("not_queued", False, "The mail could not be queued.")
@@ -512,4 +652,4 @@ def run_job(job):
 	# R-05: Sent only once the Email Queue row is sent; notify/delivery.py follows it
 	from benchpress_scheduler.notify.delivery import queue_ref
 
-	return {"status": "Sending", "reason": "waiting for the email server", "response_excerpt": queue_ref(queue.name)}
+	return {"status": "Sending", "reason": "Waiting for the email server.", "response_excerpt": queue_ref(queue.name)}

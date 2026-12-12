@@ -25,6 +25,16 @@ class TestPackaging(IntegrationTestCase):
 		self.assertTrue(os.path.isfile(_asset(tile["logo"])))
 		self.assertEqual(tile["has_permission"], "benchpress_scheduler.permissions.has_app_permission")
 
+	def test_required_frappe_version_matches_pyproject(self):
+		import tomllib
+
+		from benchpress_scheduler import hooks
+
+		root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+		with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
+			declared = tomllib.load(fh)["tool"]["bench"]["frappe-dependencies"]["frappe"]
+		self.assertEqual(hooks.required_frappe_version, declared)
+
 	def test_has_app_permission_roles(self):
 		from benchpress_scheduler.permissions import has_app_permission
 

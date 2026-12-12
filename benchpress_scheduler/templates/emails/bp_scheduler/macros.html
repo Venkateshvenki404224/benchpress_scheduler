@@ -1,0 +1,106 @@
+{#- Partials of the mail layout (T-21, T-22). Every colour comes from `t` (notify/tokens.py) or the tenant brand
+    (notify/brand.py); every variable is escaped with |e by the caller or here. Never |safe. -#}
+
+{#- The one style block of the mail, printed in the layout's head. It styles the links and the button these
+    partials draw. Frappe's get_formatted_html runs Premailer: it inlines what it can and keeps the media queries
+    and the pseudo-classes in a style block of the sent mail. CSS comments never reach the sent mail.
+    Light only (D-20). The forced-dark rules sit inside @media screen, so Premailer keeps them as written: Outlook.com
+    and the Outlook apps mark the mail with data-ogsc (text) and data-ogsb (backgrounds) when they force dark, and
+    these rules keep the button and the logo plate as designed there (EML-08).
+    Support of every feature: app/docs/UI-STANDARDS.md "Email" (https://www.caniemail.com/). -#}
+{%- macro styles(t, brand, fill, fill_text, outlook_font) -%}
+<style>
+/* Hallmark · shape: email · genre: modern-minimal · theme: custom · paper: the paper and paper-2 tokens · accent: the tenant's colour on the one button · display: IBM Plex Sans or the system sans · body: the same
+ * nav: none · footer: tenant footer text, sent by, powered by · signature: the time well · states: one per mail kind
+ * axes: warm paper/system sans/tenant colour · posture: restrained · contrast: pass · v2.0.0
+ * email ruling D-14: checked with --scope component; the gates a mail client cannot meet are read as the email reading of the gates */
+:root { color-scheme: light only; supported-color-schemes: light only; }
+body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+.bp-url { overflow-wrap:anywhere; word-break:break-word; }
+a:focus-visible { outline:2px solid {{ t['focus']|e }}; outline-offset:2px; }
+a:hover, a:active { text-decoration-thickness:2px; }
+.bp-btn-link:hover, .bp-btn-link:active { text-decoration:underline; }
+@media (max-width: 480px) {
+  .bp-page { padding:0 !important; }
+  .bp-pad { padding-left:20px !important; padding-right:20px !important; }
+  .bp-btn { width:100% !important; }
+  .bp-btn-link { display:block !important; box-sizing:border-box !important; }
+}
+@media screen {
+  [data-ogsc] .bp-btn-link { color:{{ fill_text|e }} !important; }
+  [data-ogsb] .bp-btn-cell { background-color:{{ fill|e }} !important; }
+  [data-ogsb] .bp-plate { background-color:{{ t['paper-2']|e }} !important; }
+  [data-ogsc] .bp-logo-light { display:none !important; }
+  [data-ogsc] .bp-logo-dark { display:block !important; max-height:none !important; overflow:visible !important; }
+}
+</style>
+{#- Classic Outlook only: images at 96 DPI (no rescaling on high-DPI Windows) and Arial in place of the web font. -#}
+<!--[if mso]>
+<noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
+<style>
+table, td, p, a, h1, div, span, center { font-family:{{ outlook_font|e }} !important; }
+table { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+</style>
+<![endif]-->
+{%- endmacro -%}
+
+{#- One "Where", "Invitee", "Answers" or "Reason" row: a hairline above, the label above the value
+    (no side-by-side columns, so 375 px reads like 600 px). The value is the caller's escaped markup. -#}
+{%- macro row(label, t) -%}
+<tr><td style="border-top:1px solid {{ t['line']|e }};padding:12px 0;">
+  <p style="margin:0;font-size:14px;line-height:20px;font-weight:600;color:{{ t['ink-2']|e }};">{{ label|e }}</p>
+  <p class="bp-url" style="margin:2px 0 0 0;font-size:16px;line-height:24px;color:{{ t['ink']|e }};">{{ caller() }}</p>
+</td></tr>
+{%- endmacro -%}
+
+{#- An underlined link in ink: colour is never the only sign of a link. With breaks, an address shown as text may
+    wrap after each single "/" (a <wbr> there, added after escaping; none inside "//"), so a narrow screen breaks
+    it between path parts, not inside a word; .bp-url still breaks a part longer than the line (finding email 8,
+    T-53; https://www.caniemail.com/features/html-wbr/). -#}
+{%- macro link(url, text, t, breaks=false) -%}
+<a class="bp-url" href="{{ url|e }}" style="color:{{ t['ink']|e }};text-decoration:underline;">{% if breaks %}{{ text|e|replace('/', '/<wbr>')|replace('/<wbr>/<wbr>', '//') }}{% else %}{{ text|e }}{% endif %}</a>
+{%- endmacro -%}
+
+{#- The one accent use: a table cell with the fill and a link that fills the whole cell, 48 px tall (EML-06).
+    Classic Outlook (Word renders it) ignores padding on a link, so it gets a VML rounded rectangle instead, whose
+    whole area is the link (EML-07); its width follows the label. Every other client gets the table. -#}
+{%- macro button(url, label, fill, fill_text, font) -%}
+{%- set vml_width = (label|length) * 9 + 48 -%}
+<!--[if mso]>
+<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ url|e }}" style="height:48px;v-text-anchor:middle;width:{{ vml_width|e }}px;" arcsize="17%" strokecolor="{{ fill|e }}" fillcolor="{{ fill|e }}">
+<w:anchorlock/>
+<center style="color:{{ fill_text|e }};font-family:Arial, sans-serif;font-size:16px;font-weight:bold;">{{ label|e }}</center>
+</v:roundrect>
+<![endif]-->
+<!--[if !mso]><!-->
+<table role="presentation" class="bp-btn" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
+  <tr><td class="bp-btn bp-btn-cell" align="center" bgcolor="{{ fill|e }}" style="background-color:{{ fill|e }};border-radius:8px;height:48px;">
+    <a class="bp-btn-link" href="{{ url|e }}" style="display:inline-block;padding:0 24px;line-height:48px;height:48px;font-family:{{ font|e }};font-size:16px;font-weight:600;color:{{ fill_text|e }};text-decoration:none;border-radius:8px;text-align:center;">{{ label|e }}</a>
+  </td></tr>
+</table>
+<!--<![endif]-->
+{%- endmacro -%}
+
+{#- The logo, at most 32 px tall and 160 px wide, with width and height attributes (classic Outlook sizes images from
+    them) and the organisation name as alt text. It sits on a paper-2 plate with 8 px around it so a dark logo stays
+    readable when a client forces dark mode (EML-08). For a logo the site serves, the plate is drawn into the image
+    (brand.logo_plated, notify/mail.plated_logo): clients that force dark darken an HTML plate with the card, never
+    image pixels (finding email 1, T-53). With a dark logo set, Outlook.com in forced dark swaps to it. A logo the
+    site cannot read keeps the HTML plate or the swap. -#}
+{%- macro logo(brand, t) -%}
+{%- if brand.logo_plated %}
+<img{% if brand.logo_dark_url %} class="bp-logo-light"{% endif %} src="{{ brand.logo_url|e }}" alt="{{ brand.name|e }}" width="{{ brand.logo_width|e }}" height="{{ brand.logo_height|e }}" style="display:block;height:{{ brand.logo_height|e }}px;width:auto;max-width:{{ brand.logo_width|e }}px;border:0;">
+{%- if brand.logo_dark_url %}
+<!--[if !mso]><!--><img class="bp-logo-dark" src="{{ brand.logo_dark_url|e }}" alt="{{ brand.name|e }}" width="{{ (brand.logo_width - 16)|e }}" height="{{ (brand.logo_height - 16)|e }}" style="display:none;max-height:0;overflow:hidden;mso-hide:all;height:{{ (brand.logo_height - 16)|e }}px;width:auto;max-width:160px;border:0;margin:8px;"><!--<![endif]-->
+{%- endif %}
+{%- elif brand.logo_dark_url %}
+<img class="bp-logo-light" src="{{ brand.logo_url|e }}" alt="{{ brand.name|e }}" width="{{ brand.logo_width|e }}" height="{{ brand.logo_height|e }}" style="display:block;height:{{ brand.logo_height|e }}px;width:auto;max-width:160px;border:0;">
+<!--[if !mso]><!--><img class="bp-logo-dark" src="{{ brand.logo_dark_url|e }}" alt="{{ brand.name|e }}" width="{{ brand.logo_width|e }}" height="{{ brand.logo_height|e }}" style="display:none;max-height:0;overflow:hidden;mso-hide:all;height:{{ brand.logo_height|e }}px;width:auto;max-width:160px;border:0;"><!--<![endif]-->
+{%- else %}
+<table role="presentation" class="bp-plate" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
+  <tr><td class="bp-plate" bgcolor="{{ t['paper-2']|e }}" style="background-color:{{ t['paper-2']|e }};padding:8px;border-radius:8px;">
+    <img src="{{ brand.logo_url|e }}" alt="{{ brand.name|e }}" width="{{ brand.logo_width|e }}" height="{{ brand.logo_height|e }}" style="display:block;height:{{ brand.logo_height|e }}px;width:auto;max-width:160px;border:0;">
+  </td></tr>
+</table>
+{%- endif %}
+{%- endmacro -%}

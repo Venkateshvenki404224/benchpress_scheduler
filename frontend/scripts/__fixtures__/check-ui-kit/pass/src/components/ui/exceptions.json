@@ -1,0 +1,6 @@
+{
+  "exceptions": [
+    { "id": "a", "elements": ["table", "tbody", "tr", "td"], "files": ["src/components/ui/UiTable.vue"], "what": "table", "reason": "fixture" },
+    { "id": "d", "elements": ["svg", "rect[tabindex]", "[role=tooltip]"], "files": ["src/pages/Chart.vue"], "what": "chart", "reason": "fixture" }
+  ]
+}

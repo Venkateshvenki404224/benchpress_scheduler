@@ -1,64 +1,47 @@
 <script setup lang="ts">
-// App shell (Vristo vertical layout): skip link, sidebar (open / rail / drawer), header, offline banner,
-// <main id="main">. Used for every host route; guest routes are `meta.bare` and skip it.
-import { onMounted, onUnmounted, watch } from 'vue'
+// App shell (44-ux-spec.md section 2.1): skip link, sidebar (1024 px and wider) or the navigation drawer (below),
+// header, offline banner, <main id="main">. Used for every host route; guest routes are `meta.bare` and skip it.
+// The drawer (NavDrawer, a UiDrawer) is loaded only below 1024 px, so the guest shell's closure stays small.
+// Nothing here animates a width: the drawer slides by transform (--dur-long, none under reduced motion).
+import { defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { closeDrawer, sidebarState } from '@/stores/layout'
-import { session } from '@/stores/session'
+import { __ } from '@/i18n'
+import { closeNav, layout } from '@/stores/layout'
+import { tour } from '@/stores/tour'
+import { UiLink } from '@/components/ui'
 import OfflineBanner from '@/components/common/OfflineBanner.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 
-const route = useRoute()
-// The date in the host's own zone when they have a profile, else the browser's.
-function formatToday(): string {
-  const opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }
-  try {
-    return new Intl.DateTimeFormat('en', { ...opts, timeZone: session.host?.timezone || undefined }).format(new Date())
-  } catch {
-    return new Intl.DateTimeFormat('en', opts).format(new Date())
-  }
-}
-const today = formatToday()
+const NavDrawer = defineAsyncComponent(() => import('./NavDrawer.vue'))
+// The Settings dialog (lib/settings.ts), loaded only while the address asks for it (`?settings=`).
+const SettingsDialog = defineAsyncComponent(() => import('./SettingsDialog.vue'))
+// The product tour (stores/tour.ts), loaded only while one runs.
+const TourRunner = defineAsyncComponent(() => import('@/components/tour/TourRunner.vue'))
 
-// The drawer closes on navigation and on Esc. In rail mode a clicked nav link would keep focus, and :focus-within
-// would keep the rail widened over the page after the new screen opens: drop that focus.
-watch(
-  () => route.fullPath,
-  () => {
-    closeDrawer()
-    const a = document.activeElement as HTMLElement | null
-    if (a && a.closest('aside.bc-aside')) a.blur()
-    // The pointer may still rest on the rail after a click: keep it collapsed until the pointer leaves (D-15).
-    const aside = document.querySelector('aside.bc-aside') as HTMLElement | null
-    if (aside && sidebarState.value === 'rail' && aside.matches(':hover')) {
-      aside.classList.add('bc-held')
-      aside.addEventListener('mouseleave', () => aside.classList.remove('bc-held'), { once: true })
-    }
-  },
-)
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && sidebarState.value === 'drawer-open') closeDrawer()
-}
-onMounted(() => window.addEventListener('keydown', onKey))
-onUnmounted(() => window.removeEventListener('keydown', onKey))
+const route = useRoute()
+watch(() => route.fullPath, closeNav)
 </script>
 
 <template>
-  <div class="bc-shell min-h-screen" :data-sidebar="sidebarState">
-    <a href="#main" class="bc-skip">{{ __('Skip to content') }}</a>
-    <div
-      v-if="sidebarState === 'drawer-open'"
-      class="fixed inset-0 z-bc-overlay bg-backdrop/60 lg:hidden"
-      aria-hidden="true"
-      @click="closeDrawer"
-    ></div>
-    <AppSidebar />
-    <div class="bc-main flex min-h-screen flex-col">
-      <AppHeader :today="today" />
+  <div class="min-h-screen bg-paper text-ink">
+    <UiLink
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-tooltip focus:rounded-control focus:bg-paper-2 focus:px-3 focus:py-2 focus:shadow-2"
+      data-testid="skip-link"
+      >{{ __('Skip to content') }}</UiLink
+    >
+    <AppSidebar v-if="layout.lg" />
+    <NavDrawer v-else />
+    <SettingsDialog v-if="route.query.settings !== undefined" />
+    <TourRunner v-if="tour.id" />
+    <div class="flex min-h-screen flex-col lg:ps-60">
+      <AppHeader />
       <OfflineBanner />
-      <main id="main" tabindex="-1" class="mx-auto w-full max-w-bc-content flex-1 px-4 py-5 focus:outline-none sm:px-6">
-        <slot />
+      <main id="main" tabindex="-1" class="w-full flex-1 px-4 pb-12 pt-6 focus:outline-none md:px-6 lg:px-8">
+        <div class="w-full max-w-[75rem]">
+          <slot />
+        </div>
       </main>
     </div>
   </div>

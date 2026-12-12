@@ -5,7 +5,7 @@ handled in its own transaction (commit or rollback), so one bad row cannot undo 
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import frappe
 
@@ -16,11 +16,12 @@ from benchpress_scheduler.jobs import outbox
 
 BOOKING = "Scheduler Booking"
 BATCH = 200
+REMINDER_LOOKBACK = timedelta(days=1)
 
 
 def every_five_minutes(now: datetime | None = None) -> dict:
-	"""Expire Pending requests, send due reminders, mark finished meetings Completed, remove manage links from sent
-	booking mail kept in Email Queue (SEC-05), tell hosts about a broken calendar connection (R-06). Returns the
+	"""Expire Pending requests, send due reminders, mark finished meetings Completed, remove manage links that Frappe's
+	own redaction left in Email Queue (SEC-05), tell hosts about a broken calendar connection (R-06). Returns the
 	counts."""
 	now = now or utcnow()
 	out = {"expired": 0, "reminders": 0, "completed": 0, "redacted": 0, "connections": 0}
@@ -48,9 +49,9 @@ def check_connections(now: datetime) -> int:
 
 
 def redact_mail(now: datetime) -> int:
-	from benchpress_scheduler.notify.redact import redact_sent_booking_mail
+	from benchpress_scheduler.notify.redact import redact_booking_mail
 
-	return redact_sent_booking_mail()
+	return redact_booking_mail()
 
 
 def expire_pending(now: datetime) -> int:
@@ -66,6 +67,9 @@ def _due_reminders(now: datetime, limit: int) -> list[dict]:
 		.on((R.parent == B.name) & (R.parenttype == BOOKING))
 		.select(R.name, R.parent, R.recipient, R.due_at_utc)
 		.where(R.sent_at_utc.isnull())
+		# P2 (scale test): only reminders due in the last day. Rows of cancelled, declined or expired bookings stay
+		# unsent for ever; without this bound every run walked all of them. A reminder more than a day late is skipped.
+		.where(R.due_at_utc > now - REMINDER_LOOKBACK)
 		.where(R.due_at_utc <= now)
 		.where(B.status == "Confirmed")
 		.where(B.start_utc > now)

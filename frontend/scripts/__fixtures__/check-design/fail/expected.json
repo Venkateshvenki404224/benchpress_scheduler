@@ -1,0 +1,13 @@
+{
+  "_about": "Exact counts check-design.mjs must report for this fixture (self-test).",
+  "by_rule": {
+    "colour-literal": 7,
+    "font-family": 2,
+    "palette-class": 3,
+    "uppercase": 2,
+    "tracking": 1,
+    "apply": 1,
+    "alpha-modifier": 3,
+    "built-brand": 3
+  }
+}

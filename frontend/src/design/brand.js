@@ -1,52 +1,53 @@
 /**
- * Benchpress Care re-skin (R-01, updated by UX-R for the shipped contract): tenant branding and light/dark theme
- * at run time.
+ * Benchpress Scheduler tenant branding and light/dark theme at run time (plan 40 D-09, D-16, D-18; 31 D4, 2.4.3).
  *
- * Reference implementation. The SPA copies this file to app/frontend/src/design/brand.js and calls,
- * before the app mounts (main.ts):
+ * main.ts (through stores/branding.ts) calls, before the app mounts:
+ *     applyBranding(boot.branding)     // writes <style id="bc-brand-vars"> with :root and .dark values, favicon
+ *     applyTheme(mode)                 // light (default) | dark | system
  *
- *     import { applyBranding, initTheme } from '@/design/brand.js'
- *     applyBranding(boot.branding)     // writes <style id="bc-brand-vars"> with :root and .dark values, favicon, title
- *     initTheme()                      // light (default) | dark | system, remembered per browser
+ * `boot.branding` is the Scheduler Branding record (primary_color, accent_color, logo, logo_dark, favicon,
+ * organisation_name, short_name). Strings are never null (empty string when unset).
  *
- * `boot.branding` is the SHIPPED R-02 block (docs/41-api-changes.md): organisation_name, short_name, tagline,
- * organisation_name_local, logo, logo_dark, favicon, primary_color, accent_color, address, phone,
- * registration_line, print_footer. Strings are never null (empty string when unset). Read only these keys.
+ * A tenant gives ONE colour. Everything else is derived by the tenant rule of app/DESIGN.md (Rulings, "Tenant
+ * colour"), so a colour that is too light or too dark can never make text unreadable:
+ *   fill    the accent fill (primary button, selected day and time). 3:1 against paper, paper-2 and sunk.
+ *   fg      text on `fill`: the on-fill near-white when it reaches 4.5:1, else the light ink; if neither does,
+ *           the fill darkens until the near-white does.
+ *   text    accent text and links. 4.5:1 against paper, paper-2 and sunk. `ring` (focus) is the same colour.
+ *   light   the soft tint behind selected rows: OKLCH lightness 95% (light) or 27% (dark), chroma at most 0.03 / 0.04.
+ *   strong  accent text on `light` and on the grounds, 4.5:1.
+ * Every candidate keeps the tenant's OKLCH hue and chroma (chroma lowered 0.002 at a time only while outside sRGB),
+ * moves its lightness in 0.005 steps (darker in light, lighter in dark) and is rounded to 8-bit hex before it is
+ * measured. The grounds, the inks and the defaults come from app/benchpress_scheduler/design/brand-defaults.json
+ * (`surfaces`, written from DESIGN.md; a vitest checks them against tokens.css). notify/brand.py ports the same
+ * rule; app/benchpress_scheduler/design/brand-vectors.json holds the shared expected values.
  *
- * The static mocks in design/reskin/mock/ use this same file, and design/reskin/tools/check-contrast.mjs
- * imports it to prove every tenant colour it derives passes WCAG 2.2 AA. The login page and the prints are
- * rendered by Frappe (Python); they need `brandPalette(primary, 'light')` and must produce the same values as
- * this file (test vectors in design/reskin/tokens.md section 4.3 and theme/brand-vectors.json; the print port is
- * app/benchpress_care/print_brand.py, R-10).
+ * Contrast is computed in sRGB, because WCAG 2.2 defines it on sRGB relative luminance
+ * (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance). Each final colour is then written as an OKLCH token for
+ * src/design/tokens.css's names: brandVars(primary, mode) -> { '--color-accent': 'oklch(L% C H)', ... }, L and C
+ * with 5 decimals, H with 3, which round-trips to the same 8-bit sRGB colour (vitest in design/__tests__).
+ * brandCss() writes only these --color-* tokens; the old --bc-* layer was removed in T-47.
  *
- * A tenant gives ONE primary colour (and optionally an accent). Everything else is derived so that a client
- * colour that is too light or too dark can never make text unreadable:
- *   fill    the colour of solid brand surfaces (primary button, active marker, logo mark). >= 3:1 against the page.
- *   fg      text/icon on `fill`: white, or near-black when white is under 4.5:1.
- *   text    brand-coloured text and links. >= 4.5:1 against the card, the page and `subtle`.
- *   light   pale tint behind selected rows and the active nav item.
- *   strong  brand text on `light`. >= 4.5:1 against `light`.
- *   ring    keyboard focus ring. Same as `text` (>= 4.5:1, so it passes the 3:1 focus rule with margin).
- *
- * Plain ESM, no imports, no DOM access at module load: Node can import it (the contrast check does).
+ * Plain ESM, one JSON import, no DOM access at module load: Node can import it (the reference scripts do).
  */
+import defaults from '../../../benchpress_scheduler/design/brand-defaults.json' with { type: 'json' }
 
-/** Used for any key the site's record leaves empty: our product name and Vristo's own colours. */
+/** Used for any key the site's record leaves empty: the product name and the default tenant colour. */
 export const DEFAULT_BRANDING = {
   organisation_name: 'Benchpress Scheduler',
   short_name: '',
   logo: '',
   logo_dark: '',
   favicon: '',
-  primary_color: '#0F766E', // Vristo primary
-  accent_color: '#3D9C94', // Vristo secondary
+  primary_color: defaults.primary_color,
+  accent_color: defaults.accent_color,
 }
 
-// Surfaces the derived colours are checked against (same values as theme/care.css).
-export const SURFACES = {
-  light: { canvas: '#FAFAFA', surface: '#FFFFFF', subtle: '#F6F8FA', ink: '#0E1726' },
-  dark: { canvas: '#060818', surface: '#0E1726', subtle: '#1A2941', ink: '#E0E6ED' },
-}
+/** The grounds and ink of each mode in sRGB hex (tokens.css paper, paper-2, sunk, ink). */
+export const SURFACES = defaults.surfaces
+
+/** Text on the accent fill when it reaches 4.5:1 (DESIGN.md: near-white, not pure white). */
+export const ON_FILL = defaults.on_fill
 
 // ------------------------------------------------------------------ colour maths (sRGB, WCAG 2.2)
 export function hexToRgb(hex) {
@@ -89,55 +90,175 @@ export function toward(hex, target, bg, min) {
   return target
 }
 
-/** Space-separated "r g b" for a CSS variable used as rgb(var(--x) / <alpha>). */
-export function triplet(hex) {
-  return hexToRgb(hex).join(' ')
+// ------------------------------------------------------------------ derivation (DESIGN.md, Rulings, "Tenant colour")
+/** A colour at OKLCH lightness `l` with hue `h`; chroma lowered 0.002 at a time only while outside sRGB; 8-bit hex. */
+function oklchAt(l, c, h) {
+  l = Math.max(0, Math.min(1, l))
+  while (c > 0 && !inGamut({ l, c, h })) c = Math.max(0, c - 0.002)
+  return oklchToHex({ l, c, h })
 }
 
-// ------------------------------------------------------------------ derivation
+/** Move `hex`'s OKLCH lightness in 0.005 steps (dir -1 darker, +1 lighter), hue and chroma kept, until ok(hex). */
+function moveUntil(hex, dir, ok) {
+  if (ok(hex)) return hex
+  const o = hexToOklch(hex)
+  for (let i = 1; i <= 200; i++) {
+    const l = o.l + dir * 0.005 * i
+    const x = oklchAt(l, o.c, o.h)
+    if (ok(x)) return x
+    if (l <= 0 || l >= 1) break
+  }
+  return oklchAt(dir < 0 ? 0 : 1, 0, 0) // the lightness limit: black or white
+}
+
 /**
  * Derived palette for one tenant colour in one mode. Deterministic; no randomness, no DOM.
- * brandPalette('#0F6E64', 'light') -> { fill, fg, text, light, strong, ring }
+ * brandPalette(tenantHex, 'light') -> { fill, fg, text, light, strong, ring }, every value an 8-bit hex string.
  */
 export function brandPalette(primary, mode = 'light') {
   const base = hexToRgb(primary) ? rgbToHex(hexToRgb(primary)) : DEFAULT_BRANDING.primary_color
-  const s = SURFACES[mode]
-  const outward = mode === 'light' ? '#000000' : '#FFFFFF' // direction that adds contrast against the surface
+  const s = SURFACES[mode === 'dark' ? 'dark' : 'light']
+  const grounds = [s.paper, s['paper-2'], s.sunk]
+  const out = mode === 'dark' ? 1 : -1 // the direction that adds contrast against the grounds
+  const onAll = (min, extra = []) => (x) => [...grounds, ...extra].every((g) => contrast(x, g) >= min)
 
-  // fill: visible as a shape on the page (WCAG 1.4.11, 3:1)
-  let fill = contrast(base, s.canvas) >= 3 ? base : toward(base, outward, s.canvas, 3)
-  // fg on fill: white if it reads, else near-black; if neither reaches 4.5, darken the fill until white does
-  let fg = '#FFFFFF'
-  if (contrast('#FFFFFF', fill) < 4.5) {
-    if (contrast('#0E1726', fill) >= 4.5) fg = '#0E1726'
-    else fill = toward(fill, '#000000', '#FFFFFF', 4.5)
+  // fill: visible as a shape on every ground (WCAG 1.4.11, 3:1)
+  let fill = moveUntil(base, out, onAll(3))
+  // fg on fill: the near-white if it reads, else the light ink (the amber rule); if neither, darken the fill
+  let fg = ON_FILL
+  if (contrast(ON_FILL, fill) < 4.5) {
+    if (contrast(SURFACES.light.ink, fill) >= 4.5) fg = SURFACES.light.ink
+    else fill = moveUntil(fill, -1, (x) => contrast(ON_FILL, x) >= 4.5)
   }
-  // text: checked against `subtle`, the background closest to text colour in both modes (table heads, hover rows)
-  const text = toward(base, outward, s.subtle, 4.5)
-  const light = mode === 'light' ? mix(base, '#FFFFFF', 0.9) : mix(base, s.surface, 0.8)
-  let strong = toward(base, outward, light, 4.5)
-  if (contrast(strong, s.surface) < 4.5) strong = toward(strong, outward, s.surface, 4.5)
+  const text = moveUntil(base, out, onAll(4.5))
+  const o = hexToOklch(base)
+  const light = mode === 'dark' ? oklchAt(0.27, Math.min(o.c, 0.04), o.h) : oklchAt(0.95, Math.min(o.c, 0.03), o.h)
+  const strong = moveUntil(base, out, onAll(4.5, [light]))
   return { fill, fg, text, light, strong, ring: text }
 }
 
-/** CSS text with the tenant variables for both modes. */
+// ------------------------------------------------------------------ OKLCH (CSS Color 4, D65)
+// Forward matrices from CSS Color 4 sample code (https://www.w3.org/TR/css-color-4/#color-conversion-code):
+// linear sRGB -> XYZ (D65) -> LMS -> OKLab. The way back uses their exact inverses, computed once below, so a
+// colour written as OKLCH returns to the same sRGB value. Only used to WRITE tokens; contrast is never computed here.
+const LIN_SRGB_TO_XYZ = [
+  [506752 / 1228815, 87881 / 245763, 12673 / 70218],
+  [87098 / 409605, 175762 / 245763, 12673 / 175545],
+  [7918 / 409605, 87881 / 737289, 1001167 / 1053270],
+]
+const XYZ_TO_LMS = [
+  [0.819022437996703, 0.3619062600528904, -0.1288737815209879],
+  [0.0329836539323885, 0.9292868615863434, 0.0361446663506424],
+  [0.0481771893596242, 0.2642395317527308, 0.6335478284694309],
+]
+const LMSG_TO_OKLAB = [
+  [0.210454268309314, 0.7936177747023054, -0.0040720430116193],
+  [1.9779985324311684, -2.42859224204858, 0.450593709617411],
+  [0.0259040424655478, 0.7827717124575296, -0.8086757549230774],
+]
+/** Inverse of a 3x3 matrix (cofactors over the determinant). */
+function inverse3([[a, b, c], [d, e, f], [g, h, i]]) {
+  const A = e * i - f * h
+  const B = -(d * i - f * g)
+  const C = d * h - e * g
+  const det = a * A + b * B + c * C
+  return [
+    [A / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+    [B / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+    [C / det, -(a * h - b * g) / det, (a * e - b * d) / det],
+  ]
+}
+const XYZ_TO_LIN_SRGB = inverse3(LIN_SRGB_TO_XYZ)
+const LMS_TO_XYZ = inverse3(XYZ_TO_LMS)
+const OKLAB_TO_LMSG = inverse3(LMSG_TO_OKLAB)
+const mul = (m, v) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
+const toLinear = (c) => (Math.abs(c) <= 0.04045 ? c / 12.92 : Math.sign(c) * ((Math.abs(c) + 0.055) / 1.055) ** 2.4)
+const toGamma = (c) => (Math.abs(c) <= 0.0031308 ? c * 12.92 : Math.sign(c) * (1.055 * Math.abs(c) ** (1 / 2.4) - 0.055))
+
+/** '#RRGGBB' -> { l, c, h }: l in 0..1, c chroma, h hue in degrees (0 for a grey). null for a bad hex. */
+export function hexToOklch(hex) {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return null
+  const lms = mul(XYZ_TO_LMS, mul(LIN_SRGB_TO_XYZ, rgb.map((v) => toLinear(v / 255)))).map(Math.cbrt)
+  const [l, a, b] = mul(LMSG_TO_OKLAB, lms)
+  const c = Math.sqrt(a * a + b * b)
+  const h = c < 1e-7 ? 0 : ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
+  return { l, c, h }
+}
+
+/** { l, c, h } -> unrounded sRGB channels 0..255 (may fall outside 0..255 when the colour is out of gamut). */
+export function oklchToRgb({ l, c, h }) {
+  const r = (h * Math.PI) / 180
+  const lms = mul(OKLAB_TO_LMSG, [l, c * Math.cos(r), c * Math.sin(r)]).map((v) => v * v * v)
+  return mul(XYZ_TO_LIN_SRGB, mul(LMS_TO_XYZ, lms)).map((v) => toGamma(v) * 255)
+}
+
+/** True when { l, c, h } is inside sRGB (with a small tolerance for rounding). */
+export function inGamut(lch) {
+  return oklchToRgb(lch).every((v) => v >= -0.5 && v <= 255.5)
+}
+
+/** { l, c, h } -> '#RRGGBB' (clamped into sRGB). */
+export function oklchToHex(lch) {
+  return rgbToHex(oklchToRgb(lch))
+}
+
+/** 'oklch(52.1% 0.09 180)' (also 0.521 for L) -> { l, c, h }; null when it is not an oklch() value. */
+export function parseOklch(text) {
+  const m = /^\s*oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*(?:\/\s*[\d.]+%?\s*)?\)\s*$/i.exec(String(text || ''))
+  if (!m) return null
+  return { l: m[2] ? Number(m[1]) / 100 : Number(m[1]), c: Number(m[3]), h: Number(m[4]) }
+}
+
+/** '#RRGGBB' -> 'oklch(L% C H)' with 5, 5 and 3 decimals: the precision that returns the same 8-bit colour. */
+export function oklchCss(hex) {
+  const o = hexToOklch(hex)
+  if (!o) return ''
+  const c = Number(o.c.toFixed(5))
+  return `oklch(${(o.l * 100).toFixed(5)}% ${c.toFixed(5)} ${(c === 0 ? 0 : o.h).toFixed(3)})`
+}
+
+/** The chart ramp's lightness steps (OKLCH L), lowest value first. Tenant hue and chroma are kept (31 2.4.3). */
+export const RAMP_STEPS = {
+  light: [0.93, 0.84, 0.73, 0.61, 0.49],
+  dark: [0.3, 0.4, 0.51, 0.63, 0.76],
+}
+
+/** One ramp step: the fill's hue and chroma at lightness `l`, with chroma lowered only as far as sRGB needs. */
+function rampStep(base, l) {
+  return oklchAt(l, base.c, base.h)
+}
+
+/**
+ * The tenant colours of one mode in hex, under the new token names. Same derivation as brandPalette; the ramp adds
+ * five steps for charts and the heatmap.
+ */
+export function brandTokens(primary, mode = 'light') {
+  const p = brandPalette(primary, mode)
+  const base = hexToOklch(p.fill)
+  const out = {
+    '--color-accent': p.fill,
+    '--color-accent-ink': p.fg,
+    '--color-accent-text': p.text,
+    '--color-accent-soft': p.light,
+    '--color-accent-strong': p.strong,
+    '--color-focus': p.ring,
+  }
+  RAMP_STEPS[mode].forEach((l, i) => {
+    out[`--color-ramp-${i + 1}`] = rampStep(base, l)
+  })
+  return out
+}
+
+/** brandTokens as CSS values: every colour as oklch(L% C H) (5/5/3 decimals). */
+export function brandVars(primary, mode = 'light') {
+  return Object.fromEntries(Object.entries(brandTokens(primary, mode)).map(([k, v]) => [k, oklchCss(v)]))
+}
+
+/** CSS text with the tenant tokens (--color-accent group and ramp) for both modes, from the one tenant colour. */
 export function brandCss(branding = {}) {
   const b = { ...DEFAULT_BRANDING, ...stripEmpty(branding) }
-  const block = (mode) => {
-    const p = brandPalette(b.primary_color, mode)
-    const a = brandPalette(b.accent_color || b.primary_color, mode)
-    return [
-      `--bc-brand: ${triplet(p.fill)};`,
-      `--bc-brand-fg: ${triplet(p.fg)};`,
-      `--bc-brand-text: ${triplet(p.text)};`,
-      `--bc-brand-light: ${triplet(p.light)};`,
-      `--bc-brand-strong: ${triplet(p.strong)};`,
-      `--bc-ring: ${triplet(p.ring)};`,
-      `--bc-accent: ${triplet(a.fill)};`,
-      `--bc-accent-fg: ${triplet(a.fg)};`,
-      `--bc-accent-text: ${triplet(a.text)};`,
-    ].join(' ')
-  }
+  const block = (mode) => Object.entries(brandVars(b.primary_color, mode)).map(([k, v]) => `${k}: ${v};`).join(' ')
   return `:root { ${block('light')} }\n.dark { ${block('dark')} }`
 }
 

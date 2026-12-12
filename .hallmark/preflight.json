@@ -1,0 +1,26 @@
+{
+ "scanned": "2026-12-11",
+ "source": "T-00 before record, read from the committed code at aed3158 (git archive of frontend/src; no build, no template change yet). frontend/src/design/tokens.css and base.css and the brand.js / package.json edits in the work tree are T-08's in-progress work, not today's code, and are left out.",
+ "findings": {
+  "fonts": "Nunito (variable woff2, OFL) for text and 'BC Figures' (Inter variable, latin + latin-ext, OFL) for tabular figures, self-hosted from app/benchpress_scheduler/public/fonts/ (OFL-Nunito.txt, OFL-Inter.txt). Declared in frontend/src/design/care.css:20-41 (@font-face, Care URLs rewritten to /assets/benchpress_scheduler/fonts/ by vite.config.ts:9-13) and frontend/src/design/tailwind.preset.js:148-154 (fontFamily sans, num, mono).",
+  "palette": "Vristo (Benchpress Care copy) palette as space-separated RGB custom properties --bc-* in frontend/src/design/care.css: light :root from line 46 (canvas #FAFAFA, surface #FFFFFF, subtle #F6F8FA, line #E0E6ED, ink #0E1726, ink-muted #506690, ink-faint #626A87) and .dark from line 83 (canvas #060818, surface #0E1726, ink #E0E6ED); nine status tones (neutral, info, success, warning, danger, attention, teal, critical, blocked) as bg/ink/line/dot; tenant primary set at run time by frontend/src/design/brand.js (DEFAULT_BRANDING.primary_color #0F766E, accent #3D9C94, brandPalette() keeps 4.5:1 on the fill). Hex literals also live in tailwind.preset.js (e.g. chip #1B2E4B, stale #F5C46B).",
+  "motion": "No motion library. CSS transitions from Tailwind 'transition duration-200' in care.css component classes (btn, segmented-item, header-btn), the shell sidebar '.bc-aside { transition: width .2s, transform .2s }' and '.bc-main { transition: padding .2s }' (care.css:275-276), animate-spin on busy buttons with no motion-reduce variant (e.g. components/guest/BookingForm.vue:251); reduced motion handled globally in care.css:129. No duration or easing tokens.",
+  "spacing": "Tailwind 3 spacing extended by tailwind.preset.js: every 0.25 rem step to 128 (frappe-ui 1.1.0 scale kept) plus named bc- sizes (bc-topbar 56px, bc-gutter 24px, bc-gutter-sm 16px, bc-section 24px, bc-touch 44px, bc-row 48px, bc-sidebar 260px, bc-rail 70px); max widths bc-content 1440px, bc-form 640px, bc-phone 480px; radii bc-sm 4px, bc-md/bc-lg 6px, bc-pill.",
+  "framework": "Vue 3.5 + vue-router 4 + TypeScript SPA (app/frontend, Vite 7), Tailwind CSS 3.4.18 with @tailwindcss/forms 0.5.11 (class strategy) and frappe-ui 1.1.0's lucide icon plugin; reka-ui 2.11.0 behind src/components/ui wrappers; frappe-ui 1.1.0 used only as the data layer; vue-sonner 2.0.9 for toasts. Two shells from one build: /scheduler (host, PWA) and /book (guest, iframe-embeddable), served by app/benchpress_scheduler/www/scheduler.html and book.html with CSP nonces (scripts/build-frontend.sh)."
+ },
+ "preserve": [
+  "routes: every host route in frontend/src/router.host.ts and every guest route in frontend/src/router.guest.ts, including the /book/e/ embed twins and the /book/h/ and /book/t/ long forms",
+  "data-testids: every data-testid in use today stays on the element that does the same job (522 distinct data-testid values in frontend/src at aed3158; the before inventory is in .hallmark/before.json)",
+  "API: every whitelisted method, argument and result key the SPA calls (plan 40 section 3.7); additions only as plan 40 sections 3.1 to 3.6",
+  "tenant branding: name, logo, primary colour and light/dark mode from the Branding record, applied at run time (stores/branding.ts, design/brand.js) and in mail (notify/brand.py)",
+  "embed contract: public/embed.js snippet, options and the benchpress:resize message",
+  "permissions and the frame/script policy (security/headers.py)"
+ ],
+ "introduce": [
+  "the new Benchpress Scheduler design system: one token file (colour light and dark in OKLCH, type scale, spacing, radius, elevation, motion) as CSS variables that tenant branding overrides at run time; at most two self-hosted font families with licences; tabular figures for times and counts",
+  "the Scheduler component kit on Reka UI primitives (src/components/ui wrappers only in pages), Reka Toast in place of vue-sonner",
+  "removal of the verbatim Care copies (src/design/care.css, tailwind.preset.js) and their 're-copy from Care' comments",
+  "Hallmark gates at app scope on frontend/src and the mail templates: 0 Floor FAIL, every Reflex fixed or waived on the record",
+  "redesigned mail templates (table based, 600 px, bulletproof button, plain-text twin)"
+ ]
+}

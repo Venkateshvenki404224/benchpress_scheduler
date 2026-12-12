@@ -15,5 +15,3 @@ declare module '*.vue' {
   export default component
 }
 
-declare module '@/design/tailwind.preset.js'
-declare module './design/tailwind.preset.js'

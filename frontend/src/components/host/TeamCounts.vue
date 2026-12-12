@@ -1,33 +1,38 @@
 <script setup lang="ts">
-// Per-host booking counts for the last 30 days with the published round-robin rule (plan 2.7, T-31).
-// Refetches on window focus and on the Refresh button, so a new booking shows without a page reload.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import StateMessage from '@/components/common/StateMessage.vue'
-import { UiButton, UiPanel } from '@/components/ui'
+// Bookings, last 30 days (ux spec 44 section 6.7, plan 2.7, T-34; words of assignment rules 53-design-review §3): per
+// host of the team, the bookings assigned on its round robin event types in the last 30 days. A UiTable of Host and
+// Bookings (priority and weight are gone: assignment rules with Round Robin / Load Balancing replaced them, owner
+// decision 12 Dec 2026, D-2 of docs/assignment-rules/40-plan.md). Nothing picks a host from these counts any more, so
+// the line under the table (`team-rule`) says they are for reference only; an admin gets a link to Settings >
+// Assignment rules, a host reads who sets them up (no admin named). Below 640 px each row keeps the name and the
+// count on one line.
+// Refetches on window focus and on "Refresh", so a new booking shows without a page reload. Its own states go
+// through UiDataState (loading, empty "No hosts to count yet.", error with Try again, offline).
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { UiButton, UiDataState, UiLink, UiPanel, UiSkeleton, UiTable, UiVisuallyHidden, stateOf } from '@/components/ui'
 import { api } from '@/api'
+import { settingsTo } from '@/lib/settingsLink'
+import { isAdmin } from '@/stores/session'
 import { __, plural } from '@/i18n'
 
 export interface CountRow {
   host: string
   display_name: string
-  priority: number | string
-  weight: number
   confirmed?: number
   count?: number
 }
 
 const props = withDefaults(defineProps<{ team: string; days?: number }>(), { days: 30 })
 
-// Word for word from plan 2.7; used when the server sends no rule_text.
-const RULE =
-  'Who gets the meeting: of the people free at that time we pick the highest priority, then the person with the fewest bookings for their weight in the last 30 days, then whoever was booked longest ago. A tie after that is a random pick.'
-
-const rows = ref<CountRow[]>([])
-const rule = ref('')
+const rows = ref<CountRow[] | null>(null)
 const loading = ref(true)
 const refreshing = ref(false)
-const error = ref<any>(null)
+const error = ref<unknown>(null)
 let seq = 0
+
+const admin = computed(() => isAdmin())
+const title = computed(() => plural(props.days, 'Bookings, last {0} day', 'Bookings, last {0} days'))
+const state = computed(() => stateOf({ loading: loading.value, data: rows.value, error: error.value }))
 
 async function load(quiet = false) {
   const mine = ++seq
@@ -35,10 +40,9 @@ async function load(quiet = false) {
   else loading.value = true
   error.value = null
   try {
-    const r = await api.get<{ rule_text?: string; rows?: CountRow[] }>('host.get_team_counts', { name: props.team, days: props.days })
+    const r = await api.get<{ rows?: CountRow[] }>('host.get_team_counts', { name: props.team, days: props.days })
     if (mine !== seq) return
     rows.value = Array.isArray(r?.rows) ? r.rows : []
-    rule.value = r?.rule_text || ''
   } catch (e) {
     if (mine !== seq) return
     error.value = e
@@ -47,9 +51,12 @@ async function load(quiet = false) {
   }
 }
 
+const nf = new Intl.NumberFormat()
 const countOf = (r: CountRow) => Number(r.count ?? r.confirmed ?? 0)
-const PRIORITY: Record<string, string> = { '1': 'High', '2': 'Medium', '3': 'Low', High: 'High', Medium: 'Medium', Low: 'Low' }
-const priorityOf = (p: number | string) => __(PRIORITY[String(p)] || String(p))
+const columns = computed(() => [
+  { key: 'host', label: __('Host'), primary: true },
+  { key: 'count', label: __('Bookings'), align: 'right' as const, num: true, action: true },
+])
 const onFocus = () => load(true)
 
 onMounted(() => {
@@ -57,38 +64,48 @@ onMounted(() => {
   window.addEventListener('focus', onFocus)
 })
 onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
-watch(() => props.team, () => load())
+watch(
+  () => props.team,
+  () => load(),
+)
 defineExpose({ reload: () => load(true) })
 </script>
 
 <template>
-  <UiPanel :title="plural(days, 'Bookings per host, last {0} day', 'Bookings per host, last {0} days')" data-testid="team-counts">
+  <UiPanel :title="title" data-testid="team-counts">
     <template #actions>
-      <UiButton variant="outline" size="sm" :loading="refreshing" data-testid="team-counts-refresh" @click="load(true)">{{ __('Refresh') }}</UiButton>
+      <UiButton variant="quiet" size="sm" icon="lucide-refresh-cw" :loading="refreshing" :label="__('Refresh')" data-testid="team-counts-refresh" @click="load(true)" />
     </template>
-    <StateMessage v-if="loading" state="loading" :rows="3" />
-    <StateMessage v-else-if="error" state="error" :error="error" @retry="load()" />
-    <StateMessage v-else-if="!rows.length" state="empty" :message="__('No hosts to count yet.')" />
-    <div v-else class="overflow-x-auto">
-      <table class="table-hover w-full text-sm" data-testid="team-counts-table">
-        <thead>
-          <tr class="text-left text-xs text-ink-faint">
-            <th scope="col" class="py-2 pr-3 font-semibold">{{ __('Host') }}</th>
-            <th scope="col" class="py-2 pr-3 font-semibold">{{ __('Priority') }}</th>
-            <th scope="col" class="py-2 pr-3 font-semibold">{{ __('Weight') }}</th>
-            <th scope="col" class="py-2 text-right font-semibold">{{ __('Bookings') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in rows" :key="r.host" :data-testid="'count-' + r.host" class="border-t border-line">
-            <td class="py-2 pr-3 font-semibold text-ink">{{ r.display_name || r.host }}</td>
-            <td class="py-2 pr-3 text-ink-muted">{{ priorityOf(r.priority) }}</td>
-            <td class="py-2 pr-3 text-ink-muted">{{ r.weight }}</td>
-            <td class="py-2 text-right font-semibold tabular-nums text-ink">{{ countOf(r) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="mt-4 text-sm text-ink-muted" data-testid="team-rule">{{ __(rule || RULE) }}</p>
+    <UiDataState :state="state" :label="title" :heading-level="3" @retry="load()">
+      <template #loading>
+        <UiVisuallyHidden>{{ __('Loading {0}', [title]) }}</UiVisuallyHidden>
+        <UiSkeleton :rows="3" height="h-10" :delay="1000" :announce="false" />
+      </template>
+      <template #empty>
+        <p class="text-sm text-ink-2" data-testid="team-counts-empty">{{ __('No hosts to count yet.') }}</p>
+      </template>
+      <UiTable
+        :columns="columns"
+        :rows="rows || []"
+        row-key="host"
+        :hover="false"
+        :caption="title"
+        :row-testid="(r: CountRow) => 'count-' + r.host"
+        data-testid="team-counts-table"
+      >
+        <template #cell-host="{ row }">
+          <span class="font-medium text-ink">{{ row.display_name || row.host }}</span>
+        </template>
+        <template #cell-count="{ row }">
+          <span class="font-semibold text-ink max-sm:hidden">{{ nf.format(countOf(row)) }}</span>
+          <span class="font-semibold text-ink sm:hidden">{{ plural(countOf(row), '{0} booking', '{0} bookings', nf.format(countOf(row))) }}</span>
+        </template>
+      </UiTable>
+    </UiDataState>
+    <p class="mt-4 text-sm text-ink-2" data-testid="team-rule">
+      {{ __('For reference only. Each round robin event type picks its host by its own method and the assignment rules.') }}
+      <UiLink v-if="admin" :to="settingsTo('assignment-rules')" data-testid="team-rules-link">{{ __('Assignment rules') }}</UiLink>
+      <template v-else>{{ __('A Scheduler admin in your workspace sets the rules up.') }}</template>
+    </p>
   </UiPanel>
 </template>

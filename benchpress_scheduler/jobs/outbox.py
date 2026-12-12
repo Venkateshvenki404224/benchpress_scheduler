@@ -21,7 +21,6 @@ job list is the integration log (R-INT-04).
 
 from __future__ import annotations
 
-import json
 from contextlib import contextmanager
 
 import frappe
@@ -71,19 +70,20 @@ def _find_webhooks(event_type: str, wh_event: str) -> list[str]:
 	team = frappe.db.get_value("Scheduler Event Type", event_type, "team")
 	rows = frappe.get_all(
 		"Scheduler Webhook",
-		filters={"is_active": 1},
+		filters=[["is_active", "=", 1], ["Scheduler Webhook Event", "event", "=", wh_event]],
 		fields=["name", "scope", "team", "event_type"],
 		order_by="name asc",
+		distinct=True,
 	)
-	out = []
-	for r in rows:
-		if r.scope == "Team" and not (team and r.team == team):
-			continue
-		if r.scope == "Event Type" and r.event_type != event_type:
-			continue
-		if frappe.db.exists("Scheduler Webhook Event", {"parent": r.name, "parenttype": "Scheduler Webhook", "event": wh_event}):
-			out.append(r.name)
-	return out
+	return [row.name for row in rows if webhook_in_scope(row, team, event_type)]
+
+
+def webhook_in_scope(webhook, team: str | None, event_type: str) -> bool:
+	if webhook.scope == "Team":
+		return bool(team) and webhook.team == team
+	if webhook.scope == "Event Type":
+		return webhook.event_type == event_type
+	return True
 
 
 def _insert(key: str, kind: str, provider: str, event: str, booking, *, host=None, webhook=None, payload=None, handoff=None):
@@ -104,7 +104,7 @@ def _insert(key: str, kind: str, provider: str, event: str, booking, *, host=Non
 			"idempotency_key": key,
 			"attempts": 0,
 			"next_try_at_utc": utcnow(),
-			"payload": json.dumps(payload or {}),
+			"payload": payload or {},
 		}
 	)
 	if handoff:
@@ -223,15 +223,23 @@ def retry(name: str) -> dict:
 	return {"name": name, "queued": True}
 
 
-def status_for(booking_name: str) -> list[dict]:
-	"""What happened to each effect of a booking: ``[{kind, provider, status, reason, at}]``."""
+def status_for(booking_name: str, with_audience: bool = False) -> list[dict]:
+	"""What happened to each effect of a booking: ``[{kind, provider, status, reason, at}]``.
+
+	``with_audience`` adds ``audience`` to each row: ``"host"`` or ``"invitee"`` for a mail job (a host's mail
+	carries the host, see ``plan``), ``""`` for every other kind. The booking sheet uses it to say who an email is
+	for (T-50, 48-ceo-review M5).
+	"""
 	rows = frappe.get_all(
 		"Scheduler Job",
 		filters={"booking": booking_name},
-		fields=["kind", "provider", "status", "reason", "modified"],
+		fields=["kind", "provider", "status", "reason", "modified", "host"],
 		order_by="creation asc, name asc",
 	)
-	return [
-		{"kind": r.kind, "provider": r.provider or "", "status": r.status, "reason": r.reason or "", "at": r.modified}
-		for r in rows
-	]
+	out = []
+	for r in rows:
+		row = {"kind": r.kind, "provider": r.provider or "", "status": r.status, "reason": r.reason or "", "at": r.modified}
+		if with_audience:
+			row["audience"] = ("host" if r.host else "invitee") if r.kind == "mail" else ""
+		out.append(row)
+	return out

@@ -1,32 +1,31 @@
 <script setup lang="ts">
-// Offline banner (design/shell.md §3; R-05 Vristo alert look). State: stores/ui.ts; failures are counted in net.ts.
-// Sticky under the 56 px header.
-import UiButton from '@/components/ui/UiButton.vue'
-import { connection, ping } from '@/stores/ui'
+// Offline banner of the host app (44-ux-spec.md section 2.1). State: stores/ui.ts (net.ts counts failures; a ping every
+// 10 s ends the offline state). It sits in the page flow under the header, full width of the content column, never
+// fixed or sticky, so it can never cover a focused control. When the link returns, "You are back online." shows for
+// 4 s. The words are in a polite live region; the icon is decorative and the state is said in words.
+import { connection } from '@/stores/ui'
 </script>
 
 <template>
-  <div role="status" aria-live="polite" class="sticky top-[56px] z-bc-banner">
+  <div role="status" aria-live="polite">
     <div
       v-if="connection.offline"
-      class="flex min-h-bc-banner flex-wrap items-center gap-x-3 gap-y-1 border-b border-bc-warning-line bg-bc-warning-bg px-4 py-1.5 text-sm text-bc-warning-ink sm:px-6"
+      class="flex items-start gap-3 border-b border-line bg-warn-soft px-4 py-2.5 text-sm text-ink md:px-6 lg:px-8"
       data-testid="offline-banner"
     >
-      <span class="lucide-wifi-off size-4 shrink-0" aria-hidden="true"></span>
-      <span class="flex-1">
-        <strong class="font-bold">{{ __('You are offline.') }}</strong>
-        {{ __('What you typed stays on this screen. Nothing is saved until you see a confirmation.') }}
-        <span class="tabular-nums">{{ connection.checking ? __('Checking now…') : __('Checking again in {0} s.', [connection.retryIn]) }}</span>
-      </span>
-      <UiButton variant="outline" size="sm" :label="__('Try now')" :loading="connection.checking" @click="ping()" />
+      <span class="lucide-wifi-off mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true"></span>
+      <p>
+        <strong class="font-semibold">{{ __('You are offline.') }}</strong>
+        {{ __('Pages you opened stay readable; saving works again when you are back online.') }}
+      </p>
     </div>
     <div
       v-else-if="connection.backOnline"
-      class="flex min-h-bc-banner items-center gap-3 border-b border-bc-success-line bg-bc-success-bg px-4 text-sm text-bc-success-ink sm:px-6"
+      class="flex items-center gap-3 border-b border-line bg-ok-soft px-4 py-2.5 text-sm text-ink md:px-6 lg:px-8"
       data-testid="online-banner"
     >
-      <span class="lucide-wifi size-4 shrink-0" aria-hidden="true"></span>
-      <strong class="font-bold">{{ __('Back online.') }}</strong>
+      <span class="lucide-wifi size-4 shrink-0 text-ok" aria-hidden="true"></span>
+      <p class="font-semibold">{{ __('You are back online.') }}</p>
     </div>
   </div>
 </template>

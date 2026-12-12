@@ -50,6 +50,20 @@ export function roleLabel(): string {
   return isAdmin() ? __('Admin') : __('Host')
 }
 
+/** The role in words for the user menu header (44-ux-spec.md section 2.1): Scheduler Admin, System Manager or
+ *  Scheduler Host. */
+export function roleName(): string {
+  if (roleSet.has('Scheduler Admin')) return __('Scheduler Admin')
+  if (isSystemManager()) return __('System Manager')
+  if (isAdmin()) return __('Scheduler Admin')
+  return __('Scheduler Host')
+}
+
+/** First word of the full name, for the user menu trigger. */
+export function firstName(): string {
+  return (session.fullName || '').trim().split(/\s+/)[0] || session.user
+}
+
 export function initials(name: string): string {
   const words = (name || '').split(/\s+/).filter(Boolean)
   return ((words[0]?.[0] || '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() || '?'

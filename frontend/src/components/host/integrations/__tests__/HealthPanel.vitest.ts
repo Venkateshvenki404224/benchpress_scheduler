@@ -41,6 +41,9 @@ describe('Health panel', () => {
     expect(w.get('[data-testid=health-summary]').text()).toBe('All good')
     expect(['email', 'scheduler', 'mail', 'calendars', 'links'].map((k) => ok(w, k))).toEqual(['1', '1', '1', '1', '1'])
     expect(w.get('[data-testid=health-links]').text()).toBe('Links in emails use https://book.example.com')
+    // 48 M9: the row says what is known (nothing failed), never that mail was delivered.
+    expect(w.get('[data-testid=health-mail]').text()).toBe('No booking email failed in the last 7 days')
+    expect(w.text()).not.toMatch(/delivered|work\b/)
   })
 
   it('a Scheduler Admin reads the missing host_name in plain words: no setting name, no command', async () => {

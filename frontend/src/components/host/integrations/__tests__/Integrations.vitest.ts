@@ -95,3 +95,50 @@ describe('Zoho CRM settings panel', () => {
     w.unmount()
   })
 })
+
+// T-52 (47 host 3, 48 M7, M8, M16): the review's words, checked on the components.
+describe('review fixes', () => {
+  it('the Activity log names the service and the event, hides queue ids and an empty Action column', async () => {
+    const { default: JobLogTable } = await import('../JobLogTable.vue')
+    const row = (o: Record<string, unknown>) => ({ name: 'J' + Math.random(), kind: 'mail', provider: '', action: 'created', booking_uid: 'bk_1', status: 'Sent', reason: '', attempts: 1, response_code: 0, response_excerpt: '', modified: '2026-12-11 10:00:00', ...o })
+    const rows = [
+      row({ kind: 'calendar', status: 'Skipped', reason: 'host has no calendar connected' }),
+      row({ kind: 'crm', provider: 'Zoho', status: 'Skipped', reason: 'Zoho not connected' }),
+      row({ kind: 'webhook', provider: 'webhook', response_code: 200, response_excerpt: 'ok' }),
+      row({ kind: 'mail', status: 'Sending', reason: 'waiting for the email server', response_excerpt: 'Email Queue 9igmtlhfhn', audience: 'host' }),
+      row({ kind: 'meeting', provider: 'google', response_code: 200, response_excerpt: 'Meet link ready' }),
+    ]
+    const { createRouter, createMemoryHistory } = await import('vue-router')
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', component: { render: () => null } }] })
+    const w = mount(JobLogTable, { props: { rows, busy: null }, attachTo: document.body, global: { plugins: [router] } })
+    const providers = w.findAll('[data-testid=job-provider]').map((x) => x.text())
+    expect(providers).toEqual(['Calendar', 'Zoho CRM', 'Webhook', 'Email to the host', 'Google Meet'])
+    expect(w.findAll('[data-testid=job-event]').map((x) => x.text())).toContain('Booking created')
+    const text = w.text()
+    expect(text).not.toMatch(/Email Queue|mail, created|webhook, created|Status 200/)
+    expect(text).toContain('Host has no calendar connected')
+    expect(text).toContain('Answered 200')
+    expect(text).toContain('Meet link ready')
+    expect(w.findAll('th').map((x) => x.text())).not.toContain('Action')
+    await w.setProps({ rows: [...rows, row({ status: 'Failed', reason: 'The email server refused it.' })] })
+    expect(w.findAll('th').map((x) => x.text())).toContain('Action')
+    expect(w.find('[data-testid=job-retry]').exists()).toBe(true)
+    w.unmount()
+  })
+  it('the card badge sits in the header row beside the name', () => {
+    const w = mount(IntegrationCard, { props: { card: card({ provider: 'zoho', parts: ['crm', 'calendar', 'meeting'] }), isAdmin: false } })
+    const h3 = w.get('h3')
+    expect(h3.element.parentElement?.parentElement?.contains(w.get('[data-testid=card-badge]').element)).toBe(true)
+    w.unmount()
+  })
+  it('the Zoho CRM dialog footer has Cancel before Save, and Cancel asks to close', async () => {
+    const { default: CrmSettings } = await import('../CrmSettings.vue')
+    const w = mount(CrmSettings, { props: { settings: null, linked: true }, attachTo: document.body })
+    const buttons = w.findAll('button').map((b) => b.attributes('data-testid'))
+    expect(buttons.indexOf('crm-dialog-cancel')).toBeGreaterThan(-1)
+    expect(buttons.indexOf('crm-dialog-cancel')).toBeLessThan(buttons.indexOf('crm-save'))
+    await w.get('[data-testid=crm-dialog-cancel]').trigger('click')
+    expect(w.emitted('cancel')).toHaveLength(1)
+    w.unmount()
+  })
+})

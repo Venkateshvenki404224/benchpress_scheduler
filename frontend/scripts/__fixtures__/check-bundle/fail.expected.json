@@ -1,0 +1,9 @@
+{
+  "problems": [
+    "root not found in the build: host_dashboard: src/pages/host/Dashboard.vue",
+    "assets/Toaster-abc.js carries vue-sonner (data-sonner); toasts are Reka Toast now",
+    "guest booking (entry + router.guest + BookingPage) JS is 150.1 kB gzip, over the 150 kB budget",
+    "guest booking (entry + router.guest + BookingPage) CSS is 30.1 kB gzip, over the 30 kB budget",
+    "host dashboard (entry + router.host + Dashboard) JS is 115.1 kB gzip, over the 115 kB budget"
+  ]
+}

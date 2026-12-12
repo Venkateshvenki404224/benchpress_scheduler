@@ -1,17 +1,26 @@
 <script setup lang="ts">
-// Branding (admin, plan 4.1 T-36): "Make it yours". One record drives the host app and every booking page. The form
-// has a live preview of the header and a booking card (light and dark) that follows every edit before Save.
-import { computed, onMounted, ref, watch } from 'vue'
+// Branding, admin only (44-ux-spec.md section 6.12, S-14, T-45). One record drives this app, every booking page and
+// every email. The form sits at the start; the live preview of the booking page sits at the inline end from 1280 px
+// (sticky), and above the form as a collapsible "Show preview" below that. The router sends a host to /forbidden.
+//
+// The preview uses the same code path as the real app: brandVars(primary, mode) from design/brand.js (the function
+// brandCss() writes for :root and .dark), so a colour that would fail contrast is corrected here exactly as it is in
+// the app. The preview's ground and ink are the tokens of the chosen mode, read from the page's own stylesheets
+// (tokens.css :root or .dark), so a light preview stays light while the app itself is dark.
+//
+// Saving: the Save button at the end of the form (UiForm submit). The result shows beside it in a role=status line
+// ("Branding saved", then "Unsaved changes" after the next edit); a refusal shows by its field or as "Not saved. {0}"
+// beside Save. No toast (section 10, row 16).
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StateMessage from '@/components/common/StateMessage.vue'
-import BrandForm, { isHex, type BrandData } from '@/components/host/BrandForm.vue'
-import { UiButton, UiPanel, UiTabs } from '@/components/ui'
+import BrandForm, { isHex, modeTokens, type BrandData } from '@/components/host/BrandForm.vue'
+import { UiButton, UiCollapsible, UiDataState, UiForm, UiToggleGroup, failureState } from '@/components/ui'
 import { __ } from '@/i18n'
 import { api, ApiError } from '@/api'
-import { brandPalette, initialsOf, triplet } from '@/design/brand.js'
+import { brandVars, DEFAULT_BRANDING, initialsOf, logoOf, markOf } from '@/design/brand.js'
 import { errorMessage } from '@/lib/errors'
-import { toast } from '@/lib/toast'
-import { effectiveAccent, updateBranding } from '@/stores/branding'
+import { updateBranding } from '@/stores/branding'
 
 const DEFAULTS: BrandData = {
   organisation_name: '',
@@ -19,19 +28,22 @@ const DEFAULTS: BrandData = {
   logo: '',
   logo_dark: '',
   favicon: '',
-  primary_color: '#4361EE',
+  primary_color: DEFAULT_BRANDING.primary_color,
   accent_color: '',
   email_footer_text: '',
 }
+/** The fields this page edits and sends. accent_color is kept as loaded and never sent (BrandForm header). */
+const EDITED = ['organisation_name', 'short_name', 'logo', 'logo_dark', 'favicon', 'primary_color', 'email_footer_text'] as const
 
 const loading = ref(true)
 const loadError = ref<unknown>(null)
 const form = ref<BrandData>({ ...DEFAULTS })
 // What the server last gave us: an unchanged image (for example the built-in demo logo) is not sent back, because
 // the server only accepts files uploaded through the uploader.
-let loaded: Partial<BrandData> = {}
-const errors = ref<Partial<Record<keyof BrandData, string>>>({})
+const loaded = ref<BrandData>({ ...DEFAULTS })
 const saving = ref(false)
+const status = ref<'idle' | 'saved' | 'error'>('idle')
+const saveError = ref<unknown>(null)
 const mode = ref<'light' | 'dark'>('light')
 
 /** The record as the API sends it (field names of the Scheduler Branding doctype; older sample keys tolerated). */
@@ -45,7 +57,7 @@ function normalise(r: Record<string, any> | null | undefined): BrandData {
     logo_dark: s(x.logo_dark),
     favicon: s(x.favicon),
     primary_color: (s(x.primary_color) || DEFAULTS.primary_color).toUpperCase(),
-    accent_color: s(x.accent_color).toUpperCase() || DEFAULTS.accent_color,
+    accent_color: s(x.accent_color).toUpperCase(),
     email_footer_text: s(x.email_footer_text) || s(x.footer_text),
   }
 }
@@ -55,7 +67,8 @@ async function load() {
   loadError.value = null
   try {
     form.value = normalise(await api.get('admin.get_branding'))
-    loaded = { ...form.value }
+    loaded.value = { ...form.value }
+    status.value = 'idle'
   } catch (e) {
     loadError.value = e
   } finally {
@@ -63,143 +76,217 @@ async function load() {
   }
 }
 onMounted(load)
-// An edit clears the old field errors (the hex field keeps its own live check).
-watch(form, () => (errors.value = {}))
 
-function validate(): boolean {
-  const e: Partial<Record<keyof BrandData, string>> = {}
-  if (!form.value.organisation_name.trim()) e.organisation_name = __('Enter the organisation name.')
-  if (!isHex(form.value.primary_color)) e.primary_color = __('Enter a colour as #RRGGBB, for example #0F766E.')
-  if (form.value.accent_color && !isHex(form.value.accent_color)) e.accent_color = __('Enter a colour as #RRGGBB, for example #0F766E.')
-  errors.value = e
-  return Object.keys(e).length === 0
-}
+const dirty = computed(() => EDITED.some((k) => String(form.value[k] ?? '').trim() !== String(loaded.value[k] ?? '').trim()))
+// The line beside Save ("Branding saved" or "Not saved") stays until the next edit, then reads "Unsaved changes".
+watch(form, () => {
+  if (status.value !== 'idle' && dirty.value) status.value = 'idle'
+})
+
+// Field errors the server named (ApiError data.fields): UiForm shows them by the field with the same name and
+// clears each when it is edited. The image slots are not form fields, so BrandForm shows theirs under the button.
+const SLOTS = ['logo', 'logo_dark', 'favicon'] as const
+const slotErrors = computed<Partial<Record<keyof BrandData, string>>>(() => {
+  const f = saveError.value instanceof ApiError ? (saveError.value as ApiError).data?.fields : null
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return {}
+  return Object.fromEntries(Object.entries(f as Record<string, unknown>).filter(([k]) => (SLOTS as readonly string[]).includes(k)).map(([k, v]) => [k, String(v)]))
+})
+const hasFieldErrors = computed(() => {
+  const f = saveError.value instanceof ApiError ? (saveError.value as ApiError).data?.fields : null
+  return Array.isArray(f) ? f.length > 0 : !!f && typeof f === 'object' && Object.keys(f).length > 0
+})
 
 async function save() {
-  if (!validate()) {
-    toast.error(__('Not saved. Fix the highlighted fields.'))
-    return
-  }
   saving.value = true
+  saveError.value = null
   try {
     const payload = { ...form.value, organisation_name: form.value.organisation_name.trim(), short_name: form.value.short_name.trim() }
-    const send: Record<string, unknown> = { ...payload }
-    for (const k of ['logo', 'logo_dark', 'favicon'] as const) if (payload[k] === loaded[k]) delete send[k]
+    const send: Record<string, unknown> = {}
+    for (const k of EDITED) send[k] = payload[k]
+    for (const k of SLOTS) if (payload[k] === loaded.value[k]) delete send[k]
     const saved = await api.post('admin.save_branding', { branding: send })
     const next = normalise({ ...payload, ...(saved && typeof saved === 'object' && saved.organisation_name ? saved : {}) })
     form.value = next
-    loaded = { ...next }
+    loaded.value = { ...next }
     updateBranding(next)
-    toast.success(__('Branding saved'))
-  } catch (e: any) {
-    const fields = e instanceof ApiError ? e.data?.fields : null
-    if (fields && typeof fields === 'object') errors.value = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, String(v)]))
-    toast.error(__('Not saved. {0}', [errorMessage(e)]))
+    status.value = 'saved'
+  } catch (e) {
+    saveError.value = e
+    status.value = 'error'
   } finally {
     saving.value = false
   }
 }
 
-const modeTabs = computed(() => [
-  { value: 'light', label: __('Light') },
-  { value: 'dark', label: __('Dark') },
+// ------------------------------------------------------------------ layout: two columns from 1280 px
+const WIDE = '(min-width: 1280px)'
+const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(WIDE) : null
+const wide = ref(!!mq?.matches)
+const onWide = () => (wide.value = !!mq?.matches)
+onMounted(() => mq?.addEventListener?.('change', onWide))
+onUnmounted(() => mq?.removeEventListener?.('change', onWide))
+const previewOpen = ref(true)
+// Reading and Tab order follow what is seen: the form first beside the preview, the preview first above the form.
+const parts = computed(() => (wide.value ? (['form', 'preview'] as const) : (['preview', 'form'] as const)))
+
+// ------------------------------------------------------------------ preview
+const modeOptions = computed(() => [
+  { value: 'light', label: __('Light'), testid: 'preview-light' },
+  { value: 'dark', label: __('Dark'), testid: 'preview-dark' },
 ])
 
-// Preview: the same derived palette the real app uses (design/brand.js), written as CSS variables on the preview box
-// only, so the host app's own colours stay put until Save.
-const previewStyle = computed(() => {
-  const m = mode.value
-  const p = brandPalette(isHex(form.value.primary_color) ? form.value.primary_color : DEFAULTS.primary_color, m)
-  const a = brandPalette(effectiveAccent(form.value), m)
-  return {
-    '--bc-brand': triplet(p.fill),
-    '--bc-brand-fg': triplet(p.fg),
-    '--bc-brand-text': triplet(p.text),
-    '--bc-brand-light': triplet(p.light),
-    '--bc-brand-strong': triplet(p.strong),
-    '--bc-ring': triplet(p.ring),
-    '--bc-accent': triplet(a.fill),
-    '--bc-accent-fg': triplet(a.fg),
-    '--bc-accent-text': triplet(a.text),
-  } as Record<string, string>
+// modeTokens (BrandForm.vue): the custom properties of one mode as tokens.css defines them, without the accent group.
+
+// The last valid colour typed, so the preview does not jump while a hex is half typed.
+const lastGood = ref(DEFAULTS.primary_color)
+watch(
+  () => form.value.primary_color,
+  (v) => {
+    if (isHex(v)) lastGood.value = v.toUpperCase()
+  },
+  { immediate: true },
+)
+const previewStyle = computed(() => ({
+  ...modeTokens(mode.value),
+  ...brandVars(lastGood.value, mode.value),
+  colorScheme: mode.value,
+  color: 'var(--color-ink)',
+}))
+const previewName = computed(() => form.value.organisation_name.trim() || DEFAULT_BRANDING.organisation_name)
+const previewLogo = computed(() => logoOf(form.value, mode.value === 'dark'))
+const previewMark = computed(() => markOf(form.value))
+
+// A sample fortnight of the booking calendar: Monday first, two closed weekends, the 9th picked. Day and time words
+// come from Intl in the viewer's language.
+const locale = typeof navigator !== 'undefined' ? navigator.language : undefined
+const weekdays = computed(() => {
+  const f = new Intl.DateTimeFormat(locale, { weekday: 'narrow' })
+  return Array.from({ length: 7 }, (_, i) => ({ key: i, text: f.format(new Date(2024, 0, 1 + i)) }))
 })
-const previewName = computed(() => form.value.short_name.trim() || form.value.organisation_name.trim() || __('Your organisation'))
-const previewLogo = computed(() => (mode.value === 'dark' && form.value.logo_dark) || form.value.logo)
-const previewMark = computed(() => form.value.favicon)
-const previewWeek = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-// Two weeks of a mini month: the first Saturday and Sunday and the last two days have no times.
-const previewDays = Array.from({ length: 14 }, (_, i) => i + 1)
-const previewTimes = ['09:00', '09:30', '10:30']
+const days = Array.from({ length: 14 }, (_, i) => ({ n: i + 1, open: i % 7 < 5, picked: i + 1 === 9 }))
+const times = computed(() => {
+  const f = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
+  return [
+    { key: 'a', text: f.format(new Date(2024, 0, 9, 9, 0)), picked: false },
+    { key: 'b', text: f.format(new Date(2024, 0, 9, 9, 30)), picked: true },
+  ]
+})
 </script>
 
 <template>
   <div data-testid="page-branding">
-    <PageHeader :title="__('Branding')" :subtitle="__('Make it yours')">
-      <template #actions>
-        <UiButton variant="primary" :label="__('Save')" :loading="saving" :disabled="loading || !!loadError" data-testid="save-branding" @click="save" />
-      </template>
-    </PageHeader>
-    <StateMessage v-if="loading" state="loading" :rows="6" />
-    <StateMessage v-else-if="loadError" state="error" :error="loadError" @retry="load" />
-    <div v-else class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-      <UiPanel :title="__('Your brand')">
-        <BrandForm v-model="form" :errors="errors" />
-      </UiPanel>
+    <PageHeader :title="__('Branding')" :subtitle="__('You set this up for the whole workspace. Booking pages, emails and this app show it.')" />
 
-      <UiPanel :title="__('Preview')" data-testid="brand-preview-panel">
-        <div class="mb-3 max-w-48">
-          <UiTabs v-model="mode" :tabs="modeTabs" variant="segmented" :ariaLabel="__('Preview mode')" data-testid="preview-mode" />
-        </div>
-        <div :class="mode === 'dark' ? 'dark' : ''" :style="previewStyle" data-testid="brand-preview" :data-mode="mode">
-          <div class="overflow-hidden rounded-lg border border-line bg-canvas">
-            <!-- header -->
-            <div class="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-3" data-testid="preview-header">
-              <img v-if="previewLogo" :src="previewLogo" alt="" class="max-h-8 max-w-40 object-contain" data-testid="preview-logo" />
-              <template v-else>
-                <img v-if="previewMark" :src="previewMark" alt="" class="size-8 rounded-md object-contain" />
-                <span v-else class="flex size-8 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-fg" aria-hidden="true">{{ initialsOf(previewName) }}</span>
-                <span class="truncate text-sm font-bold text-ink" data-testid="preview-name">{{ previewName }}</span>
-              </template>
-            </div>
-            <!-- booking card -->
-            <div class="p-4">
-              <div class="rounded-lg border border-line bg-surface p-4 shadow-sm" data-testid="preview-card">
-                <div class="flex items-center gap-2.5">
-                  <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-fg" aria-hidden="true">{{ initialsOf(previewName) }}</span>
-                  <div class="min-w-0">
-                    <p class="truncate text-xs font-semibold text-ink-faint">{{ previewName }}</p>
-                    <p class="truncate text-sm font-bold text-ink">{{ __('Intro call') }} · {{ __('30 min') }}</p>
+    <StateMessage v-if="loading" state="loading" :rows="6" data-testid="branding-loading" />
+    <!-- UX-R: a failed load is forbidden (403), offline (no answer) or a server error, in UiDataState's words (44 section 6.0). -->
+    <UiDataState v-else-if="loadError" :state="failureState(loadError)" :label="__('Branding')" data-testid="branding-error" @retry="load" />
+    <div v-else class="grid items-start gap-8 xl:grid-cols-[minmax(0,35rem)_minmax(0,25rem)] xl:gap-12">
+      <template v-for="part in parts" :key="part">
+        <section
+          v-if="part === 'preview'"
+          class="flex flex-col gap-3 xl:sticky xl:top-6"
+          :aria-label="__('Preview')"
+          data-testid="brand-preview-panel"
+        >
+          <h2 v-if="wide" class="text-md font-semibold text-ink">{{ __('Preview') }}</h2>
+          <component
+            :is="wide ? 'div' : UiCollapsible"
+            v-bind="wide ? { class: 'flex flex-col gap-3' } : { open: previewOpen, label: previewOpen ? __('Hide preview') : __('Show preview'), variant: 'quiet', 'data-testid': 'preview-toggle', 'onUpdate:open': (v: boolean) => (previewOpen = v) }"
+          >
+            <div class="flex flex-col gap-3" :class="wide ? '' : 'pt-3'">
+              <UiToggleGroup v-model="mode" :options="modeOptions" :label="__('Preview mode')" size="sm" class="self-start" data-testid="preview-mode" />
+
+              <!-- The booking page as an invitee sees it. Nothing in it is a control. -->
+              <div
+                :class="mode === 'dark' ? 'dark' : ''"
+                class="overflow-hidden rounded-surface border border-line bg-paper"
+                :style="previewStyle"
+                :data-mode="mode"
+                data-testid="brand-preview"
+              >
+                <div class="flex h-14 items-center gap-3 border-b border-line px-4" data-testid="preview-header">
+                  <img v-if="previewLogo" :src="previewLogo" alt="" class="h-auto max-h-8 w-auto max-w-40 object-contain" data-testid="preview-logo" />
+                  <template v-else>
+                    <img v-if="previewMark" :src="previewMark" alt="" class="size-6 shrink-0 rounded-control object-contain" />
+                    <span class="min-w-0 truncate text-md font-semibold" data-testid="preview-name">{{ previewName }}</span>
+                  </template>
+                </div>
+
+                <div class="flex flex-col gap-4 p-4" data-testid="preview-card">
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-strong"
+                      aria-hidden="true"
+                      data-part="avatar"
+                      >{{ initialsOf(previewName) }}</span
+                    >
+                    <div class="min-w-0">
+                      <p class="truncate text-sm text-ink-2">{{ previewName }}</p>
+                      <p class="truncate text-md font-semibold">{{ __('Intro call') }}</p>
+                    </div>
+                    <span class="ms-auto shrink-0 text-sm tabular-nums text-ink-2">{{ __('30 min') }}</span>
                   </div>
-                </div>
-                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] leading-none">
-                  <span v-for="(w, i) in previewWeek" :key="'w' + i" class="pb-1 font-bold uppercase text-ink-faint">{{ w }}</span>
+
+                  <div class="grid grid-cols-7 gap-1 text-center text-sm tabular-nums" aria-hidden="true">
+                    <span v-for="w in weekdays" :key="'w' + w.key" class="pb-1 text-xs font-medium text-ink-2">{{ w.text }}</span>
+                    <span
+                      v-for="d in days"
+                      :key="d.n"
+                      class="flex aspect-square items-center justify-center rounded-control border"
+                      :class="
+                        d.picked
+                          ? 'border-accent bg-accent font-semibold text-accent-ink'
+                          : d.open
+                            ? 'border-line bg-paper-2 font-semibold'
+                            : 'border-transparent text-ink-2'
+                      "
+                      :data-part="d.picked ? 'picked-day' : undefined"
+                      >{{ d.n }}</span
+                    >
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2" aria-hidden="true">
+                    <span
+                      v-for="t in times"
+                      :key="t.key"
+                      class="flex min-h-9 items-center justify-center rounded-control border text-sm tabular-nums"
+                      :class="t.picked ? 'border-accent bg-accent font-semibold text-accent-ink' : 'border-edge bg-paper-2'"
+                      >{{ t.text }}</span
+                    >
+                  </div>
+
                   <span
-                    v-for="d in previewDays"
-                    :key="d"
-                    class="flex aspect-square items-center justify-center rounded-md font-semibold"
-                    :class="d === 9 ? 'bg-primary text-primary-fg' : d % 7 === 6 || d % 7 === 0 ? 'text-ink-faint' : 'bg-primary-light text-primary-strong'"
-                    >{{ d }}</span
+                    class="flex min-h-9 items-center justify-center rounded-control bg-accent text-sm font-semibold text-accent-ink"
+                    data-part="confirm"
+                    >{{ __('Confirm') }}</span
                   >
-                </div>
-                <div class="mt-3 flex flex-wrap gap-1.5">
-                  <span
-                    v-for="(t, i) in previewTimes"
-                    :key="t"
-                    class="rounded-md border px-2.5 py-1 text-center text-xs font-semibold tabular-nums"
-                    :class="i === 1 ? 'border-primary bg-primary text-primary-fg' : 'border-line text-ink'"
-                    >{{ t }}</span
-                  >
-                </div>
-                <div class="mt-3 flex items-center justify-between gap-2">
-                  <span class="rounded-full px-2 py-0.5 text-xs font-semibold" style="background: rgb(var(--bc-accent)); color: rgb(var(--bc-accent-fg))">{{ __('Accent') }}</span>
-                  <span class="btn btn-primary btn-sm pointer-events-none">{{ __('Confirm') }}</span>
                 </div>
               </div>
+
+              <p class="text-sm text-ink-2">{{ __('The preview updates as you type. Save to apply it to the app, every booking page and every email.') }}</p>
             </div>
+          </component>
+        </section>
+
+        <UiForm v-else :summary="false" :server-error="saveError" class="min-w-0" data-testid="branding-form" @submit="save">
+          <BrandForm v-model="form" :errors="slotErrors" :saved="loaded" />
+
+          <div class="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-6">
+            <UiButton type="submit" variant="primary" :label="__('Save')" :loading="saving" data-testid="save-branding" />
+            <p role="status" aria-live="polite" class="min-w-0 text-sm" data-testid="branding-status">
+              <span v-if="saving" class="sr-only">{{ __('Saving') }}</span>
+              <span v-else-if="status === 'saved'" class="inline-flex items-center gap-1.5 text-ink-2" data-testid="branding-saved"
+                ><span class="lucide-check size-4 shrink-0 text-ok" aria-hidden="true"></span>{{ __('Branding saved') }}</span
+              >
+              <span v-else-if="status === 'error'" class="inline-flex items-start gap-1.5 font-medium text-danger" data-testid="branding-not-saved"
+                ><span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span
+                >{{ hasFieldErrors ? __('Not saved. Fix the fields marked above.') : __('Not saved. {0}', [errorMessage(saveError)]) }}</span
+              >
+              <span v-else-if="dirty" class="text-ink-2" data-testid="unsaved">{{ __('Unsaved changes') }}</span>
+            </p>
           </div>
-        </div>
-        <p class="form-help mt-2">{{ __('The preview updates as you type. Save to apply it to the app and every booking page.') }}</p>
-      </UiPanel>
+        </UiForm>
+      </template>
     </div>
   </div>
 </template>

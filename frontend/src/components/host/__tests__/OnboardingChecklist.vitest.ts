@@ -20,8 +20,8 @@ describe('Onboarding checklist', () => {
 
   it('shows the four steps to a host', () => {
     const w = show({ items: [{ key: 'profile', done: true }, { key: 'availability', done: false }, { key: 'event_type', done: false }, { key: 'share', done: false }] })
-    expect(w.get('[data-testid=checklist]').text()).toContain('Get ready in four steps')
-    expect(w.text()).toContain('1 / 4')
+    expect(w.get('[data-testid=checklist]').text()).toContain('Get ready')
+    expect(w.text()).toContain('1 of 4 done')
     expect(w.find('[data-testid=checklist-no-host]').exists()).toBe(false)
   })
 

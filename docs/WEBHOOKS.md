@@ -27,7 +27,7 @@ Example body:
     "booking_uid": "bk_example",
     "status": "Confirmed",
     "event_type": {"title": "Intro call (30 min)", "slug": "intro-call", "kind": "One-on-one"},
-    "hosts": [{"name": "Demo Host One"}],
+    "hosts": [{"name": "Tom Becker"}],
     "invitee": {"name": "Asha Demo", "email": "asha.demo@example.com", "time_zone": "Asia/Kolkata"},
     "start_utc": "2026-12-08T05:30:00Z",
     "end_utc": "2026-12-08T06:00:00Z",

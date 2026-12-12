@@ -13,7 +13,9 @@ onto the waiting jobs every minute:
 * queue row gone before it was sent: the job is Failed;
 * a Failed job whose queue row a System Manager re-sent from Desk becomes Sent.
 
-The Email Queue copy itself is left alone here; ``redact.py`` removes the manage link from it once it is sent.
+The Email Queue copy itself is left alone here: Frappe drops the body of a sent invitee mail
+(``redact_message_after_send``); ``redact.py`` redacts what Frappe left and deletes one that failed for good once
+its retry grace is over.
 
 ``requeue_for_mail_setup`` puts the "Email is not set up" mail jobs of bookings that are still to come back in the
 queue as soon as an outgoing account exists. The mail handler checks the booking again when they run (R-01).
@@ -34,6 +36,7 @@ BATCH = 500
 RESENT_WINDOW = timedelta(days=3)  # how long a Failed job follows its queue row (a System Manager may re-send it)
 FAILED_CODE = "mail_failed"
 NOT_SET_UP_CODE = "no_outgoing_email"
+SENT_REASON = "The email server took this email."
 SETUP_WINDOW = timedelta(days=30)
 
 
@@ -71,7 +74,7 @@ def _rows(statuses: tuple, since=None, job: str | None = None) -> list:
 def _sent(name: str) -> None:
 	from benchpress_scheduler.jobs import runner
 
-	frappe.db.set_value(JOB, name, {"status": "Sent", "reason": "sent", "next_try_at_utc": None})
+	frappe.db.set_value(JOB, name, {"status": "Sent", "reason": SENT_REASON, "next_try_at_utc": None})
 	runner._drop_handoff(name)
 
 

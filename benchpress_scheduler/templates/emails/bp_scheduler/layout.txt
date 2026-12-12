@@ -1,0 +1,73 @@
+{#- The text twin layout (T-21, EML-09). Frappe renders templates/emails/bp_scheduler_<kind>.txt with the same `args`
+    the HTML part was rendered with and sends it as the text/plain part. Written, not derived from the HTML: the same
+    order and words, no preheader, each URL once, labels with a colon, a blank line between parts, no markup.
+    Plain text, so nothing is escaped here; every optional name is guarded so a missing one never prints. -#}
+{%- set is_host = (audience == 'host') -%}
+{#- The kind template names its button (join, booking, book_again, integrations); the URL comes from the context. -#}
+{%- set button = self.button()|trim -%}
+{%- set button_url = {'join': (booking.join_url if booking else ''), 'booking': (booking_url or ''), 'book_again': (book_again_url or ''), 'integrations': (integrations_url or '')}.get(button) or '' -%}
+{%- set button_label = self.button_label()|trim -%}
+{%- set parts = [
+	self.heading()|trim,
+	self.people()|trim,
+	self.body()|trim,
+	self.well()|trim,
+	self.action()|trim,
+	self.after_action()|trim,
+	self.rows()|trim,
+	self.calendar_line()|trim,
+	self.manage()|trim,
+	self.footer()|trim,
+] -%}
+{{ parts|select|join('\n\n') }}
+{% if false -%}
+{%- block heading %}{% endblock -%}
+{%- block people %}{% endblock -%}
+{%- block body %}{% endblock -%}
+{%- block button %}{% endblock -%}
+{%- block button_label %}{% endblock -%}
+{%- block after_action %}{% endblock -%}
+{#- The button as "Label: URL", then the host link line when the button is not the booking page. -#}
+{%- block action %}
+{%- set host_link = ('Open this booking in Benchpress Scheduler: ' ~ booking_url) if (is_host and booking_url and button_url != booking_url) else '' %}
+{{- [(button_label ~ ': ' ~ button_url) if (button_url and button_label) else '', host_link]|select|join('\n') }}
+{%- endblock -%}
+{%- block well %}
+{%- set cancelled = (kind == 'cancelled') %}
+{%- set ended = (booking.status if booking and booking.status in ('Declined', 'Expired') else 'Cancelled') %}
+{%- set status = ('Status: ' ~ ended) if cancelled else ('Status: Waiting for confirmation' if pending else '') %}
+{%- set was = ('Was: ' ~ old_when_text) if (kind == 'rescheduled' and old_when_text) else '' %}
+{{- [status, day_text or '', time_text or '', was]|select|join('\n') }}
+{%- endblock -%}
+{%- block rows %}
+{{- [self.invitee_line()|trim if is_host else '', self.where_line()|trim, self.answers_lines()|trim if is_host else '']|select|join('\n') }}
+{%- endblock -%}
+{%- block invitee_line %}
+{%- if invitee and invitee.name %}Invitee: {{ invitee.name }}{% if invitee.email %}, {{ invitee.email }}{% endif %}{% endif %}
+{%- endblock -%}
+{%- block reason_line %}
+{%- if reason %}Reason: {{ reason }}{% endif %}
+{%- endblock -%}
+{%- block where_line %}
+{%- if where_text %}Where: {{ where_text }}{% if link_to_follow %}. Link to follow in a separate email.{% endif %}
+{%- if is_host and booking.join_url and button_url != booking.join_url and kind != 'cancelled' %}
+Video link: {{ booking.join_url }}{% endif %}{% endif %}
+{%- endblock -%}
+{%- block answers_lines %}
+{%- if answers %}Answers:{% for a in answers %}
+{{ a.label }}: {{ a.value }}{% endfor %}{% endif %}
+{%- endblock -%}
+{%- block calendar_line %}
+{%- if not is_host and ics_attached %}
+{%- if kind == 'cancelled' %}The cancellation is attached. Open it to remove this meeting from your calendar.
+{%- elif kind == 'rescheduled' %}The updated invite is attached. Open it to update this meeting in your calendar.
+{%- else %}The invite is attached. Open it to add this meeting to your calendar.{% endif %}
+{%- endif %}
+{%- endblock -%}
+{%- block manage %}
+{%- if not is_host and manage_token_url and kind != 'cancelled' %}To change it, open your {{ 'request' if pending else 'booking' }} page: {{ manage_token_url }}{% endif %}
+{%- endblock -%}
+{%- block footer %}
+{{- [brand.footer_text or '', 'Sent by ' ~ (brand.name or '') ~ '.', 'Powered by Benchpress Scheduler' if brand.show_powered_by else '']|select|join('\n') }}
+{%- endblock -%}
+{%- endif %}

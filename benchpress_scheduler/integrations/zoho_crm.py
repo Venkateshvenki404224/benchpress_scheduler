@@ -347,11 +347,11 @@ def run_job(job) -> dict:
 	"""Handler for ``crm`` jobs. See the module doc."""
 	conn = state.workspace_zoho_connection()
 	if not conn:
-		return {"status": "Skipped", "reason": "Zoho not connected"}
+		return {"status": "Skipped", "reason": "Zoho is not connected."}
 	if conn.get("status") != "Active":
 		raise ProviderError("needs_reauth", False, "Zoho needs to be connected again.")
 	if not job.booking or not frappe.db.exists("Scheduler Booking", job.booking):
-		return {"status": "Skipped", "reason": "the booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	# R-04: one CRM job per booking at a time. The booking and its stored ids are read after the lock, from a fresh
 	# snapshot, so a second job sees the Event the first one made instead of inserting another.
 	with locks.booking_lock(job.booking, "crm"):
@@ -369,17 +369,17 @@ def _run_locked(job, conn) -> dict:
 		return _cancel(zoho, booking, settings, ext)
 	if action in ("created", "rescheduled") and booking.status != "Confirmed":
 		# R-03: a late or retried job of a booking that was cancelled (or is still a request) sends nothing
-		return {"status": "Skipped", "reason": "booking is not confirmed"}
+		return {"status": "Skipped", "reason": "The booking is not confirmed."}
 	if action == "rescheduled" and ext.get("zoho_event_id"):
 		return _update(zoho, booking, settings, ext)
 	if action in ("created", "rescheduled"):
 		return _create(zoho, booking, settings, ext)
-	return {"status": "Skipped", "reason": f"nothing to send to Zoho for '{action}'"}
+	return {"status": "Skipped", "reason": f"Nothing to send to Zoho for '{action}'."}
 
 
 def _create(zoho: ZohoCrm, booking, settings: dict, ext: dict) -> dict:
 	if ext.get("zoho_event_id"):
-		return {"status": "Skipped", "reason": "already in Zoho", "response_code": 200}
+		return {"status": "Skipped", "reason": "Already in Zoho.", "response_code": 200}
 	who = _ensure_person(zoho, booking, settings)
 	record = _event_record(booking, who, _event_description(booking, _event_title(booking)))
 	zoho.require_fields("Events", [k for k in record if k != SE_MODULE])
@@ -407,9 +407,9 @@ def _update(zoho: ZohoCrm, booking, settings: dict, ext: dict) -> dict:
 def _cancel(zoho: ZohoCrm, booking, settings: dict, ext: dict) -> dict:
 	event_id = ext.get("zoho_event_id")
 	if not event_id:
-		return {"status": "Skipped", "reason": "nothing was sent to Zoho for this booking"}
+		return {"status": "Skipped", "reason": "Nothing was sent to Zoho for this booking."}
 	if settings["cancel_action"] != "Mark cancelled":
-		return {"status": "Skipped", "reason": "CRM setting: do nothing on cancel"}
+		return {"status": "Skipped", "reason": "The CRM setting says to do nothing on cancel."}
 	title = f"{CANCELLED_PREFIX}{_event_title(booking)} with {booking.invitee_name}"[:250]
 	reason = (booking.get("cancel_reason") or "").strip()
 	record = {

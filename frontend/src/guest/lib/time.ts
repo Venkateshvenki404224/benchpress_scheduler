@@ -44,8 +44,21 @@ export function groupByLocalDate(slots: Slot[], tz: string): Record<string, Slot
   return out;
 }
 
+// T-51 (finish review, booking 5): one spelling of time across the product. The mails write "9:00 am" and "09:00"
+// (notify/mail.py _fmt_time), so the guest pages do too: the day period in lower case, a no-break space before it so
+// a time never wraps, and two-digit hours on the 24 hour clock.
+const timeFmtCache = new Map<string, Intl.DateTimeFormat>();
 export function formatTime(iso: string, tz: string, hour12 = true): string {
-  return new Intl.DateTimeFormat("en", {
-    timeZone: tz, hour: "numeric", minute: "2-digit", hour12,
-  }).format(new Date(iso));
+  const key = `${tz}|${hour12 ? 12 : 24}`;
+  let f = timeFmtCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en", {
+      timeZone: tz, hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", hourCycle: hour12 ? "h12" : "h23",
+    });
+    timeFmtCache.set(key, f);
+  }
+  return f
+    .formatToParts(new Date(iso))
+    .map((p) => (p.type === "dayPeriod" ? p.value.toLowerCase() : p.type === "literal" && /^\s+$/.test(p.value) ? "\u00a0" : p.value))
+    .join("");
 }

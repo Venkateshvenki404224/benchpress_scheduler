@@ -3,10 +3,20 @@
 // is sent to /forbidden (the server refuses the data anyway).
 //
 // fe2 replaces the four imports marked "fe2" with its own pages (T-35, T-36); that is additive and logged.
-import { createRouter, createWebHistory } from 'vue-router'
-import { isAdmin } from '@/stores/session'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { isAdmin, isSystemManager, session } from '@/stores/session'
 import { pageTitleFor } from '@/stores/branding'
 import { __ } from '@/i18n'
+import { SETTINGS_SECTIONS, settingsSection, type SettingsSection } from '@/lib/settings'
+
+// Settings (owner, 11 Dec 2026): Profile, Workspace, Branding, People, Integrations and the Activity log open in the
+// Settings dialog (`?settings=<key>`, components/shell/SettingsDialog.vue) over the screen behind. Their old
+// addresses redirect to the dialog over the Dashboard, keeping any query (the Activity log's status filter, the
+// provider sign-in's oauth/gmail flags). An admin-only section is /forbidden for anyone else (checked below).
+const settingsRedirect = (s: SettingsSection): RouteRecordRaw => ({
+  path: s.path,
+  redirect: (to) => ({ path: '/', query: { ...to.query, settings: s.key } }),
+})
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -35,16 +45,7 @@ export const router = createRouter({
     { path: '/reports', component: () => import('./pages/host/Reports.vue'), meta: { section: 'reports', title: 'Reports' } },
     { path: '/teams', component: () => import('./pages/host/Teams.vue'), meta: { section: 'teams', title: 'Teams' } },
     { path: '/teams/:name', component: () => import('./pages/host/TeamDetail.vue'), meta: { section: 'teams', title: 'Team' } },
-    // fe2 (T-35)
-    { path: '/people', component: () => import('./pages/host/People.vue'), meta: { section: 'people', title: 'People', admin: true } },
-    { path: '/integrations', component: () => import('./pages/host/Integrations.vue'), meta: { section: 'integrations', title: 'Integrations' } },
-    // fe2 (T-35)
-    { path: '/integrations/log', component: () => import('./pages/host/IntegrationLog.vue'), meta: { section: 'integrations', title: 'Activity log', admin: true } },
-    { path: '/settings', component: () => import('./pages/host/Settings.vue'), meta: { section: 'settings', title: 'Settings' } },
-    // fe2 (T-36)
-    { path: '/branding', component: () => import('./pages/host/Branding.vue'), meta: { section: 'branding', title: 'Branding', admin: true } },
-    // fe2 (T-36)
-    { path: '/workspace', component: () => import('./pages/host/Workspace.vue'), meta: { section: 'workspace', title: 'Workspace', admin: true } },
+    ...SETTINGS_SECTIONS.map(settingsRedirect),
     { path: '/forbidden', component: () => import('./components/common/ForbiddenPage.vue'), meta: { title: 'Not allowed' } },
     { path: '/:pathMatch(.*)*', component: () => import('./components/common/NotFoundPage.vue'), meta: { title: 'Page not found' } },
   ],
@@ -53,9 +54,19 @@ export const router = createRouter({
 
 router.beforeEach((to) => {
   if (to.meta.admin && !isAdmin()) return { path: '/forbidden', replace: true }
+  // Availability is for people who take bookings: an admin without a host profile goes to the dashboard instead.
+  if (to.path === '/availability' && !session.host) return { path: '/', replace: true }
+  if (to.query.settings !== undefined) {
+    const s = settingsSection(to.query.settings)
+    if (s?.admin && !isAdmin()) return { path: '/forbidden', replace: true }
+    if (s?.staff && !isSystemManager()) return { path: '/forbidden', replace: true }
+    // An unknown section opens Profile.
+    if (!s) return { path: to.path, query: { ...to.query, settings: 'profile' }, replace: true }
+  }
   return true
 })
 
 router.afterEach((to) => {
-  document.title = pageTitleFor(to.meta.title ? __(to.meta.title) : '')
+  const s = settingsSection(to.query.settings)
+  document.title = pageTitleFor(s ? __(s.label) : to.meta.title ? __(to.meta.title) : '')
 })

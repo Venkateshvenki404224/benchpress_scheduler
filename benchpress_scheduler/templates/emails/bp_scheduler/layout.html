@@ -1,0 +1,185 @@
+{#- The one layout of every Benchpress Scheduler mail (T-21; look and words: docs/ui-redesign/44-ux-spec.md §8).
+    Each templates/emails/bp_scheduler_<kind>.html extends it through this app-prefixed path and fills the blocks.
+    Content order (EML-04): heading, people line, time well, button, where and who rows, calendar file line,
+    manage sentence, footer. A part with nothing to say is left out. Light only, table based, 600 px at most.
+    Colours: `tok` (notify/tokens.py) and the tenant `brand` only; no colour is written here. The style block and the
+    classic Outlook head (96 DPI, Arial) are m.styles in macros.html; the card sits in a 600 px ghost table for classic
+    Outlook (EML-07). The card is a paper-2 ground with no border and no radius at any width: the time well is the
+    mail's one box (DESIGN.md, finding email 3, T-53).
+    Frappe's Jinja does not autoescape and prints a missing name as text: every variable is escaped with |e,
+    every optional one is guarded. Never |safe. Block texts are written by the kind templates, already escaped. -#}
+{%- import "benchpress_scheduler/templates/emails/bp_scheduler/macros.html" as m -%}
+{%- set t = tok -%}
+{%- set is_host = (audience == 'host') -%}
+{%- set fill = brand.primary_color or t['accent'] -%}
+{%- set fill_text = brand.button_text_color or t['accent-ink'] -%}
+{#- The two font stacks of the mail (ux spec §8.1): no web font is loaded; classic Outlook gets Arial. -#}
+{%- set font = "'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" -%}
+{%- set outlook_font = "Arial, sans-serif" -%}
+{#- The preheader (EML-10): under 90 characters, cut at 89 on a word boundary; the spacer after it keeps clients
+    from filling the preview with the body text. -#}
+{%- set preheader = self.preheader()|trim|truncate(89, False, '', 0) -%}
+{%- set people = self.people()|trim -%}
+{%- set body = self.body()|trim -%}
+{%- set well = self.well()|trim -%}
+{#- The kind template names its button (join, booking, book_again, integrations); the URL comes from the context. -#}
+{%- set button = self.button()|trim -%}
+{%- set button_url = {'join': (booking.join_url if booking else ''), 'booking': (booking_url or ''), 'book_again': (book_again_url or ''), 'integrations': (integrations_url or '')}.get(button) or '' -%}
+{%- set button_label = self.button_label()|trim -%}
+{%- set after_button = self.after_button()|trim -%}
+{%- set rows = self.rows()|trim -%}
+{%- set calendar_line = self.calendar_line()|trim -%}
+{%- set manage = self.manage()|trim -%}
+<!DOCTYPE html>
+<html lang="{{ (lang or 'en')|e }}" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>{% if subject %}{{ subject|e }}{% else %}{{ self.heading()|trim }}{% endif %}</title>
+{{ m.styles(t, brand, fill, fill_text, outlook_font) }}
+</head>
+<body style="margin:0;padding:0;background-color:{{ t['paper']|e }};">
+{%- if preheader %}
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:{{ t['paper']|e }};">{{ preheader }}{% for _ in range(40) %}&#847;&zwnj;&nbsp;{% endfor %}</div>
+{%- endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:{{ t['paper']|e }};">
+<tr><td align="center" class="bp-page" style="padding:24px 12px;">
+<!--[if mso]><table role="presentation" align="center" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td width="600"><![endif]-->
+<table role="presentation" class="bp-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:{{ t['paper-2']|e }};font-family:{{ font|e }};color:{{ t['ink']|e }};">
+  <tr><td class="bp-pad" style="padding:32px 32px 0 32px;">
+    {%- if brand.logo_url %}
+    {{ m.logo(brand, t) }}
+    {%- else %}
+    <p style="margin:0;font-size:18px;line-height:26px;font-weight:600;color:{{ t['ink']|e }};">{{ brand.name|e }}</p>
+    {%- endif %}
+  </td></tr>
+  <tr><td class="bp-pad" style="padding:24px 32px 0 32px;">
+    <h1 style="margin:0;font-family:{{ font|e }};font-size:24px;line-height:32px;font-weight:600;color:{{ t['ink']|e }};">{{ self.heading()|trim }}</h1>
+    {%- if people %}
+    <p style="margin:8px 0 0 0;font-size:16px;line-height:24px;color:{{ t['ink']|e }};">{{ people }}</p>
+    {%- endif %}
+    {{- body }}
+  </td></tr>
+  {%- if well %}
+  <tr><td class="bp-pad" style="padding:24px 32px 0 32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:{{ t['sunk']|e }};border-radius:8px;">
+      <tr><td style="padding:16px;">{{ well }}</td></tr>
+    </table>
+  </td></tr>
+  {%- endif %}
+  {%- if button_url and button_label %}
+  <tr><td class="bp-pad" style="padding:24px 32px 0 32px;">
+    {{ m.button(button_url, button_label, fill, fill_text, font) }}
+    <p class="bp-url" style="margin:12px 0 0 0;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">If the button does not work, open this address: {{ m.link(button_url, button_url, t, true) }}</p>
+  </td></tr>
+  {%- endif %}
+  {%- if after_button %}
+  <tr><td class="bp-pad" style="padding:12px 32px 0 32px;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">{{ after_button }}</td></tr>
+  {%- endif %}
+  {%- if rows %}
+  <tr><td class="bp-pad" style="padding:24px 32px 0 32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;">{{ rows }}</table>
+  </td></tr>
+  {%- endif %}
+  {%- if calendar_line %}
+  <tr><td class="bp-pad" style="padding:16px 32px 0 32px;">
+    <p style="margin:0;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">{{ calendar_line }}</p>
+  </td></tr>
+  {%- endif %}
+  {%- if manage %}
+  <tr><td class="bp-pad" style="padding:16px 32px 0 32px;">
+    <p style="margin:0;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">{{ manage }}</p>
+  </td></tr>
+  {%- endif %}
+  <tr><td class="bp-pad" style="padding:24px 32px 32px 32px;">
+    <div style="border-top:1px solid {{ t['line']|e }};padding-top:24px;font-size:13px;line-height:20px;color:{{ t['ink-2']|e }};">
+      {%- if brand.footer_text %}
+      <p style="margin:0;">{{ brand.footer_text|e }}</p>
+      {%- endif %}
+      <p style="margin:0;">Sent by {{ brand.name|e }}.</p>
+      {%- if brand.show_powered_by %}
+      <p style="margin:0;">Powered by Benchpress Scheduler</p>
+      {%- endif %}
+    </div>
+  </td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+</table>
+</body>
+</html>
+{#- ---------------------------------------------------------------- blocks the kind templates fill -#}
+{%- if false -%}
+{%- block preheader %}{% endblock -%}
+{%- block heading %}{% endblock -%}
+{%- block people %}{% endblock -%}
+{%- block body %}{% endblock -%}
+{%- block button %}{% endblock -%}
+{%- block button_label %}{% endblock -%}
+{#- The host link line: under the button when the button is not the booking page. -#}
+{%- block after_button %}
+{%- if is_host and booking_url and button_url != booking_url %}{{ m.link(booking_url, 'Open this booking in Benchpress Scheduler', t) }}{% endif %}
+{%- endblock -%}
+{#- The time well: status line, day line, time line with the zone, and on rescheduled the old time struck through.
+    The date is said here and nowhere else in the body. -#}
+{%- block well %}
+{%- set cancelled = (kind == 'cancelled') %}
+{%- set when_color = t['ink-2'] if cancelled else t['ink'] %}
+{%- if pending and not cancelled %}
+<p style="margin:0 0 4px 0;font-size:14px;line-height:20px;font-weight:600;color:{{ t['ink']|e }};">Waiting for confirmation</p>
+{%- elif cancelled %}
+{#- The status line says what happened: a declined or expired request is not a cancelled meeting. -#}
+<p style="margin:0 0 4px 0;font-size:14px;line-height:20px;font-weight:600;color:{{ t['ink']|e }};">{{ (booking.status if booking and booking.status in ('Declined', 'Expired') else 'Cancelled')|e }}</p>
+{%- endif %}
+{%- if day_text %}
+<p style="margin:0;font-size:18px;line-height:26px;font-weight:600;color:{{ when_color|e }};{% if cancelled %}text-decoration:line-through;{% endif %}">{{ day_text|e }}</p>
+{%- endif %}
+{%- if time_text %}
+<p style="margin:0;font-size:16px;line-height:24px;color:{{ when_color|e }};{% if cancelled %}text-decoration:line-through;{% endif %}">{{ time_text|e }}</p>
+{%- endif %}
+{%- if kind == 'rescheduled' and old_when_text %}
+<p style="margin:8px 0 0 0;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">Was: <span style="text-decoration:line-through;">{{ old_when_text|e }}</span></p>
+{%- endif %}
+{%- endblock -%}
+{#- Where and who. The kind template may replace the list (cancelled does). -#}
+{%- block rows %}
+{%- if is_host and invitee %}{{ self.invitee_row() }}{% endif %}
+{{- self.where_row() }}
+{%- if is_host and answers %}{{ self.answers_row() }}{% endif %}
+{%- endblock -%}
+{%- block invitee_row %}
+{%- if invitee and invitee.name %}{% call m.row('Invitee', t) %}{{ invitee.name|e }}{% if invitee.email %}, {{ invitee.email|e }}{% endif %}{% endcall %}{% endif %}
+{%- endblock -%}
+{%- block reason_row %}
+{%- if reason %}{% call m.row('Reason', t) %}{{ reason|e }}{% endcall %}{% endif %}
+{%- endblock -%}
+{%- block answers_row %}
+{%- if answers %}{% call m.row('Answers', t) %}{% for a in answers %}{{ a.label|e }}: {{ a.value|e }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endcall %}{% endif %}
+{%- endblock -%}
+{%- block where_row %}
+{%- if where_text %}{% call m.row('Where', t) %}{{ where_text|e }}
+{%- if link_to_follow %}<br>Link to follow in a separate email.{% endif %}
+{%- if is_host and booking.join_url and button_url != booking.join_url and kind != 'cancelled' %}<br>{{ m.link(booking.join_url, 'Open the video link', t) }}{% endif %}
+{%- endcall %}{% endif %}
+{%- endblock -%}
+{#- The calendar file line (invitee copy, when the .ics is attached). -#}
+{%- block calendar_line %}
+{%- if not is_host and ics_attached %}
+{%- if kind == 'cancelled' %}The cancellation is attached. Open it to remove this meeting from your calendar.
+{%- elif kind == 'rescheduled' %}The updated invite is attached. Open it to update this meeting in your calendar.
+{%- else %}The invite is attached. Open it to add this meeting to your calendar.{% endif %}
+{%- endif %}
+{%- endblock -%}
+{#- The manage sentence (invitee copy, with a manage link, not on cancelled): one sentence, two links that name the
+    two buttons of the booking page. Never in the host copy. -#}
+{%- block manage %}
+{%- if not is_host and manage_token_url and kind != 'cancelled' %}
+{%- if pending %}To change it, use {{ m.link(manage_token_url, 'Reschedule', t) }} or {{ m.link(manage_token_url, 'Cancel request', t) }} on your request page.
+{%- else %}To change it, use {{ m.link(manage_token_url, 'Reschedule', t) }} or {{ m.link(manage_token_url, 'Cancel booking', t) }} on your booking page.{% endif %}
+{%- endif %}
+{%- endblock -%}
+{%- endif -%}

@@ -1,0 +1,13 @@
+{
+  "generated": "2026-12-11T00:00:00.000Z",
+  "budgets_kb": { "guest_booking": { "js": 150, "css": 30 }, "host_dashboard": { "js": 115 } },
+  "before": { "label": "fixture before", "closures": { "guest_booking": { "js_kb": 141.7, "css_kb": 23.4 } } },
+  "previous": null,
+  "closures": {
+    "entry": { "js_kb": 80.0, "css_kb": 20.0 },
+    "guest_booking": { "js_kb": 150.0, "css_kb": 30.0 },
+    "host_dashboard": { "js_kb": 115.0, "css_kb": 20.0 }
+  },
+  "missing_roots": [],
+  "sonner_files": []
+}

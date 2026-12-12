@@ -216,20 +216,20 @@ def run_job(job) -> dict | None:
 
 	name = job.webhook
 	if not name or not frappe.db.exists("Scheduler Webhook", name):
-		return {"status": "Skipped", "reason": "subscription no longer exists"}
+		return {"status": "Skipped", "reason": "The subscription no longer exists."}
 	hook = frappe.get_doc("Scheduler Webhook", name)
 	if not hook.is_active:
-		return {"status": "Skipped", "reason": hook.paused_reason and "subscription is paused" or "subscription is off"}
+		return {"status": "Skipped", "reason": hook.paused_reason and "The subscription is paused." or "The subscription is off."}
 	event = ACTION_EVENT.get(job.action)
 	if not event:
-		return {"status": "Skipped", "reason": "not a webhook event"}
+		return {"status": "Skipped", "reason": "This change is not a webhook event."}
 	if not job.booking or not frappe.db.exists("Scheduler Booking", job.booking):
-		return {"status": "Skipped", "reason": "booking no longer exists"}
+		return {"status": "Skipped", "reason": "The booking no longer exists."}
 	secret = hook.get_password("secret", raise_exception=False)
 	if not secret:
 		raise ProviderError("no_secret", False, "The subscription has no signing secret. Rotate it.")
 
-	delivery_id = _as_dict(job.payload).get("delivery_id") or "evt_" + frappe.generate_hash(length=20)
+	delivery_id = frappe.parse_json(job.payload or "{}").get("delivery_id") or "evt_" + frappe.generate_hash(length=20)
 	booking = frappe.get_doc("Scheduler Booking", job.booking)
 	body = encode(build_payload(booking, event, delivery_id, job.creation))
 	first = (job.attempts or 1) <= 1

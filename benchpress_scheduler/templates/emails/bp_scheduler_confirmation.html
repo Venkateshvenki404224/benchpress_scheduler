@@ -1,0 +1,7 @@
+{#- E-01 Confirmation, invitee and host copy (ux spec §8.2). Layout and context: bp_scheduler/layout.html, README.md. -#}
+{%- extends "benchpress_scheduler/templates/emails/bp_scheduler/layout.html" -%}
+{%- block preheader %}{% if audience == 'host' %}{{ (invitee.name if invitee else '')|e }} booked {{ day_text|e }}{% if start_text %}, {{ start_text|e }}{% endif %}.{% else %}{{ day_text|e }}{% if start_text %}, {{ start_text|e }}{% endif %}.{% if ics_attached %} The invite is attached.{% endif %}{% endif %}{% endblock -%}
+{%- block heading %}{% if audience == 'host' %}New booking{% else %}You are booked{% endif %}{% endblock -%}
+{%- block people %}{% if audience == 'host' %}{{ (invitee.name if invitee else '')|e }} booked {{ booking.event_title|e }}.{% else %}{{ booking.event_title|e }}{% if host_names %} with {{ host_names|e }}{% endif %}.{% endif %}{% endblock -%}
+{%- block button %}{% if audience == 'host' %}booking{% elif booking.join_url %}join{% endif %}{% endblock -%}
+{%- block button_label %}{% if audience == 'host' %}Open booking{% elif booking.join_url %}Join meeting{% endif %}{% endblock -%}

@@ -1,16 +1,20 @@
 <script setup lang="ts">
-// Reports (R-APP-10): KPI tiles with change against the previous equal period, bookings over time, by event type, by
-// host (admins and team managers), busiest hours, CSV export of the same period and filters. Who sees what is decided
-// by the server (api/reports.py); the filters offered here only mirror it. Dates are in the viewer's time zone.
+// Reports (ux spec 44 section 6.5, plan S-07, R-APP-10; page T-34, charts T-44). The range as the subtitle and one
+// note line (zone and the period compared with); a filter row (Period with a custom range, Team, Host, Event type,
+// each only when the viewer may filter by it) with "Export CSV" at its inline end; then the figures row (five
+// figures, each with its change against the previous equal period in words), "Bookings over time" (UiTabs "Per day",
+// "Per week" around the T-44 bar chart), "Busiest times" (the T-44 heatmap) beside "By event type", and "By host" for
+// admins and team leads. Who sees what is decided by the server (api/reports.py); the filters only mirror it. Dates
+// are in the viewer's time zone. The six states go through UiDataState; a failed reload keeps the report on screen
+// and says so above it. No colour literal here: the charts draw from the tokens (T-44), the page uses kit parts only.
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
-import StateMessage from '@/components/common/StateMessage.vue'
 import DateFilter from '@/components/host/DateFilter.vue'
 import BookingsChart, { type SeriesPoint } from '@/components/host/reports/BookingsChart.vue'
 import BreakdownTable, { type BreakdownRow } from '@/components/host/reports/BreakdownTable.vue'
 import Heatmap from '@/components/host/reports/Heatmap.vue'
-import { UiButton, UiEmptyState, UiSelect, UiSkeleton, toast } from '@/components/ui'
+import { UiButton, UiDataState, UiPanel, UiSelect, UiSkeleton, UiTabs, UiVisuallyHidden, stateOf, toast, type UiTab } from '@/components/ui'
 import { api } from '@/api'
 import { __, plural } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
@@ -66,8 +70,10 @@ const periodOptions = computed(() => [
   { label: __('Custom range'), value: 'custom' },
 ])
 const all = (label: string, rows?: Option[]) => [{ label, value: '' }, ...(rows || [])]
+const showTeam = computed(() => !!filters.value && !!filters.value.teams.length && filters.value.scope !== 'host')
 const showHost = computed(() => (filters.value?.scope || report.value?.scope) !== 'host' && !!filters.value?.hosts.length)
 const ready = computed(() => period.value !== 'custom' || (!!dateFrom.value && !!dateTo.value && dateFrom.value <= dateTo.value))
+const filtered = computed(() => !!(eventType.value || team.value || host.value))
 
 function args() {
   return {
@@ -108,40 +114,70 @@ onMounted(() => {
     })
 })
 
-// -- tiles ----------------------------------------------------------------------------------------------
+const empty = computed(() => !!report.value && report.value.kpis.total.value === 0)
+const state = computed(() => stateOf({ loading: loading.value, data: report.value, error: error.value }, () => empty.value))
+
+function clearFilters() {
+  eventType.value = ''
+  team.value = ''
+  host.value = ''
+}
+const emptyAction = computed(() => {
+  if (filtered.value) return { label: __('Clear filters'), run: clearFilters }
+  if (period.value === 'last_90' || period.value === 'this_year') return null
+  return { label: __('Show the last 90 days'), run: () => (period.value = 'last_90') }
+})
+
+// -- figures --------------------------------------------------------------------------------------------------
 
 const nf = new Intl.NumberFormat()
 const pct = (v: number) => (v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0) + '%'
-interface Tile {
+type Trend = 'up' | 'down' | 'flat' | 'new'
+interface Figure {
   key: string
   label: string
-  icon: string
   value: string
   sub?: string
-  delta: { text: string; tone: 'good' | 'bad' | 'flat' }
+  subTestid?: string
+  delta: { text: string; trend: Trend; good: boolean | null }
   testid: string
 }
-function delta(cur: number, prev: number, higherIsBetter: boolean, rate = false): Tile['delta'] {
+// The change in words ("Up 50% vs previous"), so it is never told by colour or an arrow alone.
+function delta(cur: number, prev: number, higherIsBetter: boolean, rate = false): Figure['delta'] {
   if (rate) {
     const pp = Math.round((cur - prev) * 1000) / 10
-    if (!pp) return { text: __('no change'), tone: 'flat' }
-    return { text: `${pp > 0 ? '+' : '−'}${Math.abs(pp)} ${__('pts')}`, tone: pp > 0 === higherIsBetter ? 'good' : 'bad' }
+    if (!pp) return { text: __('No change vs previous'), trend: 'flat', good: null }
+    const amount = plural(Math.abs(pp), '{0} point', '{0} points', nf.format(Math.abs(pp)))
+    return {
+      text: pp > 0 ? __('Up {0} vs previous', [amount]) : __('Down {0} vs previous', [amount]),
+      trend: pp > 0 ? 'up' : 'down',
+      good: pp > 0 === higherIsBetter,
+    }
   }
-  if (cur === prev) return { text: __('no change'), tone: 'flat' }
-  if (!prev) return { text: __('new'), tone: higherIsBetter ? 'good' : 'bad' }
-  const p = Math.round(((cur - prev) / prev) * 100)
-  return { text: `${p > 0 ? '+' : '−'}${Math.abs(p)}%`, tone: p > 0 === higherIsBetter ? 'good' : 'bad' }
+  if (cur === prev) return { text: __('No change vs previous'), trend: 'flat', good: null }
+  if (!prev) return { text: __('New'), trend: 'new', good: null }
+  const p = Math.abs(Math.round(((cur - prev) / prev) * 100)) + '%'
+  return { text: cur > prev ? __('Up {0} vs previous', [p]) : __('Down {0} vs previous', [p]), trend: cur > prev ? 'up' : 'down', good: cur > prev === higherIsBetter }
 }
-const tiles = computed<Tile[]>(() => {
+const figures = computed<Figure[]>(() => {
   const k = report.value?.kpis
   if (!k) return []
   return [
-    { key: 'total', label: __('Bookings'), icon: 'lucide-calendar-check', value: nf.format(k.total.value), delta: delta(k.total.value, k.total.previous, true), testid: 'kpi-total' },
-    { key: 'held', label: __('Meetings held'), icon: 'lucide-circle-check', value: nf.format(k.held.value), delta: delta(k.held.value, k.held.previous, true), testid: 'kpi-held' },
+    // The pending count (its own figure until the redesign, testid kpi-pending kept, plan 8.2.4) is the line under
+    // Bookings, so the row stays at five figures (ux spec 6.5) and the number is still on the page.
+    {
+      key: 'total',
+      label: __('Bookings'),
+      value: nf.format(k.total.value),
+      sub: __('{0} pending', [nf.format(k.pending.value)]),
+      subTestid: 'kpi-pending',
+      delta: delta(k.total.value, k.total.previous, true),
+      testid: 'kpi-total',
+    },
+    { key: 'held', label: __('Meetings held'), value: nf.format(k.held.value), delta: delta(k.held.value, k.held.previous, true), testid: 'kpi-held' },
     {
       key: 'cancelled',
       label: __('Cancelled'),
-      icon: 'lucide-calendar-x',
       value: nf.format(k.cancelled.value),
       sub: __('{0} of bookings', [pct(k.cancel_rate.value)]),
       delta: delta(k.cancel_rate.value, k.cancel_rate.previous, false, true),
@@ -150,36 +186,67 @@ const tiles = computed<Tile[]>(() => {
     {
       key: 'no_show',
       label: __('No-shows'),
-      icon: 'lucide-user-x',
       value: nf.format(k.no_show.value),
       sub: __('{0} of meetings', [pct(k.no_show_rate.value)]),
       delta: delta(k.no_show_rate.value, k.no_show_rate.previous, false, true),
       testid: 'kpi-no-show',
     },
-    { key: 'pending', label: __('Pending'), icon: 'lucide-hourglass', value: nf.format(k.pending.value), delta: delta(k.pending.value, k.pending.previous, true), testid: 'kpi-pending' },
-    { key: 'declined', label: __('Declined or expired'), icon: 'lucide-circle-x', value: nf.format(k.declined.value), delta: delta(k.declined.value, k.declined.previous, false), testid: 'kpi-declined' },
+    { key: 'declined', label: __('Declined or expired'), value: nf.format(k.declined.value), delta: delta(k.declined.value, k.declined.previous, false), testid: 'kpi-declined' },
   ]
 })
-const toneClass = { good: 'text-primary-strong', bad: 'text-[#C2410C] dark:text-[#FF8A3D]', flat: 'text-ink-faint' }
-const toneIcon = { good: 'lucide-trending-up', bad: 'lucide-trending-down', flat: 'lucide-minus' }
+const TREND_ICON: Record<Trend, string> = { up: 'lucide-trending-up', down: 'lucide-trending-down', flat: 'lucide-minus', new: 'lucide-plus' }
+const trendTone = (g: boolean | null) => (g === null ? 'text-ink-2' : g ? 'text-ok' : 'text-danger')
 
-const empty = computed(() => report.value && report.value.kpis.total.value === 0)
+// -- bookings over time ----------------------------------------------------------------------------------------
+
+const grain = ref<'day' | 'week'>('day')
+watch(
+  () => report.value?.grain,
+  (g) => {
+    if (g === 'week') grain.value = 'week'
+  },
+)
+const grainTabs = computed<UiTab[]>(() => [
+  { value: 'day', label: __('Per day'), disabled: report.value?.grain === 'week', disabledReason: __('Pick a shorter period to see each day.') },
+  { value: 'week', label: __('Per week') },
+])
+// Weeks start on Monday, as the server's own weekly series does (api/reports.py).
+function mondayOf(iso: string): string {
+  const d = new Date(iso + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
+  return d.toISOString().slice(0, 10)
+}
+const weekly = computed<SeriesPoint[]>(() => {
+  const r = report.value
+  if (!r) return []
+  if (r.grain === 'week') return r.series
+  const out = new Map<string, SeriesPoint>()
+  for (const s of r.series) {
+    const k = mondayOf(s.date)
+    const w = out.get(k) || { date: k, count: 0, cancelled: 0 }
+    w.count += s.count
+    w.cancelled += s.cancelled
+    out.set(k, w)
+  }
+  return [...out.values()]
+})
+
 const byEvent = computed<BreakdownRow[]>(() => (report.value?.by_event_type || []).map((r) => ({ key: r.event_type, label: r.title, ...r })))
 const byHost = computed<BreakdownRow[]>(() => (report.value?.by_host || []).map((r) => ({ key: r.host, label: r.display_name, ...r })))
 
 const dayFmt = (iso: string, year = false) =>
-  new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).format(new Date(iso + 'T12:00:00Z'))
+  new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).format(new Date(iso + 'T12:00:00Z'))
 const rangeText = computed(() => {
   const p = report.value?.period
-  return p ? `${dayFmt(p.from)} – ${dayFmt(p.to, true)}` : ''
+  return p ? __('{0} to {1}', [dayFmt(p.from), dayFmt(p.to, true)]) : ''
 })
 const compareText = computed(() => {
   const p = report.value?.period
-  return p ? `${dayFmt(p.previous_from)} – ${dayFmt(p.previous_to, true)}` : ''
+  return p ? __('{0} to {1}', [dayFmt(p.previous_from), dayFmt(p.previous_to, true)]) : ''
 })
 const clipped = computed(() => !!report.value && report.value.kpis.total.value > report.value.export_limit)
 
-// -- export -----------------------------------------------------------------------------------------------
+// -- export -----------------------------------------------------------------------------------------------------
 
 async function exportCsv() {
   if (exporting.value || !ready.value) return
@@ -192,7 +259,7 @@ async function exportCsv() {
       try {
         msg = JSON.parse(JSON.parse((await res.json())._server_messages || '[]')[0]).message
       } catch {
-        // generic message below
+        // the plain message below
       }
       throw new Error(msg || __('The export could not be created. Try again.'))
     }
@@ -205,7 +272,7 @@ async function exportCsv() {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
-    toast.success(__('Export downloaded'))
+    // No success toast: the browser shows its own download (ux spec 44 section 10, row 25).
   } catch (e) {
     toast.error(errorMessage(e))
   } finally {
@@ -215,99 +282,121 @@ async function exportCsv() {
 </script>
 
 <template>
-  <PageHeader :title="__('Reports')" :subtitle="rangeText">
-    <template #actions>
-      <UiButton variant="outline" icon="lucide-download" :loading="exporting" :disabled="!ready || !report || !!empty" data-testid="export-csv" @click="exportCsv">
-        {{ __('Export CSV') }}
-      </UiButton>
-    </template>
-  </PageHeader>
+  <PageHeader :title="__('Reports')" :subtitle="rangeText || undefined" />
+  <p v-if="report" class="-mt-4 mb-6 text-sm text-ink-2" data-testid="report-note">
+    {{ __('Dates are in {0}. Changes compare with {1}.', [report.period.zone, compareText]) }}
+    <template v-if="clipped">{{ ' ' + plural(report.export_limit, 'The CSV export holds the first {0} booking.', 'The CSV export holds the first {0} bookings.', nf.format(report.export_limit)) }}</template>
+  </p>
 
-  <div class="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap" data-testid="report-filters">
-    <div class="col-span-2 sm:w-44">
+  <div class="mb-8 flex flex-wrap items-end gap-x-4 gap-y-3" data-testid="report-filters">
+    <div class="w-full sm:w-48">
       <UiSelect v-model="period" :label="__('Period')" :options="periodOptions" data-testid="filter-period" />
     </div>
     <template v-if="period === 'custom'">
       <DateFilter v-model="dateFrom" :label="__('From')" />
       <DateFilter v-model="dateTo" :label="__('To')" />
     </template>
-    <div v-if="filters?.event_types.length" class="sm:w-52">
-      <UiSelect v-model="eventType" :label="__('Event type')" :options="all(__('All event types'), filters.event_types)" data-testid="filter-event-type" />
+    <div v-if="showTeam" class="w-full sm:w-48">
+      <UiSelect v-model="team" :label="__('Team')" :options="all(__('All teams'), filters?.teams)" data-testid="filter-team" />
     </div>
-    <div v-if="filters && filters.teams.length && filters.scope !== 'host'" class="sm:w-48">
-      <UiSelect v-model="team" :label="__('Team')" :options="all(__('All teams'), filters.teams)" data-testid="filter-team" />
-    </div>
-    <div v-if="showHost" class="sm:w-48">
+    <div v-if="showHost" class="w-full sm:w-48">
       <UiSelect v-model="host" :label="__('Host')" :options="all(__('All hosts'), filters?.hosts)" data-testid="filter-host" />
     </div>
+    <div v-if="filters?.event_types.length" class="w-full sm:w-52">
+      <UiSelect v-model="eventType" :label="__('Event type')" :options="all(__('All event types'), filters.event_types)" data-testid="filter-event-type" />
+    </div>
+    <UiButton
+      class="sm:ms-auto"
+      icon="lucide-download"
+      :loading="exporting"
+      :loading-text="__('Exporting')"
+      :disabled="!ready || !report || empty"
+      :label="__('Export CSV')"
+      data-testid="export-csv"
+      @click="exportCsv"
+    />
   </div>
 
-  <p v-if="!ready" class="panel p-5 text-sm text-ink-muted" data-testid="report-pick-dates">{{ __('Pick a start and an end date to see the report.') }}</p>
+  <p v-if="!ready" class="text-sm text-ink-2" data-testid="report-pick-dates">{{ __('Pick a start and an end date to see the report.') }}</p>
 
-  <div v-else-if="loading && !report" class="grid gap-4" data-testid="report-loading" aria-busy="true">
-    <div class="grid gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      <div v-for="i in 6" :key="i" class="skeleton h-[104px] rounded-md"></div>
-    </div>
-    <UiSkeleton :rows="1" height="h-[300px]" :delay="0" />
-  </div>
-  <StateMessage v-else-if="error && !report" state="error" :error="error" data-testid="report-error" @retry="load" />
-
-  <div v-else-if="report" class="grid grid-cols-1 gap-4" :class="loading ? 'opacity-60 transition-opacity' : ''" data-testid="report" :aria-busy="loading">
-    <StateMessage v-if="error" state="error" :error="error" data-testid="report-error" @retry="load" />
-
-    <div class="grid gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" data-testid="kpis">
-      <div v-for="t in tiles" :key="t.key" class="panel flex min-w-0 flex-col gap-1 p-4" :data-testid="t.testid">
-        <p class="flex items-center gap-2 text-xs font-semibold text-ink-muted">
-          <span class="size-4 text-ink-faint" :class="t.icon" aria-hidden="true"></span>{{ t.label }}
-        </p>
-        <p class="text-[28px] font-bold leading-9 tabular-nums text-ink" data-testid="kpi-value">{{ t.value }}</p>
-        <p v-if="t.sub" class="text-xs text-ink-muted">{{ t.sub }}</p>
-        <p class="mt-auto flex items-center gap-1 whitespace-nowrap pt-1 text-xs font-semibold" :class="toneClass[t.delta.tone]" data-testid="kpi-delta">
-          <span class="size-3.5" :class="toneIcon[t.delta.tone]" aria-hidden="true"></span>{{ t.delta.text }}
-          <span class="whitespace-nowrap font-normal text-ink-faint">{{ __('vs previous') }}</span>
-        </p>
-      </div>
-    </div>
-
-    <UiEmptyState v-if="empty" icon="lucide-chart-column" :title="__('No bookings in this period')" :panel="true" class="!mt-4 !max-w-lg" data-testid="report-empty">
-      {{ __('Try a longer period or clear the filters. Bookings appear here as soon as someone books.') }}
-    </UiEmptyState>
-
-    <template v-else>
-      <section class="panel min-w-0" :aria-label="__('Bookings over time')" data-testid="chart-panel">
-        <div class="panel-header">
-          <h2 class="panel-title">{{ __('Bookings over time') }}</h2>
-          <div class="flex items-center gap-4 text-xs text-ink-muted">
-            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-[#0F8C80]"></span>{{ report.grain === 'week' ? __('Per week') : __('Per day') }}</span>
-            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-[#FF8A3D]"></span>{{ __('Cancelled') }}</span>
-          </div>
+  <UiDataState
+    v-else
+    :state="state"
+    :label="__('The report')"
+    :forbidden-text="__('Your role cannot see reports. Ask a Scheduler admin in your workspace for access.')"
+    data-testid="report-state"
+    @retry="load"
+  >
+    <template #loading>
+      <UiVisuallyHidden>{{ __('Loading {0}', [__('Reports')]) }}</UiVisuallyHidden>
+      <div class="grid gap-8" aria-hidden="true" data-testid="report-loading">
+        <div class="grid grid-cols-2 gap-6 sm:grid-cols-5"><UiSkeleton v-for="i in 5" :key="i" :rows="1" height="h-16" :delay="1000" :announce="false" /></div>
+        <UiSkeleton :rows="1" height="h-72" :delay="1000" :announce="false" />
+        <div class="grid gap-6 xl:grid-cols-2">
+          <UiSkeleton :rows="1" height="h-56" :delay="1000" :announce="false" />
+          <UiSkeleton :rows="1" height="h-56" :delay="1000" :announce="false" />
         </div>
-        <div class="panel-body"><BookingsChart :series="report.series" :grain="report.grain" /></div>
-      </section>
-
-      <div class="grid grid-cols-1 items-start gap-4" :class="report.by_host.length ? 'xl:grid-cols-2' : ''">
-        <section class="panel min-w-0" :aria-label="__('By event type')" data-testid="by-event-type">
-          <div class="panel-header"><h2 class="panel-title">{{ __('By event type') }}</h2></div>
-          <BreakdownTable :rows="byEvent" :first-column="__('Event type')" testid="event-table" />
-        </section>
-        <section v-if="report.by_host.length" class="panel min-w-0" :aria-label="__('By host')" data-testid="by-host">
-          <div class="panel-header"><h2 class="panel-title">{{ __('By host') }}</h2></div>
-          <BreakdownTable :rows="byHost" :first-column="__('Host')" testid="host-table" />
-        </section>
       </div>
-
-      <section class="panel min-w-0" :aria-label="__('Busiest times')" data-testid="busiest">
-        <div class="panel-header">
-          <h2 class="panel-title">{{ __('Busiest days and hours') }}</h2>
-          <span class="text-xs text-ink-muted">{{ __('Darker means more bookings') }}</span>
-        </div>
-        <div class="panel-body"><Heatmap :grid="report.heatmap" /></div>
-      </section>
-
-      <p class="text-xs text-ink-faint" data-testid="report-note">
-        {{ __('Dates are in {0}. Changes compare with {1}.', [report.period.zone, compareText]) }}
-        <template v-if="clipped">{{ ' ' + plural(report.export_limit, 'The CSV export holds the first {0} booking.', 'The CSV export holds the first {0} bookings.', nf.format(report.export_limit)) }}</template>
-      </p>
     </template>
-  </div>
+
+    <template #error>
+      <div role="alert" class="max-w-[30rem] py-2" data-testid="report-error">
+        <h2 class="text-md font-semibold text-ink">{{ __('The report did not load') }}</h2>
+        <!-- M10 (CEO-R, T-51): this state is a server failure; a lost connection is the offline state. -->
+        <p class="mt-1 text-sm text-ink-2">{{ __('The server ran into a problem. Trying again may help.') }}</p>
+        <UiButton class="mt-4" :label="__('Try again')" data-testid="report-retry" @click="load" />
+      </div>
+    </template>
+
+    <template #empty>
+      <div class="max-w-[30rem] py-2" data-testid="report-empty">
+        <h2 class="text-md font-semibold text-ink">{{ __('No bookings in this period') }}</h2>
+        <p class="mt-1 text-sm text-ink-2">{{ __('Try a longer period or clear the filters. Bookings show here as soon as someone books.') }}</p>
+        <UiButton v-if="emptyAction" class="mt-4" :label="emptyAction.label" data-testid="report-empty-action" @click="emptyAction.run" />
+      </div>
+    </template>
+
+    <div v-if="report" class="grid grid-cols-1 gap-8" :class="loading ? 'opacity-60' : ''" data-testid="report" :aria-busy="loading ? 'true' : undefined">
+      <div v-if="error" role="alert" class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control bg-danger-soft px-4 py-3 text-sm text-ink" data-testid="report-error">
+        <span class="font-medium">{{ __('The report did not load. The figures below are from before.') }}</span>
+        <UiButton size="sm" :label="__('Try again')" @click="load" />
+      </div>
+
+      <dl class="flex flex-wrap gap-x-10 gap-y-6" data-testid="kpis">
+        <div v-for="f in figures" :key="f.key" class="flex min-w-[8.5rem] flex-col" :data-testid="f.testid">
+          <dt class="order-2 text-sm text-ink-2">{{ f.label }}</dt>
+          <dd class="order-1 text-xl font-semibold tabular-nums text-ink" data-testid="kpi-value">{{ f.value }}</dd>
+          <dd v-if="f.sub" class="order-3 text-sm tabular-nums text-ink-2" :data-testid="f.subTestid">{{ f.sub }}</dd>
+          <dd class="order-4 mt-1 flex items-center gap-1.5 text-sm tabular-nums text-ink-2" data-testid="kpi-delta">
+            <span class="size-4 shrink-0" :class="[TREND_ICON[f.delta.trend], trendTone(f.delta.good)]" aria-hidden="true"></span>{{ f.delta.text }}
+          </dd>
+        </div>
+      </dl>
+
+      <UiPanel :title="__('Bookings over time')" data-testid="chart-panel">
+        <UiTabs v-model="grain" :tabs="grainTabs" variant="segmented" :aria-label="__('Bookings over time')">
+          <template #tab-day>
+            <div class="pt-4"><BookingsChart :series="report.series" grain="day" /></div>
+          </template>
+          <template #tab-week>
+            <div class="pt-4"><BookingsChart :series="weekly" grain="week" /></div>
+          </template>
+        </UiTabs>
+      </UiPanel>
+
+      <div class="grid grid-cols-1 items-start gap-6 2xl:grid-cols-2">
+        <UiPanel :title="__('Busiest times')" data-testid="busiest">
+          <!-- T-44: Heatmap draws its own legend (each ramp step with its counts; in dark mode more is lighter, not darker) -->
+          <Heatmap :grid="report.heatmap" />
+        </UiPanel>
+        <UiPanel :title="__('By event type')" data-testid="by-event-type">
+          <BreakdownTable :rows="byEvent" :first-column="__('Event type')" testid="event-table" />
+        </UiPanel>
+      </div>
+
+      <UiPanel v-if="report.by_host.length" :title="__('By host')" data-testid="by-host">
+        <BreakdownTable :rows="byHost" :first-column="__('Host')" testid="host-table" />
+      </UiPanel>
+    </div>
+  </UiDataState>
 </template>

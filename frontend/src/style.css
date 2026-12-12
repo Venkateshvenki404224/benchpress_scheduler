@@ -1,27 +1,21 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · redesign: full · paper: oklch(97.2% 0.006 80) · accent: oklch(50.9% 0.094 176), the tenant's colour · display: IBM Plex Sans · body: IBM Plex Sans
+ * nav: the host shell, kept · signature: the booking page's day and time pick · states: loading, empty, error, permission denied, offline, ready
+ * axes: warm paper/IBM Plex Sans/tenant teal · posture: restrained · contrast: pass · v2.0.0 */
+@import './design/tokens.css';
+@import './design/base.css' layer(base);
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 /*
- * Benchpress Scheduler SPA stylesheet.
+ * Benchpress Scheduler SPA stylesheet (plan 40 D-09, D-15, D-17; 31 section 2.4.1).
  *
- * - vue-sonner's own CSS (the toaster layout; UiToaster styles each toast with our classes).
- * - src/design/care.css: verbatim copy of benchpress-care/design/reskin/theme/care.css (tokens light + dark, Vristo
- *   component classes, the shell). Re-copy it when the designer changes it; put SPA-only rules below, not in that
- *   file. Its font URLs are rewritten to /assets/benchpress_scheduler/fonts/ by vite.config.ts at build time.
- * Fonts are served from app/benchpress_scheduler/public/fonts/ (Nunito, "BC Figures" = Inter variable; OFL files there).
+ * Order matters with Tailwind 3: the stamp and the imports sit above the @tailwind directives; an @import below them
+ * would be dropped without an error.
+ * - design/tokens.css: the design tokens, the only file with literals, and the one face (IBM Plex Sans, served from
+ *   app/benchpress_scheduler/public/fonts/). brand.js overrides the accent group from the tenant's colour.
+ * - design/base.css: the base rules, in Tailwind's base layer (after Preflight, under the utilities).
+ * - Utilities come from src/design/tailwind.theme.js through tailwind.config.js; there is no apply directive and no
+ *   component class here: screens use the src/components/ui kit.
  */
-@import 'vue-sonner/style.css';
-@import './design/care.css';
-
-/* ---------------------------------------------------------------- SPA-only additions */
-
-/* vue-sonner, unstyled toasts (UiToaster): in the collapsed stack the toasts behind the front one are clamped to
- * its height; fade their content so a multi-line toast does not spill out. */
-[data-sonner-toast][data-expanded='false'][data-front='false'] > * {
-  opacity: 0;
-}
-[data-sonner-toast][data-mounted='true'][data-expanded='true'] {
-  height: auto;
-}
-
-@layer components {
-  /* The skip link: visible only on keyboard focus. */
-  .bc-skip { @apply sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-bc-toast focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-bc-focus; }
-}

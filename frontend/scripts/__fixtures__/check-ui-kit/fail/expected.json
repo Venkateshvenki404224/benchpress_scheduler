@@ -1,0 +1,22 @@
+{
+  "_about": "Exact counts check-ui-kit.mjs must report for this fixture (self-test).",
+  "by_rule": {
+    "reka-import": 2,
+    "vue-sonner": 2,
+    "raw-element": 9,
+    "widget-role": 2,
+    "tabindex-0": 2,
+    "click-native": 2,
+    "contenteditable": 2,
+    "v-html": 2,
+    "legacy-variant": 3,
+    "kit-no-reka": 1,
+    "kit-no-header": 2,
+    "kit-no-vitest": 1,
+    "kit-no-export": 1,
+    "kit-no-readme": 1,
+    "exceptions-drift": 2,
+    "reka-lock": 3
+  },
+  "legacy_variants": 3
+}

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-// Location tab. Jitsi works with no setup. Google Meet and Zoho Meeting stay disabled ("Connect first") until the
-// server says the caller can use them (integrations.get_location_options); a tooltip names where to connect.
+// Location tab (44-ux-spec.md section 6.2). Jitsi works with no setup. Google Meet and Zoho Meeting stay off
+// ("Connect first") until the server says the caller can use them (integrations.get_location_options). While the
+// workspace waits for a Scheduler admin to add the Google or Zoho keys (host.get_setup_state `calendar_keys`), they
+// say so instead, without naming anyone (section 3.6, D-30). A link opens Integrations.
+import { settingsTo } from '@/lib/settingsLink'
 import { __ } from '@/i18n'
 import { computed } from 'vue'
-import { UiInput, UiRadioGroup, UiSelect } from '@/components/ui'
+import { UiInput, UiLink, UiRadioGroup, UiSelect } from '@/components/ui'
+import { isWaitingOn } from '@/stores/setup'
 import { isProviderLocation, needsValue, type EventTypeForm, type FieldErrors, type LocationType } from './model'
 
 export interface LocationOption {
@@ -15,14 +19,15 @@ const props = defineProps<{ form: EventTypeForm; errors: FieldErrors; options: L
 
 const META: Record<LocationType, { label: string; help: string; icon: string; provider?: string }> = {
   Jitsi: { label: __('Jitsi video'), help: __('No setup needed.'), icon: 'lucide-video' },
-  'Custom link': { label: __('Custom link'), help: __('Paste a link to any meeting room.'), icon: 'lucide-link' },
-  Phone: { label: __('Phone call'), help: __('You or the invitee calls.'), icon: 'lucide-phone' },
-  'In person': { label: __('In person'), help: __('Meet at an address.'), icon: 'lucide-map-pin' },
   'Google Meet': { label: __('Google Meet'), help: __('A Meet link is added to each booking.'), icon: 'lucide-video', provider: 'Google' },
   'Zoho Meeting': { label: __('Zoho Meeting'), help: __('A Zoho Meeting link is added to each booking.'), icon: 'lucide-video', provider: 'Zoho' },
+  'In person': { label: __('In person'), help: __('Meet at an address.'), icon: 'lucide-map-pin' },
+  Phone: { label: __('Phone call'), help: __('You or the invitee calls.'), icon: 'lucide-phone' },
+  'Custom link': { label: __('Custom link'), help: __('Paste a link to any meeting room.'), icon: 'lucide-link' },
 }
-const ORDER: LocationType[] = ['Jitsi', 'Custom link', 'Phone', 'In person', 'Google Meet', 'Zoho Meeting']
+const ORDER: LocationType[] = ['Jitsi', 'Google Meet', 'Zoho Meeting', 'In person', 'Phone', 'Custom link']
 
+const waitingKeys = computed(() => isWaitingOn('calendar_keys'))
 function selectable(t: LocationType): boolean {
   if (!isProviderLocation(t)) return true
   return !!props.options.find((o) => o.type === t)?.selectable
@@ -31,13 +36,18 @@ const radio = computed(() =>
   ORDER.map((t) => {
     const ok = selectable(t)
     const m = META[t]
+    const waiting = !ok && waitingKeys.value
     return {
       value: t,
       label: m.label,
-      help: ok ? m.help : __('Connect first.'),
+      help: ok
+        ? m.help
+        : waiting
+          ? __('Connect first. Waiting for a Scheduler admin in your workspace to add the {0} keys.', [m.provider || ''])
+          : __('Connect first.'),
       icon: m.icon,
       disabled: !ok,
-      disabledReason: ok ? undefined : __('Connect {0} on the Integrations page to use this.', [m.provider || '']),
+      disabledReason: ok ? undefined : waiting ? undefined : __('Connect {0} on the Integrations page to use this.', [m.provider || '']),
     }
   }),
 )
@@ -51,7 +61,7 @@ const fallbackOptions = [
 </script>
 
 <template>
-  <div class="grid gap-5" data-testid="tab-location">
+  <div class="flex flex-col gap-6" data-testid="tab-location">
     <UiRadioGroup
       :model-value="form.location_type"
       :options="radio"
@@ -61,16 +71,17 @@ const fallbackOptions = [
       data-testid="f-location"
       @update:model-value="(v: string) => (form.location_type = v as LocationType)"
     />
-    <p v-if="optionsError" class="text-sm text-ink-muted" role="status">{{ __('Could not check your connections. Google Meet and Zoho Meeting stay off for now.') }}</p>
-    <p v-if="anyBlocked" class="text-sm text-ink-muted" data-testid="connect-note">
+    <p v-if="optionsError" class="text-sm text-ink-2" role="status">{{ __('Could not check your connections. Google Meet and Zoho Meeting stay off for now.') }}</p>
+    <p v-if="anyBlocked && !waitingKeys" class="text-sm text-ink-2" data-testid="connect-note">
       {{ __('Google Meet and Zoho Meeting need a connection.') }}
-      <RouterLink to="/integrations" class="font-semibold text-primary hover:underline">{{ __('Open Integrations') }}</RouterLink>
+      <UiLink :to="settingsTo('integrations')">{{ __('Open Integrations') }}</UiLink>
     </p>
 
     <UiInput
       v-if="needsValue(form.location_type)"
       v-model="form.location_value"
       :label="valueLabel"
+      name="location_value"
       :placeholder="valuePlaceholder"
       :error="errors.location_value"
       maxlength="500"

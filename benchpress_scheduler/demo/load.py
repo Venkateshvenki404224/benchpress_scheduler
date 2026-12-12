@@ -3,8 +3,18 @@
     bench --site <site> execute benchpress_scheduler.demo.load.run
     bench --site <site> execute benchpress_scheduler.demo.load.remove
     bench --site <site> execute benchpress_scheduler.demo.load.reset            (kwargs: with_branding)
+    bench --site <site> execute benchpress_scheduler.demo.load.default_branding  (story state, T-20)
+    bench --site <site> execute benchpress_scheduler.demo.load.first_run         (first-run state, T-20)
 
-`reset` is also the whitelisted method behind the Reset button (POST, System Manager only).
+`reset` is also the whitelisted method behind the Reset button (POST, System Manager only). `default_branding` and
+`first_run` are command-line only (not whitelisted). `reset` also deletes the story invites (data.STORY_INVITES,
+users and host rows) and stamps `last_login` of the four core users; a Branding nobody named comes back as the demo brand (Benchpress).
+"Support call" has the optional question `product` and the assignment rule "Hardware questions" (data.ASSIGNMENT_RULES,
+assignment rules plan §7); a wipe deletes every rule that lists a demo event type or host, so both Round Robin
+pointers start empty after each reset.
+The demo workspace zone (Scheduler Settings.default_timezone) is the admin's, Asia/Kolkata (data.DEMO_ZONE): a load
+sets it and keeps the zone it replaced in this site's config (data.ZONE_BEFORE_KEY); `remove` and a failed load put
+that zone back.
 The loader works on the site it is run on and never names another. It refuses to run unless this site's config
 has `scheduler_allow_demo` (developer mode alone is not enough: it is often set for the whole bench). From a web
 request it also needs `scheduler_demo_mode`, which only a demo load sets, so a reset never runs on a real site.
@@ -105,6 +115,84 @@ def _edit_site_config(set_keys: dict | None = None, drop_keys: tuple = ()) -> No
 		json.dump(conf, fh, indent=1, sort_keys=True)
 
 
+# ------------------------------------------------------------------------------------------ workspace zone
+def _workspace_zone() -> str | None:
+	return frappe.db.get_single_value("Scheduler Settings", "default_timezone")
+
+
+def _write_workspace_zone(zone: str | None) -> None:
+	frappe.db.set_single_value("Scheduler Settings", "default_timezone", zone or None)
+	frappe.clear_document_cache("Scheduler Settings", "Scheduler Settings")
+
+
+def _set_demo_zone() -> None:
+	"""DR2-01: the demo workspace speaks the admin's zone (data.DEMO_ZONE), so a rule's days are judged in India time
+	and the rule page names the same zone as Bookings and the Dashboard. The zone it replaced is kept in this site's
+	config (data.ZONE_BEFORE_KEY) the first time only, so a reload never records the demo's own zone as "before"."""
+	if D.ZONE_BEFORE_KEY not in frappe.local.conf:
+		_edit_site_config({D.ZONE_BEFORE_KEY: _workspace_zone() or ""})
+	if _workspace_zone() != D.DEMO_ZONE:
+		_write_workspace_zone(D.DEMO_ZONE)
+
+
+def _restore_zone() -> None:
+	"""Put back the workspace zone the demo replaced (remove, failed load). The caller drops data.ZONE_BEFORE_KEY."""
+	if D.ZONE_BEFORE_KEY in frappe.local.conf:
+		_write_workspace_zone(frappe.local.conf.get(D.ZONE_BEFORE_KEY))
+
+
+# ------------------------------------------------------------------------------------------ mail catcher
+def _mail_catcher() -> dict | None:
+	"""A local mail catcher for development, from this site's config, for example Mailpit:
+
+	    bench --site <site> set-config -p scheduler_mail_catcher '{"host": "mailpit.benchpress.internal", "port": 1025}'
+
+	With it, the demo sends mail for real, but only to the catcher: the "Demo outbox" account points at it with no
+	SMTP login and `mute_emails` is 0, so every booking email can be read and checked in the catcher's inbox. Without
+	it the demo mutes mail as before. A demo site only (the loaders call _guard first)."""
+	raw = frappe.conf.get("scheduler_mail_catcher")
+	if isinstance(raw, str):
+		try:
+			raw = json.loads(raw)
+		except ValueError:
+			return None
+	if not isinstance(raw, dict) or not str(raw.get("host") or "").strip():
+		return None
+	return {"host": str(raw["host"]).strip(), "port": cint(raw.get("port")) or 1025}
+
+
+def _outbox_smtp() -> dict:
+	c = _mail_catcher()
+	if c:
+		return {"smtp_server": c["host"], "smtp_port": c["port"], "no_smtp_authentication": 1, "use_tls": 0, "use_ssl": 0}
+	return {"smtp_server": "localhost", "smtp_port": 25, "no_smtp_authentication": 0, "use_tls": 0, "use_ssl": 0}
+
+
+def use_mail_catcher() -> dict:
+	"""Apply `scheduler_mail_catcher` now, without a reset: point the "Demo outbox" account at it (or back at the
+	muted default when the key is gone) and set `mute_emails` to match.
+
+	    bench --site <site> execute benchpress_scheduler.demo.load.use_mail_catcher"""
+	_guard()
+	_require_staff()
+	_cli_only("The mail catcher switch")
+	c = _mail_catcher()
+
+	def work():
+		_edit_site_config({"mute_emails": 0 if c else 1})
+		if frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT):
+			for k, v in _outbox_smtp().items():
+				frappe.db.set_value("Email Account", D.OUTBOX_ACCOUNT, k, v, update_modified=False)
+		else:
+			_load_outbox_account()
+		frappe.db.commit()  # nosemgrep
+		return {"catcher": f"{c['host']}:{c['port']}" if c else None, "mute_emails": 0 if c else 1}
+
+	out = _as_administrator(work)
+	print("mail catcher:", out["catcher"] or "off (mail muted)")
+	return out
+
+
 # ------------------------------------------------------------------------------------------------ wipe
 def _app_doctypes() -> list[str]:
 	return frappe.get_all("DocType", filters={"module": "Benchpress Scheduler"}, pluck="name")
@@ -123,22 +211,40 @@ def _ids(doctype: str, filters=None, or_filters=None) -> list[str]:
 	return frappe.get_all(doctype, filters=filters, or_filters=or_filters, pluck="name", ignore_permissions=True)
 
 
-def _demo_scope() -> dict:
-	hosts = _ids("Scheduler Host", or_filters=[["is_demo", "=", 1], ["user", "in", D.USER_EMAILS]])
-	teams = _ids("Scheduler Team", or_filters=[["is_demo", "=", 1], ["slug", "=", D.TEAM["slug"]]])
-	ev_or = [["is_demo", "=", 1]]
-	if hosts:
-		ev_or.append(["host", "in", hosts])
-	if teams:
-		ev_or.append(["team", "in", teams])
-	events = _ids("Scheduler Event Type", or_filters=ev_or)
-	bk_or = [["is_demo", "=", 1], ["invitee_email", "like", f"demo.%@{D.DOMAIN}"]]
-	if events:
-		bk_or.append(["event_type", "in", events])
-	bookings = set(_ids("Scheduler Booking", or_filters=bk_or))
+def _people() -> tuple:
+	"""The addresses the demo owns: the four core users and the story invites (T-20)."""
+	return D.USER_EMAILS + D.STORY_INVITES
+
+
+def _demo_scope(every_host: bool = False) -> dict:
+	"""The rows a wipe removes. `every_host` (first_run): every Scheduler Host, Scheduler Team, event type (each
+	belongs to a host or a team), booking and schedule on the site, their jobs, and the webhooks scoped to a team
+	or an event type (the workspace webhook stays)."""
+	if every_host:
+		hosts = _ids("Scheduler Host")
+		teams = _ids("Scheduler Team")
+		events = _ids("Scheduler Event Type")
+		bookings = set(_ids("Scheduler Booking"))
+	else:
+		hosts = _ids("Scheduler Host", or_filters=[["is_demo", "=", 1], ["user", "in", _people()]])
+		teams = _ids("Scheduler Team", or_filters=[["is_demo", "=", 1], ["slug", "=", D.TEAM["slug"]]])
+		ev_or = [["is_demo", "=", 1]]
+		if hosts:
+			ev_or.append(["host", "in", hosts])
+		if teams:
+			ev_or.append(["team", "in", teams])
+		events = _ids("Scheduler Event Type", or_filters=ev_or)
+		bk_or = [["is_demo", "=", 1], ["invitee_email", "like", f"demo.%@{D.DOMAIN}"]]
+		if events:
+			bk_or.append(["event_type", "in", events])
+		bookings = set(_ids("Scheduler Booking", or_filters=bk_or))
 	if hosts:
 		bookings |= set(frappe.get_all("Scheduler Booking Host", filters={"host": ("in", hosts)}, pluck="parent"))
-	webhooks = _ids("Scheduler Webhook", {"url": ("in", D.WEBHOOK_URLS)})
+	if every_host:  # the workspace webhook stays; only those that point at a team or event type going away
+		wh_or = ([["team", "in", teams]] if teams else []) + ([["event_type", "in", events]] if events else [])
+		webhooks = _ids("Scheduler Webhook", or_filters=wh_or) if wh_or else []
+	else:
+		webhooks = _ids("Scheduler Webhook", {"url": ("in", D.WEBHOOK_URLS)})
 	jobs_or = []
 	if bookings:
 		jobs_or.append(["booking", "in", list(bookings)])
@@ -158,21 +264,41 @@ def _demo_scope() -> dict:
 		"hosts": hosts,
 		"teams": teams,
 		"events": events,
+		"rules": _rules_in_scope(hosts, events, every_host),
 		"bookings": sorted(bookings),
 		"webhooks": webhooks,
 		"jobs": jobs,
-		"schedules": _ids("Scheduler Schedule", or_filters=[["is_demo", "=", 1]] + ([["host", "in", hosts]] if hosts else [])),
-		"connections": _ids("Scheduler Connection", {"user": ("in", D.USER_EMAILS)}),
+		"schedules": _ids("Scheduler Schedule") if every_host else _ids(
+			"Scheduler Schedule", or_filters=[["is_demo", "=", 1]] + ([["host", "in", hosts]] if hosts else [])
+		),
+		"connections": _ids("Scheduler Connection", {"user": ("in", _people())}),
 	}
 
 
-def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
-	"""Remove the demo rows in dependency order. Commits."""
-	s = _demo_scope()
+def _rules_in_scope(hosts: list, events: list, every_host: bool) -> list[str]:
+	"""Assignment rules (plan §7, A-07) that go with the demo: every rule on `first_run` (no host is left), else
+	each rule that lists a demo event type or a demo host, and the demo's own titles (data.ASSIGNMENT_RULES), so a
+	reload never meets a title it cannot reuse. A rule on demo rows only would be left pointing at nothing."""
+	RULE = "Scheduler Assignment Rule"
+	if every_host:
+		return sorted(_ids(RULE))
+	names = set(_ids(RULE, {"title": ("in", [r["title"] for r in D.ASSIGNMENT_RULES])}))
+	for child, field, values in (
+		("Scheduler Assignment Rule Event Type", "event_type", events),
+		("Scheduler Assignment Rule Host", "host", hosts),
+	):
+		if values:
+			names |= set(frappe.get_all(child, filters={"parenttype": RULE, field: ("in", values)}, pluck="parent"))
+	return sorted(names)
+
+
+def _delete_scope(s: dict) -> dict:
+	"""Delete the rows of a `_demo_scope` in dependency order. Does not commit."""
 	n = {}
 	n["jobs"] = _kill("Scheduler Job", s["jobs"])
 	n["connections"] = _kill("Scheduler Connection", s["connections"])
 	n["bookings"] = _kill("Scheduler Booking", s["bookings"])
+	n["assignment_rules"] = _kill("Scheduler Assignment Rule", s["rules"])  # before the event types and hosts they list
 	n["event_types"] = _kill("Scheduler Event Type", s["events"])
 	n["webhooks"] = _kill("Scheduler Webhook", s["webhooks"])
 	n["teams"] = _kill("Scheduler Team", s["teams"])
@@ -180,7 +306,15 @@ def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
 		frappe.db.set_value("Scheduler Host", h, "default_schedule", None, update_modified=False)
 	n["schedules"] = _kill("Scheduler Schedule", s["schedules"])
 	n["hosts"] = _kill("Scheduler Host", s["hosts"])
+	return n
+
+
+def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
+	"""Remove the demo rows in dependency order. Commits. The story invites (T-20) are deleted every time, users
+	included; the four core users only when `delete_users` (remove)."""
+	n = _delete_scope(_demo_scope())
 	n["email_queue"] = _wipe_email_queue()
+	n["story_users"] = _kill("User", [e for e in D.STORY_INVITES if e not in D.USER_EMAILS])
 	if delete_users:  # a reload clears the keys only once it has succeeded (_rebuild)
 		n["provider_keys"] = _clear_provider_keys()
 	if frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT):
@@ -188,6 +322,7 @@ def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
 		n["email_account"] = 1
 	n["users"] = _kill("User", [e for e in D.USER_EMAILS]) if delete_users else 0
 	if delete_users:
+		_restore_zone()
 		_edit_site_config(drop_keys=D.SITE_CONFIG_KEYS)
 		if os.path.exists(D.WEBHOOK_SECRET_FILE):
 			os.remove(D.WEBHOOK_SECRET_FILE)
@@ -244,18 +379,63 @@ def _wipe_email_queue() -> int:
 	return len(queued)
 
 
-def _reset_branding_if_demo() -> None:
+def _is_demo_logo(url) -> bool:
+	return str(url or "").startswith(D.DEMO_LOGO_URL_PREFIXES)
+
+
+def _branding_is_demo(doc) -> bool:
+	"""Demo data, not a person's own: the name is the demo's (Benchpress), or starts with "Demo Co" (the earlier demo
+	name and the one the story types),
+	or nobody named it (empty or the default name) and the logo is a demo asset or an uploaded demo-logo* file.
+	A record a person named otherwise is never touched, whatever its logo."""
+	from benchpress_scheduler.setup.install import BRANDING_DEFAULTS
+
+	name = (doc.organisation_name or "").strip()
+	# exactly the demo name: "Benchpress Scheduler" is the factory default, not demo data
+	if name == D.WORKSPACE_NAME or name.startswith(D.LEGACY_DEMO_NAME_PREFIX):
+		return True
+	return name in ("", BRANDING_DEFAULTS["organisation_name"]) and _is_demo_logo(doc.logo)
+
+
+def _branding_untouched(doc) -> bool:
+	"""Still the factory default: nobody gave it a name or an image (the Branding step is open)."""
+	from benchpress_scheduler.setup.install import BRANDING_DEFAULTS
+
+	name = (doc.organisation_name or "").strip()
+	return name in ("", BRANDING_DEFAULTS["organisation_name"]) and not (doc.logo or doc.logo_dark or doc.favicon)
+
+
+def _demo_logo_files() -> list[str]:
+	"""File rows named demo-logo* that belong to Branding: attached to Scheduler Branding, or uploaded without a
+	record (Branding uploads through Frappe's plain upload_file, which attaches nothing)."""
+	pattern = D.DEMO_LOGO_FILE_PREFIX + "%"
+	files = frappe.get_all(
+		"File",
+		filters={"file_name": ("like", pattern), "is_folder": 0},
+		or_filters=[["attached_to_doctype", "=", "Scheduler Branding"], ["attached_to_doctype", "is", "not set"]],
+		pluck="name",
+	)
+	return sorted(files)
+
+
+def _reset_branding_if_demo() -> dict:
+	"""Branding back to BRANDING_DEFAULTS (logos cleared) when it is demo data, and the demo-logo* uploads gone.
+	Does nothing on a record a person named otherwise. Does not commit."""
 	from benchpress_scheduler.setup.install import BRANDING_DEFAULTS
 
 	doc = frappe.get_doc("Scheduler Branding")
-	if doc.organisation_name != D.WORKSPACE_NAME:
-		return
+	if not _branding_is_demo(doc):
+		return {"branding": 0, "logo_files": 0}
 	for k, v in BRANDING_DEFAULTS.items():
 		doc.set(k, v)
 	for k in ("logo", "logo_dark", "favicon"):
 		if k not in BRANDING_DEFAULTS:
 			doc.set(k, None)
 	doc.save(ignore_permissions=True)
+	files = _demo_logo_files()
+	for name in files:
+		frappe.delete_doc("File", name, force=True, ignore_permissions=True, delete_permanently=True)
+	return {"branding": 1, "logo_files": len(files)}
 
 
 # ------------------------------------------------------------------------------------------------ load
@@ -308,6 +488,17 @@ def _upsert_user(key: str) -> str:
 	return email
 
 
+def _stamp_last_login() -> None:
+	"""The four core users have signed in before (an invented time: demo day minus 7 days, 09:00 UTC), so People
+	shows them as signed in. Frappe stores it in the system time zone. Never touches `modified`."""
+	from frappe.utils import convert_utc_to_system_timezone
+
+	at = convert_utc_to_system_timezone(D.last_login_utc(datetime.now(UTC).date())).replace(tzinfo=None)
+	for email in D.USER_EMAILS:
+		if frappe.db.exists("User", email):
+			frappe.db.set_value("User", email, "last_login", at, update_modified=False)
+
+
 def _set_password(email: str, pwd: str) -> None:
 	from frappe.utils.password import check_password, update_password
 
@@ -326,8 +517,8 @@ def _load_branding() -> None:
 	doc.logo = D.LOGO
 	doc.logo_dark = D.LOGO_DARK
 	doc.favicon = D.FAVICON
-	doc.primary_color = "#0F766E"  # the teal of the demo logo (plan §7 step 3)
-	doc.accent_color = "#3D9C94"  # a lighter tint of the primary
+	doc.primary_color = D.BRAND_COLOR  # the blue of the Benchpress logo (owner, 12 Dec 2026)
+	doc.accent_color = D.BRAND_ACCENT
 	doc.email_footer_text = D.FOOTER
 	doc.save(ignore_permissions=True)
 
@@ -345,8 +536,7 @@ def _load_outbox_account() -> None:
 				"email_id": D.OUTBOX_EMAIL,
 				"enable_outgoing": 1,
 				"default_outgoing": 1,
-				"smtp_server": "localhost",
-				"smtp_port": 25,
+				**_outbox_smtp(),
 				"always_use_account_email_id_as_sender": 1,
 			}
 		).insert(ignore_permissions=True)
@@ -396,6 +586,7 @@ def _make_events(hosts: dict, team: str) -> dict[str, str]:
 		spec = dict(spec)
 		owner = spec.pop("owner")
 		rows = spec.pop("hosts", ())
+		questions = spec.pop("questions", ())
 		doc = {
 			"doctype": "Scheduler Event Type",
 			"is_demo": 1,
@@ -404,9 +595,31 @@ def _make_events(hosts: dict, team: str) -> dict[str, str]:
 			**spec,
 			**({"owner_kind": "Team", "team": team} if owner == "team" else {"owner_kind": "Host", "host": hosts[owner]}),
 			"hosts": [{"host": hosts[h], "role": role, "priority": "Medium", "weight": 100} for h, role in rows],
+			"questions": [{**q, "options": "\n".join(q.get("options", ()))} for q in questions],
 		}
 		out[key] = frappe.get_doc(doc).insert(ignore_permissions=True).name
 	return out
+
+
+def _make_assignment_rules(hosts: dict, events: dict) -> int:
+	"""The demo's assignment rules (plan §7, A-07: "Hardware questions"). New rows, so the rule's Round Robin
+	pointer is empty, like the pointer of the event types `_make_events` has just made."""
+	for spec in D.ASSIGNMENT_RULES:
+		frappe.get_doc(
+			{
+				"doctype": "Scheduler Assignment Rule",
+				"title": spec["title"],
+				"disabled": 0,
+				"priority": spec["priority"],
+				"rule": spec["rule"],
+				"event_types": [{"event_type": events[k]} for k in spec["event_types"]],
+				"question_key": spec["question_key"],
+				"answer_values": "\n".join(spec["answer_values"]),
+				"days": [{"day": d} for d in spec["days"]],
+				"hosts": [{"host": hosts[k]} for k in spec["hosts"]],
+			}
+		).insert(ignore_permissions=True)
+	return len(D.ASSIGNMENT_RULES)
 
 
 def _make_webhook() -> None:
@@ -554,15 +767,21 @@ def _make_bookings(hosts: dict, events: dict) -> dict:
 def _load(with_branding: bool) -> dict:
 	frappe.flags.in_demo_load = True
 	try:
-		_edit_site_config({"mute_emails": 1, "scheduler_demo_mode": 1})
-		if with_branding:
+		# mail is muted, unless a local mail catcher (Mailpit) is configured: then it goes there and only there
+		_edit_site_config({"mute_emails": 0 if _mail_catcher() else 1, "scheduler_demo_mode": 1})
+		_set_demo_zone()
+		# a Branding nobody named (after first_run or default_branding) comes back too: `reset` restores the demo
+		# state, where every required step is done; a name a person typed is kept unless `with_branding`
+		if with_branding or _branding_untouched(frappe.get_doc("Scheduler Branding")):
 			_load_branding()
 		_load_outbox_account()
 		for key in D.USERS:
 			_upsert_user(key)
+		_stamp_last_login()
 		hosts = _make_hosts_and_schedules()
 		team = _make_team(hosts)
 		events = _make_events(hosts, team)
+		_make_assignment_rules(hosts, events)
 		_make_webhook()
 		frappe.db.commit()  # nosemgrep
 		info = _make_bookings(hosts, events)
@@ -581,6 +800,8 @@ def _config_snapshot() -> dict:
 def _undo_site_effects(before: dict, had_outbox: bool) -> None:
 	"""After a failed load: the site config keys and the outbox account as they were before it started."""
 	frappe.db.rollback()
+	if D.ZONE_BEFORE_KEY not in before:  # this load replaced the zone (it may have been committed): put it back
+		_restore_zone()
 	_edit_site_config(set_keys=before, drop_keys=tuple(k for k in D.SITE_CONFIG_KEYS if k not in before))
 	if not had_outbox and frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT):
 		frappe.delete_doc("Email Account", D.OUTBOX_ACCOUNT, force=True, ignore_permissions=True, delete_permanently=True)
@@ -695,3 +916,59 @@ def reset(with_branding: bool = False) -> dict:
 
 	info = _as_administrator(go)
 	return {"ok": True, "demo_day": info["demo_day"], "bookings": info["booked"]}
+
+
+# ------------------------------------------------------------------------------- story and first run (T-20)
+def _cli_only(what: str) -> None:
+	"""The T-20 helpers are command-line tools (not whitelisted). Refuse inside a web request all the same."""
+	if _in_web_request():
+		frappe.throw(frappe._("{0} is a command-line tool.").format(what), frappe.PermissionError)
+
+
+def default_branding() -> dict:
+	"""Branding back to the default so the admin's Branding step is open (the story state, plan §6.3).
+
+	    bench --site <site> execute benchpress_scheduler.demo.load.default_branding
+
+	Only when the record is demo data: the name is Benchpress or starts with "Demo Co", or the logo is a demo asset or a
+	/files/demo-logo* upload. Then it also deletes the File rows named demo-logo* that belong to Branding.
+	A record a person named otherwise is left exactly as it is. System Manager only, demo sites only."""
+	_guard()
+	_require_staff()
+	_cli_only("Setting the demo branding back")
+
+	def work():
+		out = _reset_branding_if_demo()
+		frappe.db.commit()  # nosemgrep
+		return out
+
+	out = _as_administrator(work)
+	if out["branding"]:
+		print(f"Branding set back to the default; {out['logo_files']} demo logo file(s) removed.")
+	else:
+		print("Nothing was changed. Branding is not demo data (its name is not the demo's).")
+	return out
+
+
+def first_run() -> dict:
+	"""A workspace whose admin steps are open (the first-run state of plan §6.3, for the admin-first spec and T8).
+
+	    bench --site <site> execute benchpress_scheduler.demo.load.first_run
+
+	Removes every Scheduler Host row (Arjun Rao's own `demo-admin` row included: the People step counts any
+	active host), every team and their event types, bookings, schedules and jobs, then runs `default_branding`.
+	Keeps the users (Arjun Rao keeps its Scheduler Admin role), the "Demo outbox" account and `mute_emails`, so
+	the Email step stays done. `reset` brings everything back. System Manager only, demo sites only."""
+	_guard()
+	_require_staff()
+	_cli_only("The first-run state")
+
+	def work():
+		n = _delete_scope(_demo_scope(every_host=True))
+		n.update(_reset_branding_if_demo())
+		frappe.db.commit()  # nosemgrep
+		return n
+
+	n = _as_administrator(work)
+	print("first-run state:", ", ".join(f"{k}={v}" for k, v in n.items() if v) or "nothing to remove")
+	return n

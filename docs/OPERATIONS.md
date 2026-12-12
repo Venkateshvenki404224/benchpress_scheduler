@@ -10,13 +10,13 @@ Replace `your-site.example.com` with the site's name and `https://book.example.c
 | # | Check | How |
 |---|---|---|
 | 1 | **The public address is set (`host_name`).** Emails are written by background jobs, which have no browser request to take the address from. Without `host_name` every link in a confirmation, reminder or reschedule email starts with `http://<site name>` (plain http, and with the bench port `:8000` on a development bench), and the Google and Zoho redirect addresses are built the same wrong way. | `bench --site your-site.example.com set-config host_name https://book.example.com`. The Health panel (Integrations) shows the address in use and warns when `host_name` is missing. |
-| 2 | **Outgoing email works.** | Desk, Email Account, tick "Default Outgoing", send a test. Without it no confirmation or reminder is sent and the dashboard says "Email is not set up". |
+| 2 | **Outgoing email works.** | In the app as a System Manager: Settings › Email. Pick the mail provider (it fills in the server, port and security), enter the address, sender name and password, press **Save and check** (the mail server must accept the sign-in or nothing is saved), then **Send test email**. Without it no confirmation or reminder is sent and the dashboard says "Email is not set up". |
 | 3 | **Background workers run under a process manager.** Mail, webhooks, calendar writes and reminders are background jobs on the `short` queue (2 minutes each at most); the scheduled tasks use Frappe's own queues. | `bench setup supervisor` (or systemd) and at least 2 workers: `background_workers: 2` in `common_site_config.json`. A job holds its worker while it waits for a slow provider. |
 | 4 | **The scheduler is on.** A new site starts with it off. | `bench --site your-site.example.com enable-scheduler`, and `scheduler_tick_interval: 60` in `common_site_config.json`. |
 | 5 | **Backups run, and they include the site config.** | See [Backups and restore](#backups-and-restore). `site_config.json` holds `encryption_key`; without it every stored secret is lost. |
 | 6 | **The proxy is set up.** https, `X-Forwarded-For` overwritten (not appended), `X-Forwarded-Proto` passed, gzip or brotli for JS, CSS and SVG, and a long cache time for `/assets` (file names carry a hash). | See "Proxy and client IP" and "Security headers" below. |
 | 7 | **Developer and test switches are off.** | `developer_mode` 0, `allow_tests` not set, `scheduler_allow_demo`, `scheduler_demo_mode` and `scheduler_allow_local_webhooks` not set, `mute_emails` not set (loading demo data turns it on for the whole site). Check with `bench show-config`. |
-| 8 | **The first admin exists.** | Give one user the **Scheduler Admin** role (Desk, User, Roles). They sign in at `/login` and land on `/scheduler`. The workspace time zone starts as the site's time zone (Asia/Kolkata when the site has none); the admin sets it under Workspace. |
+| 8 | **The first admin exists.** | Add one person in **Settings › System › Scheduler admins** (System Managers only). They sign in at `/login` and land on `/scheduler`. The workspace time zone starts as the site's time zone (Asia/Kolkata when the site has none); the admin sets it under Workspace. |
 | 9 | **To embed booking pages on a website, that website is listed.** | Workspace, **Allowed websites**. Empty means no other site can frame a booking page. |
 
 **MariaDB snapshot isolation.** MariaDB 11.8 turns `innodb_snapshot_isolation` on by default. The app is written for
@@ -35,10 +35,14 @@ it: every booking is made in a fresh transaction after the host lock is taken, a
 - **Activity log** (host app, Integrations, Activity log). One row per effect of a booking: each email, calendar
   write, meeting link, CRM record and webhook. Statuses: Queued, Running, Sending (email handed to the mail server),
   Sent, Skipped (with the reason, for example "not connected"), Retrying, Failed, Dead (gave up). An admin can retry
-  a Failed, Dead or Skipped row. Rows older than **Log retention** (Scheduler Settings, 90 days) are removed daily.
+  a Failed, Dead or Skipped row. Finished rows (Sent, Skipped, Failed, Dead) are removed daily by Frappe's Log Settings
+  clean-up after **Keep the activity log for** (Settings › Workspace, 7 days by default; saving it there sets the
+  Scheduler Job row of Desk › Log Settings). Rows still Queued, Running, Sending or Retrying are never removed by it.
+  Do not run `bench clear-log-table --doctype "Scheduler Job"`: it keeps only recent rows by creation date and so also
+  deletes old jobs that have not finished yet.
 - **Error Log** (Desk, System Managers). The app writes errors with secrets removed. Titles to look for:
   "Scheduler job failed" and "Scheduler job runner failed" (a booking effect), "Scheduler: sweep failed",
-  "Scheduler: 5-minute task step ... failed", "Scheduler: purge failed" (the scheduled tasks), "Scheduler: a booking
+  "Scheduler: 5-minute task step ... failed", "Scheduler: removing expired hand-off tokens failed" (the scheduled tasks), "Scheduler: a booking
   could not be expired or completed", "Scheduler: reminder failed", "Scheduler: external busy lookup failed" (a
   calendar provider did not answer), "Google OAuth callback failed", "Zoho OAuth callback failed", and "Guest API
   failure" (an unexpected error on a public call; the guest saw a plain message). With developer mode off, Frappe
@@ -71,7 +75,9 @@ it: every booking is made in a fresh transaction after the host lock is taken, a
 4. Restart: `bench restart` (supervisor or systemd), so the web and worker processes load the new code.
 5. Check: `bench version` shows the new version, the Health panel is "All good", and a test booking arrives.
 
-No build step is needed: the built frontend ships with the app. `migrate` runs the app's patches (listed in
+The frontend is built on the server: `bench get-app` and `bench update` run `bench build`, which runs the app's own
+build (`package.json` at the app root: `yarn install` and `yarn build` in `frontend/`). It needs the Node and Yarn the
+bench already has; after a `git pull` by hand, run `bench build --app benchpress_scheduler`. `migrate` runs the app's patches (listed in
 `benchpress_scheduler/patches.txt`) and adds any missing database index; it is safe to run twice.
 
 ## Uninstalling
@@ -98,10 +104,10 @@ stay, without those roles. Take a backup first if you may want the data back.
   reschedules) in 24 hours; after that, those mails are skipped and the job log says why. Host mails are not limited.
   `scheduler_rl_multiplier` scales these numbers too.
 - **Optional bot check (Cloudflare Turnstile).** Off by default. To turn it on, create a Turnstile widget for your
-  domain in Cloudflare, then as a System Manager open Desk, Scheduler Settings, "Bot check (optional)" and enter the
+  domain in Cloudflare, then as a System Manager open Settings › System, "Bot check", and enter the
   site key and the secret key. The booking form then shows the check and every booking is verified with Cloudflare
-  before anything is stored. If Cloudflare cannot be reached, bookings are refused until it can (fail closed). Clear
-  both keys to turn it off. With it on, the booking page loads a script from `challenges.cloudflare.com`.
+  before anything is stored. If Cloudflare cannot be reached, bookings are refused until it can (fail closed). **Turn off the
+  bot check** there removes both keys. With it on, the booking page loads a script from `challenges.cloudflare.com`.
 - **Security headers.** The app sends `X-Content-Type-Options: nosniff` and a `Referrer-Policy` on every response,
   `Strict-Transport-Security` (one year) when the request came over https, and a frame rule on every page: Frappe's own
   pages can be framed only by this site, the host app and booking pages by nobody, the embed only by **Allowed
@@ -115,7 +121,7 @@ stay, without those roles. Take a backup first if you may want the data back.
   can include customer data. Keep it off. Demo data always needs `scheduler_allow_demo` in the site's own config (developer mode is not
   enough), and you should remove demo data and that key before real use. Never set `scheduler_allow_local_webhooks`
   in production: with developer mode it lets webhooks reach loopback and private addresses (it is for test sites).
-- **Outgoing mail.** Set up a default outgoing Email Account (Desk, Email Account, "Default Outgoing"). Without it,
+- **Outgoing mail.** Set up the outgoing account in Settings › Email (it is Frappe's default outgoing Email Account; nobody needs Desk for it). Without it,
   confirmations and reminders cannot be sent, and the host dashboard shows a warning. Mail of bookings that are still
   to come is sent as soon as an outgoing account is saved (or within a minute), so nobody has to press Retry.
 - **Mail status.** A booking mail is handed to Frappe's Email Queue and shows as **Sending** in the Activity log
@@ -148,9 +154,11 @@ stay, without those roles. Take a backup first if you may want the data back.
 - **Secrets.** Client secrets, tokens and webhook secrets are kept in Password fields. Do not put them in site config
   files or commit them.
 - **Manage links in stored mail.** The invitee's mail carries the secret reschedule and cancel link. Frappe keeps a
-  copy of every queued mail in Email Queue for weeks; the app removes the token from that copy of a booking mail
-  within 5 minutes of it being sent (the scheduler must be enabled). A mail that failed keeps its link for 3 days, so
-  a System Manager can still retry it from Desk, then loses it too. Mails not sent yet keep the link until they go out.
+  copy of every queued mail in Email Queue for weeks; Frappe replaces the body of that copy with a placeholder the
+  moment the mail is sent (`redact_message_after_send`), and a 5-minute task catches any it missed (the scheduler must
+  be enabled). A mail that failed keeps its link for 3 days, so a System Manager can still retry it from Desk; then the
+  queue row is deleted, and Retry in the Activity log writes a fresh mail. Mails not sent yet keep the link until they
+  go out.
 - **Reports are cached for a minute.** A report result is kept for 60 seconds per user and set of filters, and
   dropped the moment any booking, event type, host or team is saved, so a change shows at once. Only the passing of
   time (a meeting that ended a few seconds ago) can be up to a minute behind.

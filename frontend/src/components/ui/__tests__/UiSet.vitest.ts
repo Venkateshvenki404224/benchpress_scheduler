@@ -38,7 +38,7 @@ describe('UiSelect', () => {
   it('shows the error look', () => {
     const w = mount(UiSelect, { props: { options: times, label: 'To', modelValue: null, error: 'Pick a time' } })
     expect(w.find('button').attributes('aria-invalid')).toBe('true')
-    expect(w.find('.form-error').text()).toContain('Pick a time')
+    expect(w.find('[data-part="error"]').text()).toContain('Pick a time')
     w.unmount()
   })
 })
@@ -77,6 +77,29 @@ describe('UiTabs', () => {
     expect(w.findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true')
     expect(w.text()).toContain('Panel A')
     expect(w.text()).toContain('has errors')
+    w.unmount()
+  })
+
+  it('scrolls a selected tab that is past the list edge into view inside the list (47 host 7)', async () => {
+    const tabs = ['Details', 'Location', 'Limits', 'Questions', 'Team', 'Share'].map((l) => ({ value: l.toLowerCase(), label: l }))
+    const w = mount(UiTabs, { attachTo: document.body, props: { modelValue: 'details', tabs, ariaLabel: 'Sections' } })
+    const list = w.get('[role="tablist"]').element as HTMLElement
+    // jsdom has no layout: a 300 px list holding 600 px of tabs, each tab 100 px wide.
+    Object.defineProperty(list, 'scrollWidth', { configurable: true, value: 600 })
+    Object.defineProperty(list, 'clientWidth', { configurable: true, value: 300 })
+    list.scrollLeft = 0
+    list.getBoundingClientRect = () => ({ left: 0, right: 300, top: 0, bottom: 40, width: 300, height: 40, x: 0, y: 0, toJSON: () => ({}) })
+    w.findAll('[role="tab"]').forEach((t, i) => {
+      ;(t.element as HTMLElement).getBoundingClientRect = () => {
+        const left = i * 100 - list.scrollLeft
+        return { left, right: left + 100, top: 0, bottom: 40, width: 100, height: 40, x: left, y: 0, toJSON: () => ({}) }
+      }
+    })
+    await w.setProps({ modelValue: 'share' })
+    await nextTick()
+    await nextTick()
+    // Share spans 500-600; the list shows 0-300, so it scrolls by 300 plus the 24 px edge room.
+    expect(list.scrollLeft).toBe(324)
     w.unmount()
   })
 })

@@ -1,35 +1,43 @@
 """Reports API (R-APP-10): KPI tiles, bookings over time, by event type, by host, busiest times, CSV export and
 no-show marking.
 
-Who sees what is decided here on the server, with the same SQL condition the Booking list uses
-(`permissions.booking_query`): Scheduler Admin and System Manager see the whole workspace, a team manager the
-bookings of the teams they manage plus their own, any other host only their own. The client never narrows or
-widens it. Every section is one aggregate SQL query (never a per-row loop); only the chart buckets are folded into
-local days in Python, from at most one row per 15 minutes."""
+Who sees what is the one booking rule, `permissions.booking_reach`: Scheduler Admin and System Manager the whole
+workspace, a team manager the bookings of the teams they manage plus their own, any other host only their own. The
+client never narrows or widens it. Every section is a frappe.qb aggregate over the period, read through
+`booking_reads`; only the chart buckets are folded into local days in Python, from at most one row per 15 minutes.
+
+The period is at most two years. A period longer than LONG_DAYS is computed by one request at a time on the site,
+within LONG_REPORT_SECONDS, and kept LONG_TTL_SECONDS per reach and filters, as Frappe's Prepared Report keeps a
+heavy result (docs/qa/scale-perf-design.md)."""
 
 import csv
 import io
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 import frappe
+from frappe.query_builder import Case, CustomFunction
+from frappe.query_builder.functions import Coalesce, Count, Floor, Sum
 
-from benchpress_scheduler import permissions
+from benchpress_scheduler.api import booking_reads as reads
 from benchpress_scheduler.api import report_cache
 from benchpress_scheduler.api._common import invalid, is_admin, require_role
 from benchpress_scheduler.api.host import _host_display_names, _load_booking, _managed_teams, _my_host, _viewer_zone
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.validation import utcnow
+from benchpress_scheduler.permissions import booking_reach
 
 BOOKING = "Scheduler Booking"
-T_BOOKING = "`tabScheduler Booking`"
 PRESETS = ("this_month", "last_month", "last_30", "last_90", "this_year", "custom")
 MAX_DAYS = 732
 WEEK_GRAIN_AFTER = 62
 EXPORT_LIMIT = 10000
-# what counts as a meeting that took place: a confirmed or completed booking whose end has passed and that was not
-# marked as a no-show
-HELD_SQL = "(status in ('Confirmed', 'Completed') and end_utc <= %(now)s and coalesce(no_show, 0) = 0)"
-NOSHOW_SQL = "(coalesce(no_show, 0) = 1 or status = 'No-show')"
+EXPORT_CHUNK = 1000
+STATUSES = ("Pending", "Confirmed", "Cancelled", "Declined", "Expired", "Completed", "No-show")
+LONG_DAYS = 92
+LONG_TTL_SECONDS = 600
+LONG_REPORT_SECONDS = 60  # every statement of one long report together; report_cache.HEAVY_HOLD_SECONDS is longer
+ToSeconds = CustomFunction("TO_SECONDS", ["value"])
 
 
 # -- who and what ---------------------------------------------------------------------------------------
@@ -96,48 +104,42 @@ def resolve_period(preset: str, date_from: str = "", date_to: str = "", now: dat
 	}
 
 
-def _scope(user: str) -> str:
-	"""SQL condition that limits `tabScheduler Booking` to what the caller may read: the same rule as
-	`permissions.booking_query` (own bookings, plus the bookings of event types of teams they manage), written
-	with EXISTS so MariaDB walks the host index instead of materialising a 50,000 row IN list. Anyone the
-	permission hook does not narrow gets no condition. The permission matrix tests pin the two together."""
-	if not permissions.booking_query(user):
-		return ""
-	me = _my_host()
-	if not me:
-		return "and 1 = 0"
-	parts = [
-		"exists (select 1 from `tabScheduler Booking Host` sh where sh.parent = "
-		f"{T_BOOKING}.name and sh.parenttype = 'Scheduler Booking' and sh.host = {frappe.db.escape(me)})"
-	]
-	managed = list(_managed_teams(me))
-	if managed:
-		parts.append(
-			"event_type in (select name from `tabScheduler Event Type` "
-			f"where team in ({', '.join(frappe.db.escape(t) for t in managed)}))"
-		)
-	return "and (" + " or ".join(parts) + ")"
+@dataclass(frozen=True)
+class ReportQuery:
+	"""Who asks and for what, worked out once per request: the reach, the host filter (an admin or a manager only;
+	a plain host has only their own bookings anyway), the event type or the team's event types, and the period."""
 
+	role: str
+	reach: dict | None
+	host: str
+	event_type: str | None
+	event_types: tuple | None
+	window: dict
 
-def _where(p: dict, role: str, event_type="", team="", host="", lo_key="lo") -> tuple[str, dict]:
-	"""WHERE fragment (starting with `and`) and its parameters. Table is never aliased: the permission condition
-	names it in full."""
-	args = {"lo": p[lo_key], "hi": p["hi"], "now": p["now"]}
-	sql = f"start_utc >= %(lo)s and start_utc < %(hi)s {_scope(frappe.session.user)}"
-	if event_type:
-		sql += " and event_type = %(event_type)s"
-		args["event_type"] = str(event_type)[:140]
-	if team:
-		sql += " and event_type in (select name from `tabScheduler Event Type` where team = %(team)s)"
-		args["team"] = str(team)[:140]
-	# only an admin or a manager may narrow by host; a plain host has only their own bookings anyway
-	if host and role in ("admin", "manager"):
-		sql += (
-			f" and {T_BOOKING}.name in (select parent from `tabScheduler Booking Host` "
-			"where parenttype = 'Scheduler Booking' and host = %(host)s)"
+	@classmethod
+	def build(cls, role: str, window: dict, event_type: str = "", team: str = "", host: str = ""):
+		event_types = None
+		if team:
+			event_types = tuple(frappe.get_all("Scheduler Event Type", filters={"team": str(team)[:140]}, pluck="name"))
+		return cls(
+			role=role,
+			reach=booking_reach(),
+			host=str(host)[:140] if host and role in ("admin", "manager") else "",
+			event_type=str(event_type)[:140] if event_type else None,
+			event_types=event_types,
+			window=window,
 		)
-		args["host"] = str(host)[:140]
-	return sql, args
+
+	def filters(self, previous: bool = False) -> reads.Filters:
+		"""Every booking whose start is in the period (or the period before it)."""
+		window = self.window
+		return reads.Filters(
+			statuses=STATUSES,
+			start_from=window["prev_lo"] if previous else window["lo"],
+			start_before=window["lo"] if previous else window["hi"],
+			event_type=self.event_type,
+			event_types=self.event_types,
+		)
 
 
 # -- filter options ---------------------------------------------------------------------------------------
@@ -148,9 +150,9 @@ def get_report_filters():
 	"""Options of the three filters and the caller's reach: `scope` is admin, manager or host."""
 	role = _role()
 	events = frappe.get_list(
-		"Scheduler Event Type", fields=["name", "title"], order_by="title asc", limit=500
+		"Scheduler Event Type", fields=["name", "title"], order_by="title asc", limit=reads.LIST_CAP
 	)
-	teams = frappe.get_list("Scheduler Team", fields=["name", "title"], order_by="title asc", limit=500)
+	teams = frappe.get_list("Scheduler Team", fields=["name", "title"], order_by="title asc", limit=reads.LIST_CAP)
 	hosts = []
 	if role == "manager":
 		managed = _managed_teams(_my_host())
@@ -162,7 +164,7 @@ def get_report_filters():
 				"Scheduler Team Member", filters={"parent": ("in", list(managed)), "parenttype": "Scheduler Team"}, pluck="host"
 			)
 			filters["name"] = ("in", list(set(names) | {_my_host()}))
-		hosts = frappe.get_all("Scheduler Host", filters=filters, fields=["name", "display_name"], order_by="display_name asc", limit=500)
+		hosts = frappe.get_all("Scheduler Host", filters=filters, fields=["name", "display_name"], order_by="display_name asc", limit=reads.LIST_CAP)
 	return {
 		"scope": role,
 		"event_types": [{"value": e.name, "label": e.title} for e in events],
@@ -174,34 +176,52 @@ def get_report_filters():
 # -- the report -------------------------------------------------------------------------------------------
 
 COUNTS = ("total", "cancelled", "pending", "declined", "held", "no_show")
-_SUMS = f"""count(*) as total,
-	coalesce(sum(status = 'Cancelled'), 0) as cancelled,
-	coalesce(sum(status = 'Pending'), 0) as pending,
-	coalesce(sum(status in ('Declined', 'Expired')), 0) as declined,
-	coalesce(sum({HELD_SQL}), 0) as held,
-	coalesce(sum({NOSHOW_SQL}), 0) as no_show"""
 # TO_SECONDS does not depend on the session time zone; seconds from year 0 to 1970-01-01
 _EPOCH_SECONDS = 62167219200
 BUCKET = 900  # chart buckets are 15 minutes, so every zone offset (even +5:45) lands on a bucket edge
 
 
-def _main_rows(p, role, event_type, team, host):
-	"""One scan of the period: counts per event type per 15 minute bucket. The KPI tiles, the chart, the
-	event type table and the heatmap are all folded from these rows."""
-	sql, args = _where(p, role, event_type, team, host)
-	return frappe.db.sql(
-		f"""select event_type, to_seconds(start_utc) div {BUCKET} as bucket, {_SUMS}
-		from {T_BOOKING} where {sql} group by event_type, bucket""",
-		args,
-		as_dict=True,
-	)
+def status_sums(now):
+	"""The COUNTS of a set of bookings as qb terms. Held: a confirmed or completed booking that has ended and is not
+	marked as a no-show (the dashboard's d7 and d30 count the same way)."""
+
+	def flag(condition, alias):
+		return Coalesce(Sum(Case().when(condition, 1).else_(0)), 0).as_(alias)
+
+	def terms(booking):
+		no_show = Coalesce(booking.no_show, 0)
+		held = booking.status.isin(["Confirmed", "Completed"]) & (booking.end_utc <= now) & (no_show == 0)
+		return [
+			Count("*").as_("total"),
+			flag(booking.status == "Cancelled", "cancelled"),
+			flag(booking.status == "Pending", "pending"),
+			flag(booking.status.isin(["Declined", "Expired"]), "declined"),
+			flag(held, "held"),
+			flag((no_show == 1) | (booking.status == "No-show"), "no_show"),
+		]
+
+	return terms
 
 
-def _previous_counts(p, role, event_type, team, host) -> dict:
-	args_p = dict(p, lo=p["prev_lo"], hi=p["lo"])
-	sql, args = _where(args_p, role, event_type, team, host)
-	row = frappe.db.sql(f"select {_SUMS} from {T_BOOKING} where {sql}", args, as_dict=True)[0]
-	return {k: int(row[k] or 0) for k in COUNTS}
+def start_bucket(booking):
+	return Floor(ToSeconds(booking.start_utc) / BUCKET).as_("bucket")
+
+
+def _main_rows(query: ReportQuery) -> tuple[list, list]:
+	"""(rows per 15-minute bucket, rows per event type) of the period: two small GROUP BYs over one index range
+	rather than one GROUP BY with a group per booking."""
+	sums, filters = status_sums(query.window["now"]), query.filters()
+	by_bucket = reads.aggregate(query.reach, query.host, filters, sums, group=lambda booking: [start_bucket(booking)])
+	by_event = reads.aggregate(query.reach, query.host, filters, sums, group=lambda booking: [booking.event_type])
+	return by_bucket, by_event
+
+
+def _previous_counts(query: ReportQuery) -> dict:
+	counts = dict.fromkeys(COUNTS, 0)
+	for row in reads.aggregate(query.reach, query.host, query.filters(previous=True), status_sums(query.window["now"])):
+		for key in COUNTS:
+			counts[key] += int(row[key] or 0)
+	return counts
 
 
 def _rate(d: dict, key: str) -> float:
@@ -223,36 +243,40 @@ def _share(rows, key="total"):
 	return rows
 
 
-def _fold(rows, p):
-	"""Fold the main rows into KPI sums, local days or weeks, a weekday x hour grid and per event type sums."""
-	zone = p["zone"]
-	grain = "week" if p["days"] > WEEK_GRAIN_AFTER else "day"
+def _fold(rows, window):
+	"""Fold the bucket rows and the event type rows into KPI sums, local days or weeks, a weekday x hour grid and
+	per event type sums."""
+	bucket_rows, event_rows = rows
+	zone = window["zone"]
+	grain = "week" if window["days"] > WEEK_GRAIN_AFTER else "day"
 	step = timedelta(days=7 if grain == "week" else 1)
-	cursor = p["first"] - timedelta(days=p["first"].weekday()) if grain == "week" else p["first"]
+	cursor = window["first"] - timedelta(days=window["first"].weekday()) if grain == "week" else window["first"]
 	series = {}
-	while cursor <= p["last"]:
+	while cursor <= window["last"]:
 		series[cursor] = {"count": 0, "cancelled": 0}
 		cursor += step
 	grid = [[0] * 24 for _ in range(7)]
-	cur = dict.fromkeys(COUNTS, 0)
-	by_event: dict[str, dict] = {}
-	for r in rows:
-		local = _tz.utc_to_local(datetime.fromtimestamp(r.bucket * BUCKET - _EPOCH_SECONDS, UTC).replace(tzinfo=None), zone)
+	for row in bucket_rows:
+		utc = datetime.fromtimestamp(int(row.bucket) * BUCKET - _EPOCH_SECONDS, UTC).replace(tzinfo=None)
+		local = _tz.utc_to_local(utc, zone)
 		day = local.date()
 		key = day - timedelta(days=day.weekday()) if grain == "week" else day
-		n = int(r.total)
+		total = int(row.total)
 		if key in series:
-			series[key]["count"] += n
-			series[key]["cancelled"] += int(r.cancelled)
-		active = n - int(r.cancelled) - int(r.declined)
+			series[key]["count"] += total
+			series[key]["cancelled"] += int(row.cancelled)
+		active = total - int(row.cancelled) - int(row.declined)
 		if active:
 			grid[local.weekday()][local.hour] += active
-		ev = by_event.setdefault(r.event_type, dict.fromkeys(COUNTS, 0))
-		for k in COUNTS:
-			cur[k] += int(r[k])
-			ev[k] += int(r[k])
-	days = [{"date": k.isoformat(), "count": v["count"], "cancelled": v["cancelled"]} for k, v in series.items()]
-	return cur, days, grid, grain, by_event
+	current = dict.fromkeys(COUNTS, 0)
+	by_event: dict[str, dict] = {}
+	for row in event_rows:
+		sums = by_event.setdefault(row.event_type, dict.fromkeys(COUNTS, 0))
+		for key in COUNTS:
+			current[key] += int(row[key] or 0)
+			sums[key] += int(row[key] or 0)
+	days = [{"date": day.isoformat(), "count": value["count"], "cancelled": value["cancelled"]} for day, value in series.items()]
+	return current, days, grid, grain, by_event
 
 
 def _by_event_type(by_event: dict) -> list[dict]:
@@ -275,26 +299,16 @@ def _by_event_type(by_event: dict) -> list[dict]:
 	return _share(rows[:200])
 
 
-def _by_host(p, role, event_type, team, host) -> list[dict]:
+def _by_host(query: ReportQuery) -> list[dict]:
 	"""Bookings per host row (a collective booking counts for each of its hosts). A manager sees only the hosts
-	of the teams they manage and themselves.
-
-	`straight_join` keeps the bookings of the period as the driving table: the filter is on them. Left to itself the
-	optimiser sometimes starts from every host row of the site (measured: 185 ms instead of 28 ms at 50,000
-	bookings)."""
-	sql, args = _where(p, role, event_type, team, host)
-	rows = frappe.db.sql(
-		f"""select h.host as host, count(*) as total,
-			coalesce(sum({HELD_SQL}), 0) as held,
-			coalesce(sum(status = 'Cancelled'), 0) as cancelled,
-			coalesce(sum({NOSHOW_SQL}), 0) as no_show
-		from {T_BOOKING}
-		straight_join `tabScheduler Booking Host` h on h.parent = {T_BOOKING}.name and h.parenttype = 'Scheduler Booking'
-		where {sql} group by h.host order by total desc, h.host limit 500""",
-		args,
-		as_dict=True,
-	)
-	if role == "manager":
+	of the teams they manage and themselves."""
+	per_host: dict[str, dict] = {}
+	rows = reads.aggregate_by_host(query.reach, query.host, query.filters(), status_sums(query.window["now"]))
+	for row in rows:
+		sums = per_host.setdefault(row.host, dict.fromkeys(("total", "held", "cancelled", "no_show"), 0))
+		for key in sums:
+			sums[key] += int(row[key] or 0)
+	if query.role == "manager":
 		me = _my_host()
 		members = frappe.get_all(
 			"Scheduler Team Member",
@@ -302,58 +316,68 @@ def _by_host(p, role, event_type, team, host) -> list[dict]:
 			pluck="host",
 		)
 		allowed = set(members) | {me}
-		rows = [r for r in rows if r.host in allowed]
-	labels = _host_display_names(r.host for r in rows)
-	return _share(
-		[
-			{
-				"host": r.host,
-				"display_name": labels.get(r.host, r.host),
-				"total": int(r.total),
-				"held": int(r.held),
-				"cancelled": int(r.cancelled),
-				"no_show": int(r.no_show),
-			}
-			for r in rows
-		]
-	)
+		per_host = {host: sums for host, sums in per_host.items() if host in allowed}
+	top = sorted(per_host.items(), key=lambda item: (-item[1]["total"], item[0]))[:500]
+	labels = _host_display_names(host for host, _sums in top)
+	return _share([{"host": host, "display_name": labels.get(host, host), **sums} for host, sums in top])
 
 
 @frappe.whitelist(methods=["GET"])
 def get_report(period: str = "this_month", date_from: str = "", date_to: str = "", event_type: str = "", team: str = "", host: str = ""):
 	"""Everything the Reports page shows, for one period and one set of filters. The result is kept for 60
-	seconds per user, reach and filters, and dropped as soon as a booking changes (report_cache, P-09)."""
+	seconds per user, reach and filters, and dropped as soon as a booking changes (report_cache)."""
 	role = _role()
-	p = resolve_period(period, date_from, date_to)
-	user = frappe.session.user
-	zone = getattr(p["zone"], "key", str(p["zone"]))
-	key = report_cache.key_for(user, role, _scope(user), period, p["first"], p["last"], zone, event_type, team, host)
+	window = resolve_period(period, date_from, date_to)
+	query = ReportQuery.build(role, window, event_type, team, host)
+	zone = getattr(window["zone"], "key", str(window["zone"]))
+	parts = (period, window["first"], window["last"], zone, event_type, team, host)
+	if window["days"] > LONG_DAYS:
+		return long_report(period, query, report_cache.long_key(role, query.reach, *parts))
+	key = report_cache.key_for(frappe.session.user, role, query.reach, *parts)
 	report = report_cache.get(key)
 	if report is None:
-		report = build_report(period, p, role, event_type, team, host)
+		report = build_report(period, query)
 		report_cache.put(key, report)
 	return report
 
 
-def build_report(period: str, p: dict, role: str, event_type: str = "", team: str = "", host: str = "") -> dict:
+def long_report(period: str, query: ReportQuery, key: str) -> dict:
+	"""A period of more than LONG_DAYS. One such report is computed at a time on the site, so a burst of year reports
+	cannot pile scans onto the database; a request that cannot start within report_cache.HEAVY_WAIT_SECONDS gets 429
+	and one that runs past LONG_REPORT_SECONDS gets 417, both before the web worker's own timeout."""
+	report = report_cache.get(key)
+	if report is not None:
+		return report
+	with report_cache.heavy_lock():
+		report = report_cache.get(key)  # computed by the request this one waited for
+		if report is None:
+			report = reads.within_time(LONG_REPORT_SECONDS, build_report, period, query)
+			if report is None:
+				invalid(frappe._("This report took too long. Choose a shorter period."), ["period"])
+			report_cache.put(key, report, ttl=LONG_TTL_SECONDS)
+	return report
+
+
+def build_report(period: str, query: ReportQuery) -> dict:
 	"""The report, computed from the database (no cache)."""
-	cur, series, grid, grain, by_event = _fold(_main_rows(p, role, event_type, team, host), p)
+	window = query.window
+	current, series, grid, grain, by_event = _fold(_main_rows(query), window)
 	return {
-		"scope": role,
+		"scope": query.role,
 		"period": {
 			"preset": period,
-			"from": p["first"].isoformat(),
-			"to": p["last"].isoformat(),
-			"days": p["days"],
-			"previous_from": p["prev_first"].isoformat(),
-			"previous_to": p["prev_last"].isoformat(),
-			"zone": getattr(p["zone"], "key", str(p["zone"])),
+			"from": window["first"].isoformat(),
+			"to": window["last"].isoformat(),
+			"days": window["days"],
+			"previous_from": window["prev_first"].isoformat(),
+			"previous_to": window["prev_last"].isoformat(),
+			"zone": getattr(window["zone"], "key", str(window["zone"])),
 		},
-		"kpis": _kpis(cur, _previous_counts(p, role, event_type, team, host)),
+		"kpis": _kpis(current, _previous_counts(query)),
 		"grain": grain,
 		"series": series,
 		"by_event_type": _by_event_type(by_event),
-		"by_host": _by_host(p, role, event_type, team, host) if role in ("admin", "manager") else [],
+		"by_host": _by_host(query) if query.role in ("admin", "manager") else [],
 		"heatmap": grid,
 		"export_limit": EXPORT_LIMIT,
 	}
@@ -382,34 +406,44 @@ def _cell(value) -> str:
 	return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
+def _chunks(names: list[str]):
+	for start in range(0, len(names), EXPORT_CHUNK):
+		yield names[start : start + EXPORT_CHUNK]
+
+
 @frappe.whitelist(methods=["GET"])
 def export_csv(period: str = "this_month", date_from: str = "", date_to: str = "", event_type: str = "", team: str = "", host: str = ""):
 	"""The bookings of the period and filters as a CSV download, same permission rules as `get_report`."""
 	role = _role()
-	p = resolve_period(period, date_from, date_to)
-	sql, args = _where(p, role, event_type, team, host)
-	rows = frappe.db.sql(
-		f"""select name, event_type, invitee_name, invitee_email, start_utc, status, coalesce(no_show, 0) as no_show,
-			created_at_utc, cancel_reason
-		from {T_BOOKING} where {sql} order by start_utc asc, name asc limit {EXPORT_LIMIT}""",
-		args,
-		as_dict=True,
-	)
-	names = [r.name for r in rows]
-	hosts: dict[str, list[str]] = {}
-	if names:
-		for h in frappe.db.get_values(
-			"Scheduler Booking Host", {"parent": ("in", names), "parenttype": BOOKING}, ["parent", "host"], as_dict=True, order_by="idx asc"
+	window = resolve_period(period, date_from, date_to)
+	query = ReportQuery.build(role, window, event_type, team, host)
+	names = reads.page_names(query.reach, query.host, query.filters(), newest_first=False, offset=0, length=EXPORT_LIMIT)
+	booking = frappe.qb.DocType(BOOKING)
+	found, hosts = {}, {}
+	for chunk in _chunks(names):
+		for row in (
+			frappe.qb.from_(booking)
+			.select(
+				booking.name, booking.event_type, booking.invitee_name, booking.invitee_email, booking.start_utc,
+				booking.status, Coalesce(booking.no_show, 0).as_("no_show"), booking.created_at_utc, booking.cancel_reason,
+			)
+			.where(booking.name.isin(chunk))
+			.run(as_dict=True)
+		):  # fmt: skip
+			found[row.name] = row
+		for host_row in frappe.db.get_values(
+			"Scheduler Booking Host", {"parent": ("in", chunk), "parenttype": BOOKING}, ["parent", "host"], as_dict=True, order_by="idx asc"
 		):
-			hosts.setdefault(h.parent, []).append(h.host)
-	labels = _host_display_names(h for hs in hosts.values() for h in hs)
+			hosts.setdefault(host_row.parent, []).append(host_row.host)
+	rows = [found[name] for name in names if name in found]
+	labels = _host_display_names(host for row_hosts in hosts.values() for host in row_hosts)
 	titles = {
-		e.name: e.title
-		for e in frappe.db.get_values(
-			"Scheduler Event Type", {"name": ("in", list({r.event_type for r in rows}) or [""])}, ["name", "title"], as_dict=True
+		event.name: event.title
+		for event in frappe.db.get_values(
+			"Scheduler Event Type", {"name": ("in", list({row.event_type for row in rows}) or [""])}, ["name", "title"], as_dict=True
 		)
 	}
-	zone = p["zone"]
+	zone = window["zone"]
 	out = io.StringIO()
 	writer = csv.writer(out, lineterminator="\r\n")
 	writer.writerow(CSV_COLUMNS)
@@ -434,7 +468,7 @@ def export_csv(period: str = "this_month", date_from: str = "", date_to: str = "
 			]
 		)
 	frappe.response["type"] = "download"
-	frappe.response["filename"] = f"bookings-{p['first'].isoformat()}-to-{p['last'].isoformat()}.csv"
+	frappe.response["filename"] = f"bookings-{window['first'].isoformat()}-to-{window['last'].isoformat()}.csv"
 	frappe.response["filecontent"] = ("﻿" + out.getvalue()).encode("utf-8")
 	frappe.response["content_type"] = "text/csv; charset=utf-8"
 

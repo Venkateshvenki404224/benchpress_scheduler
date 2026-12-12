@@ -12,6 +12,7 @@
 // Checked on every /book/e/ twin, inline and capped at 480 px (T-33, qa/shots/ui-redesign/t33/).
 // Offline: a banner keeps the visitor informed; the page below stays usable.
 // <html lang> and dir follow the boot key `lang` (T-24 sends it; until then boot.ts falls back to 'en').
+import ProductCredit from '@/components/common/ProductCredit.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { boot } from '@/boot'
 import { __ } from '@/i18n'
@@ -39,7 +40,6 @@ const main = ref<HTMLElement | null>(null)
 const logo = computed(() => safeUrl(logoUrl()))
 const mark = computed(() => safeUrl(markUrl()))
 const privacy = computed(() => safeUrl(boot.privacy_url))
-const showPowered = computed(() => boot.show_powered_by === true)
 // R1-06: the wide measure is 64rem, so the booking page's three columns (summary, month, times) each fit their content.
 const measure = computed(() => (props.wide ? 'max-w-[64rem]' : 'max-w-[40rem]'))
 // R1-02 (CEO ruling on the owner's 12 Dec answer "Dark by default, keep light"): the page opens dark, and the invitee,
@@ -184,15 +184,13 @@ onBeforeUnmount(() => {
     </main>
 
     <footer
-      v-if="!embed && (privacy || showPowered)"
+      v-if="!embed"
       class="mx-auto flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-sm text-ink-2"
       :class="measure"
     >
       <UiLink v-if="privacy" :href="privacy" external standalone tone="muted" class="min-h-11">{{ __('Privacy') }}</UiLink>
-      <p v-if="showPowered" class="py-3" data-testid="powered-by">{{ __('Powered by Benchpress Scheduler') }}</p>
+      <p class="py-3"><ProductCredit /></p>
     </footer>
-    <p v-else-if="embed && showPowered" class="px-4 pb-3 text-center text-xs text-ink-2" data-testid="powered-by">
-      {{ __('Powered by Benchpress Scheduler') }}
-    </p>
+    <p v-else class="px-4 pb-3 text-center text-xs text-ink-2"><ProductCredit /></p>
   </div>
 </template>

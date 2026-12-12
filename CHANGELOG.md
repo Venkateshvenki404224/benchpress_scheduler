@@ -65,6 +65,14 @@ run `bench build --app benchpress_scheduler`.
 
 ### Added
 
+- **Account emails in the Scheduler look.** The welcome / set-password email, password reset and sign-in link (and
+  Frappe's two-factor code and invitation emails, through their shared layout) now use the booking emails' card, the
+  workspace logo, colour and footer, with Scheduler wording: no Frappe name or logo. The welcome subject is
+  "Your {workspace} account is ready", and Website Settings' app name follows the workspace name, so Frappe's own
+  subjects ("Login To ...") do too. Other sites on the same bench keep Frappe's emails.
+- **"Powered by Benchpress Scheduler", linked to https://benchpress.cloud,** on every booking page and embed, the
+  sign-in pages, the sidebar and the Settings dialog. It is part of the product, so the Workspace switch that hid it
+  is gone.
 - **Settings › Email.** The outgoing email account is set up in the app, not in Desk. Pick the mail provider (Google
   Workspace or Gmail, Microsoft 365 or Outlook, Zoho Mail, Amazon SES or another server; each links to its page on app
   passwords), enter the address, sender name and password, and **Save and check**: the mail server must accept the

@@ -24,7 +24,7 @@ SETTINGS_FIELDS = (
 	"default_window_days",
 	# pending_expiry_hours and jitsi_base_url moved to Settings > System, System Manager only (api/system.py;
 	# owner, 12 Dec 2026)
-	"show_powered_by",
+	# show_powered_by: the "Powered by Benchpress Scheduler" credit is fixed on the pages (owner, 12 Dec 2026)
 	"privacy_policy_url",
 	"consent_text",
 	"embed_allowed_origins",
@@ -92,7 +92,6 @@ class _Errors:
 def _public_settings() -> dict:
 	row = frappe.get_doc(SETTINGS)
 	out = {f: row.get(f) for f in SETTINGS_FIELDS}
-	out["show_powered_by"] = 1 if row.show_powered_by else 0
 	return out
 
 
@@ -167,8 +166,6 @@ def save_settings(settings: dict):
 			clean[key] = err.run(key, v.plain, raw, 1000, "Consent text", multiline=True)
 		elif key == "embed_allowed_origins":
 			clean[key] = err.run(key, _origins, raw)
-		elif key == "show_powered_by":
-			clean[key] = 1 if raw in (True, 1, "1", "true", "True") else 0
 	err.raise_if_any()
 	doc.update({k: val for k, val in clean.items() if val is not None})
 	doc.save()

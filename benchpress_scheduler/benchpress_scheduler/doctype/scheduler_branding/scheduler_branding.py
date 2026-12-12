@@ -25,6 +25,9 @@ class SchedulerBranding(Document):
 		from benchpress_scheduler.branding import clear_cache
 
 		clear_cache()
+		from benchpress_scheduler.notify.account_mail import sync_app_name
+
+		sync_app_name()  # Frappe's own email subjects ("Login To {0}") use Website Settings app_name
 		# a request that reads the record before this save commits would cache the old values again
 		frappe.db.after_commit.add(clear_cache)
 

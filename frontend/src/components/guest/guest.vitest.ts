@@ -115,14 +115,12 @@ describe('state screens words', () => {
 })
 
 describe('shell', () => {
-  it('shows the powered-by footer only when boot.show_powered_by is true', async () => {
-    const w = await shell(false)
-    expect(w.text()).not.toContain('Powered by Benchpress Scheduler')
-    const { boot } = await import('@/boot')
-    boot.show_powered_by = true
-    const w2 = await shell(false)
-    expect(w2.text()).toContain('Powered by Benchpress Scheduler')
-    boot.show_powered_by = false
+  it('always shows "Powered by Benchpress Scheduler", linked to the product site (owner, 12 Dec 2026)', async () => {
+    for (const embed of [false, true]) {
+      const w = await shell(embed)
+      expect(w.text()).toContain('Powered by Benchpress Scheduler')
+      expect(w.get('[data-testid=powered-by-link]').attributes('href')).toBe('https://benchpress.cloud')
+    }
   })
   it('embed has no header and noindex', async () => {
     const w = await shell(true)

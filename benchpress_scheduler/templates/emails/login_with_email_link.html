@@ -1,0 +1,7 @@
+{#- Replaces Frappe's sign-in link email (notify/account_mail.py). Frappe gives link and minutes. -#}
+{%- import "benchpress_scheduler/templates/emails/bp_scheduler/account_part.html" as a -%}
+{%- set org = bp_account_mail().brand.name -%}
+{{ a.part("Sign in to " ~ org,
+  ["Use the button to sign in. The link works for " ~ (minutes or 10) ~ (" minute." if minutes == 1 else " minutes.")],
+  link, "Sign in",
+  "If you did not ask for this, ignore this email. Your account is safe.") }}

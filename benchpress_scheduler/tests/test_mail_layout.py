@@ -190,11 +190,12 @@ class TestLayoutFiles(IntegrationTestCase):
 			if not path.endswith(".html"):
 				continue
 			for e in expr.findall(open(path).read()):
-				if os.path.basename(path) == "wrapper.html" and e == "content":
-					continue  # the finished mail itself
+				if os.path.basename(path) in ("wrapper.html", "auth_email.html") and e == "content":
+					continue  # the finished mail itself; auth_email.html: the account email part Frappe rendered
 				# escaped first, then only literal replacements (the <wbr> breaks of the fallback address, T-53)
 				escaped_then_literal = re.fullmatch(r"\w+\|e(?:\|replace\('[^']*', '[^']*'\))+", e)
-				ok = e.endswith("|e") or e.startswith(("self.", "m.", "caller()")) or e in built or escaped_then_literal
+				# a.part(...): the account email part (bp_scheduler/account_part.html), which escapes every value inside
+				ok = e.endswith("|e") or e.startswith(("self.", "m.", "a.part(", "caller()")) or e in built or escaped_then_literal
 				self.assertTrue(ok, f"{path}: {{{{ {e} }}}} is not escaped")
 		for path in self.template_sources():
 			code = re.sub(r"(?s){#.*?#}", "", open(path).read())  # comments may name the rule

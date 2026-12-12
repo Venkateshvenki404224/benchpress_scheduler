@@ -7,6 +7,7 @@
 // The form column (max 400 px) comes first in reading and tab order; the art panel follows, aria-hidden, from
 // 961 px only. Light and dark follow the device (stores/branding.ts, kind 'auth') and the tenant colour comes
 // from the branding record through brand.js. Inputs and the main button are 48 px tall.
+import ProductCredit from '@/components/common/ProductCredit.vue'
 import { computed } from 'vue'
 import { boot } from '@/boot'
 import { UiLink } from '@/components/ui'
@@ -24,7 +25,6 @@ document.documentElement.dir = dirOf(lang)
 const view = computed(() => (boot.page === 'update-password' ? SetPassword : boot.page === 'welcome' ? AccountReady : SignIn))
 const logo = computed(() => logoUrl())
 const mark = computed(() => markUrl())
-const powered = boot.show_powered_by !== false
 </script>
 
 <template>
@@ -57,7 +57,7 @@ const powered = boot.show_powered_by !== false
         </main>
 
         <footer class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm text-ink-2">
-          <span v-if="powered">{{ __('Powered by Benchpress Scheduler') }}</span>
+          <ProductCredit />
           <UiLink href="/book" tone="muted" standalone data-testid="auth-book">{{ __('Book a meeting instead') }}</UiLink>
         </footer>
       </div>

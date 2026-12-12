@@ -1,0 +1,52 @@
+{#- Replaces Frappe's templates/emails/auth_email.html on sites with this app (notify/account_mail.py). Frappe wraps its
+    account emails in it: welcome / set password, password reset, sign-in link, two-factor code, invitations. Same card,
+    logo, colours and footer as the booking emails (bp_scheduler/layout.html). Light only, table based, 600 px at most.
+    Frappe gives `subject` and `content` (the email's own part, already rendered). -#}
+{%- import "benchpress_scheduler/templates/emails/bp_scheduler/macros.html" as m -%}
+{%- set c = bp_account_mail() -%}
+{%- set t = c.tok -%}
+{%- set brand = c.brand -%}
+<!DOCTYPE html>
+<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>{{ (subject or brand.name)|e }}</title>
+{{ m.styles(t, brand, c.fill, c.fill_text, c.outlook_font) }}
+</head>
+<body style="margin:0;padding:0;background-color:{{ t['paper']|e }};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:{{ t['paper']|e }};">
+<tr><td align="center" class="bp-page" style="padding:24px 12px;">
+<!--[if mso]><table role="presentation" align="center" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td width="600"><![endif]-->
+<table role="presentation" class="bp-card" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:{{ t['paper-2']|e }};font-family:{{ c.font|e }};color:{{ t['ink']|e }};">
+  <tr><td class="bp-pad" style="padding:32px 32px 0 32px;">
+    {%- if brand.logo_url %}
+    {{ m.logo(brand, t) }}
+    {%- else %}
+    <p style="margin:0;font-size:18px;line-height:26px;font-weight:600;color:{{ t['ink']|e }};">{{ brand.name|e }}</p>
+    {%- endif %}
+  </td></tr>
+  <tr><td class="bp-pad" style="padding:24px 32px 0 32px;font-size:16px;line-height:24px;color:{{ t['ink']|e }};">
+    {{ content }}
+  </td></tr>
+  <tr><td class="bp-pad" style="padding:24px 32px 32px 32px;">
+    <div style="border-top:1px solid {{ t['line']|e }};padding-top:24px;font-size:13px;line-height:20px;color:{{ t['ink-2']|e }};">
+      {%- if brand.footer_text %}
+      <p style="margin:0;">{{ brand.footer_text|e }}</p>
+      {%- endif %}
+      <p style="margin:0;">Sent by {{ brand.name|e }}.</p>
+      {%- if brand.show_powered_by %}
+      <p style="margin:0;">Powered by Benchpress Scheduler</p>
+      {%- endif %}
+    </div>
+  </td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+</table>
+</body>
+</html>

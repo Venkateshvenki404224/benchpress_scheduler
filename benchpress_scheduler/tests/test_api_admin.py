@@ -104,12 +104,13 @@ class TestAdminApi(IntegrationTestCase):
 				"default_min_notice_minutes": "120", "default_window_days": 45,
 				"privacy_policy_url": "https://demo.example.com/privacy",
 				"consent_text": "I agree <script>alert(1)</script>to the demo terms",
-				"show_powered_by": 0, "embed_allowed_origins": "https://a.example.com/\nhttps://a.example.com\nhttp://demo.localhost:8000",
+				"embed_allowed_origins": "https://a.example.com/\nhttps://a.example.com\nhttp://demo.localhost:8000",
 			},
 		)
 		self.assertEqual(res["default_timezone"], "Europe/Berlin")
 		self.assertEqual(res["time_format"], "24 h")
-		self.assertEqual((res["default_min_notice_minutes"], res["default_window_days"], res["show_powered_by"]), (120, 45, 0))
+		self.assertEqual((res["default_min_notice_minutes"], res["default_window_days"]), (120, 45))
+		self.assertNotIn("show_powered_by", res)  # the credit is fixed (owner, 12 Dec 2026)
 		self.assertNotIn("<", res["consent_text"])
 		self.assertEqual(res["embed_allowed_origins"], "https://a.example.com\nhttp://demo.localhost:8000")
 		self.assertEqual(self.call("admin", "get_settings")["week_start"], "Sunday")

@@ -21,7 +21,6 @@ import {
   UiRadioGroup,
   UiSelect,
   UiSkeleton,
-  UiSwitch,
   UiTextarea,
   UiVisuallyHidden,
   stateOf,
@@ -41,7 +40,6 @@ interface Form {
   default_window_days: string
   privacy_policy_url: string
   consent_text: string
-  show_powered_by: boolean
   embed_allowed_origins: string
   log_retention_days: string
 }
@@ -53,7 +51,6 @@ const DEFAULTS: Form = {
   default_window_days: '30',
   privacy_policy_url: '',
   consent_text: '',
-  show_powered_by: true,
   embed_allowed_origins: '',
   log_retention_days: '7',
 }
@@ -79,7 +76,6 @@ function normalise(r: Record<string, any> | null | undefined): Form {
     default_window_days: s(x.default_window_days, DEFAULTS.default_window_days),
     privacy_policy_url: s(x.privacy_policy_url) || s(x.privacy_url),
     consent_text: s(x.consent_text),
-    show_powered_by: x.show_powered_by === undefined ? true : !!Number(x.show_powered_by) || x.show_powered_by === true,
     embed_allowed_origins: s(x.embed_allowed_origins),
     log_retention_days: s(x.log_retention_days, DEFAULTS.log_retention_days),
   }
@@ -147,13 +143,12 @@ async function save() {
         default_window_days: Number(f.default_window_days),
         privacy_policy_url: f.privacy_policy_url.trim(),
         consent_text: f.consent_text.trim(),
-        show_powered_by: f.show_powered_by ? 1 : 0,
         embed_allowed_origins: originLines(f.embed_allowed_origins).join('\n'),
         log_retention_days: Number(f.log_retention_days),
       },
     })
     if (saved && typeof saved === 'object')
-      form.value = normalise({ ...f, ...saved, show_powered_by: saved.show_powered_by ?? (f.show_powered_by ? 1 : 0), time_format: saved.time_format ?? f.time_format })
+      form.value = normalise({ ...f, ...saved, time_format: saved.time_format ?? f.time_format })
     loaded.value = { ...form.value! }
     status.value = 'saved'
   } catch (e: any) {
@@ -337,12 +332,6 @@ async function resetDemo() {
               :help="__('A small line at the bottom of booking pages.')"
               data-testid="f-privacy"
               @update:model-value="set('privacy_policy_url', $event)"
-            />
-            <UiSwitch
-              :model-value="form!.show_powered_by"
-              :label="__('Show Powered by Benchpress Scheduler')"
-              data-testid="f-powered"
-              @update:model-value="(v) => set('show_powered_by', v)"
             />
           </div>
         </UiPanel>

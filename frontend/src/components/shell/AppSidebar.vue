@@ -3,6 +3,7 @@
 // its inline end. Head 56 px (the header's height, so the two line up), then the screens with text labels. It never
 // collapses to a rail and nothing animates its width. Below 1024 px the same head and list open in a UiDrawer
 // (AppShell). The person's name and role live in the user menu. Getting started (the product tours) sits at the foot.
+import ProductCredit from '@/components/common/ProductCredit.vue'
 import AppNav from './AppNav.vue'
 import BrandHome from './BrandHome.vue'
 import GettingStarted from './GettingStarted.vue'
@@ -18,6 +19,7 @@ import GettingStarted from './GettingStarted.vue'
     </div>
     <div class="shrink-0 px-3 pb-3 pt-2">
       <GettingStarted />
+      <p class="mt-3 px-1 text-xs text-ink-2"><ProductCredit /></p>
     </div>
   </div>
 </template>

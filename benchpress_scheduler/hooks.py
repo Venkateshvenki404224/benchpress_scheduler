@@ -2,7 +2,7 @@ app_name = "benchpress_scheduler"
 app_title = "Benchpress Scheduler"
 app_publisher = "Benchpress"
 app_description = "Scheduling for meetings and appointments"
-app_email = "dev@benchpress.example.com"
+app_email = "dev@benchpress.cloud"
 app_license = "agpl-3.0"
 app_logo_url = "/assets/benchpress_scheduler/images/benchpress-scheduler.svg"
 
@@ -95,3 +95,8 @@ scheduler_events = {
 	},
 	"daily": ["benchpress_scheduler.jobs.tasks.purge"],
 }
+
+# Account emails in the Scheduler look (notify/account_mail.py): the templates read the brand through this method, and
+# the welcome / set-password email gets the workspace's subject.
+jinja = {"methods": ["benchpress_scheduler.notify.account_mail.bp_account_mail"]}
+welcome_email = "benchpress_scheduler.notify.account_mail.welcome_subject"

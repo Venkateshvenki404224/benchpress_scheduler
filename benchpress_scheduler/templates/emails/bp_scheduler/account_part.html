@@ -1,0 +1,18 @@
+{#- One account email part (welcome, reset, sign-in link) inside auth_email.html: heading, sentences, the one button,
+    the address under it, the "ignore" line. Called by new_user.html, password_reset.html, login_with_email_link.html. -#}
+{%- import "benchpress_scheduler/templates/emails/bp_scheduler/macros.html" as m -%}
+{%- macro part(heading, lines, url, label, ignore) -%}
+{%- set c = bp_account_mail() -%}
+{%- set t = c.tok -%}
+<h1 style="margin:0;font-family:{{ c.font|e }};font-size:24px;line-height:32px;font-weight:600;color:{{ t['ink']|e }};">{{ heading|e }}</h1>
+{%- for line in lines %}
+<p style="margin:12px 0 0 0;font-size:16px;line-height:24px;color:{{ t['ink']|e }};">{{ line|e }}</p>
+{%- endfor %}
+{%- if url %}
+<div style="margin:24px 0 0 0;">{{ m.button(url, label, c.fill, c.fill_text, c.font) }}</div>
+<p class="bp-url" style="margin:12px 0 0 0;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">If the button does not work, open this address: {{ m.link(url, url, t, true) }}</p>
+{%- endif %}
+{%- if ignore %}
+<p style="margin:16px 0 0 0;font-size:14px;line-height:22px;color:{{ t['ink-2']|e }};">{{ ignore|e }}</p>
+{%- endif %}
+{%- endmacro -%}

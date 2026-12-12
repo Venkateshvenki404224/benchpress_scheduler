@@ -17,6 +17,7 @@
 // ground and are parted by a hairline and their heading, so the dialog holds no card in a card (DESIGN.md).
 // `settings-pane-foot` under the pane holds a section's pinned action bar (Teleport target; Assignment rules' rule page,
 // Option C), so the bar stays outside the scrolling area.
+import ProductCredit from '@/components/common/ProductCredit.vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { __ } from '@/i18n'
@@ -137,6 +138,7 @@ const ITEM =
             </ul>
           </div>
         </div>
+        <p class="hidden px-4 pb-4 pt-6 text-xs text-ink-2 md:block"><ProductCredit /></p>
       </nav>
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="min-h-0 flex-1 overflow-y-auto" data-testid="settings-pane">

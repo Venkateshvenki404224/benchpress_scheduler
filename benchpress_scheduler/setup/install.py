@@ -23,6 +23,9 @@ def _run():
 	ensure_system_defaults()
 	ensure_singles(site_zone)
 	move_untouched_default_accent()
+	from benchpress_scheduler.notify.account_mail import sync_app_name
+
+	sync_app_name()  # Frappe's account email subjects read Website Settings app_name ("Frappe" on a new site)
 	# sync_host_starts() runs only from patches/booking_indexes.py (P7, scale test): on every migrate it scanned and
 	# locked every booking host row; the booking document keeps the column right on every save.
 	ensure_indexes()

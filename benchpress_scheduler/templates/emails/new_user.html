@@ -1,0 +1,10 @@
+{#- Replaces Frappe's welcome / set-password email (notify/account_mail.py). Sent to an invited host or admin and to
+    someone who creates an account. Frappe gives first_name, user, link, site_url. -#}
+{%- import "benchpress_scheduler/templates/emails/bp_scheduler/account_part.html" as a -%}
+{%- set org = bp_account_mail().brand.name -%}
+{{ a.part(
+  "Your account is ready",
+  ["Hi " ~ (first_name or "there") ~ ", you have an account on " ~ org ~ "'s booking workspace. Set a password to sign in.",
+   "You sign in with " ~ user ~ "."],
+  link, "Set your password",
+  "If you did not expect this email, you can ignore it.") }}

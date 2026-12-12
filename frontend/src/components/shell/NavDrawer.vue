@@ -4,6 +4,7 @@
 // current screen on open, Tab stays inside, Escape and the backdrop close it, focus returns to the menu button
 // (sidebar-toggle), and it closes when a screen is picked. It slides by transform over --dur-long (UiDrawer), at once
 // under reduced motion. AppShell loads this file only below 1024 px, so the guest shell never downloads it.
+import ProductCredit from '@/components/common/ProductCredit.vue'
 import { nextTick } from 'vue'
 import { __ } from '@/i18n'
 import { closeNav, layout } from '@/stores/layout'
@@ -47,5 +48,6 @@ function focusToggle(e: Event) {
     </template>
     <AppNav @navigate="closeNav" />
     <div class="mt-6"><GettingStarted @started="closeNav" /></div>
+    <p class="mt-4 px-1 text-xs text-ink-2"><ProductCredit /></p>
   </UiDrawer>
 </template>

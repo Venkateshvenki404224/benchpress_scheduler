@@ -23,7 +23,7 @@ KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 MAX_QUESTIONS = 20
 MAX_OPTIONS = 50
 MAX_REMINDERS = 5
-MAX_HOSTS = 20
+MAX_HOSTS = 50  # owner, 12 Dec 2026: 50 hosts, the same as an assignment rule
 PROTECTED = ("owner_kind", "host", "team", "route_key", "is_demo")
 ASSIGNMENT_METHODS = ("Round Robin", "Load Balancing")
 

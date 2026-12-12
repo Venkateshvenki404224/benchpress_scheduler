@@ -285,7 +285,7 @@ def leftovers() -> dict[str, int]:
 	}
 
 
-def retry_on_deadlock(fn, tries=10):
+def retry_on_deadlock(fn, tries=20):
 	"""Run a cleanup again from a fresh transaction when it collides with a background worker updating the same
 	job rows (a deadlock, or "record has changed" under the snapshot isolation MariaDB 11.8 uses by default), or when
 	``delete_doc``'s no-wait row lock finds the worker holding that row for a moment (QueryTimeoutError)."""
@@ -296,4 +296,4 @@ def retry_on_deadlock(fn, tries=10):
 			frappe.db.rollback()
 			if i == tries - 1:
 				raise
-			time.sleep(0.5)
+			time.sleep(min(0.5 * (i + 1), 2))  # a slow CI worker can hold a job row for several seconds

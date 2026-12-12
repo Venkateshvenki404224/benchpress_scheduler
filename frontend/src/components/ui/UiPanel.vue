@@ -5,6 +5,7 @@
 // Reka: https://reka-ui.com/docs/utilities/primitive
 //   parts: Primitive (as section by default; `as` changes the element)
 // APG: none (not interactive; a region named by its heading when the page gives it aria-labelledby or aria-label)
+//   WAI: https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/
 // Keyboard: None of its own; the controls inside keep their own.
 //
 //   <UiPanel :title="__('Weekly hours')" :subtitle="__('Asia/Kolkata')" data-testid="weekly">
@@ -15,6 +16,7 @@
 //   body padding, for tables and lists that run edge to edge), as ('section'), headingLevel (2), fill (the panel takes
 //   its grid cell's full height and the body grows, so cards in one row line up; added 11 Dec 2026 for Integrations). Slots: default,
 //   header (replaces the title block), actions, footer. Attributes (data-testid, aria-label, role) land on the root.
+// data-ui="panel" on the root lets a container that is itself a card flatten it (the Settings dialog below 640 px).
 import { Primitive, type AsTag } from 'reka-ui'
 import type { Component } from 'vue'
 
@@ -35,7 +37,7 @@ withDefaults(
 </script>
 
 <template>
-  <Primitive :as="as" class="min-w-0 rounded-surface border border-line bg-paper-2 text-ink" :class="fill ? 'flex h-full flex-col' : ''">
+  <Primitive :as="as" data-ui="panel" class="min-w-0 rounded-surface border border-line bg-paper-2 text-ink" :class="fill ? 'flex h-full flex-col' : ''">
     <div v-if="title || $slots.header || $slots.actions" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4" :class="flush ? 'pb-3' : ''">
       <slot name="header">
         <div class="flex min-w-0 items-center gap-2.5">

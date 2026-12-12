@@ -411,7 +411,9 @@ class TestDoctypes(IntegrationTestCase):
 		text = re.sub(r"<[^>]+>", " ", html)
 		self.assertNotIn("Frappe", text)
 		self.assertIn("Benchpress Scheduler", html)
-		self.assertIn("Sign in to Benchpress Scheduler", html)
+		# the app's own sign-in page (www/login.py, owner 12 Dec 2026) draws "Sign in" in the browser; the server page
+		# carries the product name and the app's assets, never Frappe's login form
+		self.assertNotIn('id="login_email"', html)
 		self.assertIn("/assets/benchpress_scheduler/", html)
 
 	# ------------------------------------------------------------------ permissions: read isolation

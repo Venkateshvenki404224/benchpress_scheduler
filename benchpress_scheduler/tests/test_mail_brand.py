@@ -347,3 +347,34 @@ class TestQueuedMailHtml(m.MailCase):
 			self.assertNotIn("/*", r.html)
 		host = self.by_to(rows, m.H1)
 		self.assertIn("<v:roundrect", host.html)  # the host copy always has its "Open booking" button
+
+
+class TestHostSender(IntegrationTestCase):
+	"""Fix round 1 D4: a host's copy of a booking mail (and the reconnect mail) comes From the workspace's brand
+	name, never From the Email Account's own name, which only admins see (plan 8.1 rule 7)."""
+
+	ACCOUNT = frappe._dict(name="Demo outbox", email_id="demo.outbox@example.com", default_sender='"Demo outbox" <demo.outbox@example.com>')
+
+	def _sender(self, organisation_name):
+		with mock.patch("benchpress_scheduler.branding.get_branding", return_value={"organisation_name": organisation_name}):
+			return mail._system_sender(self.ACCOUNT)
+
+	def test_the_brand_name_is_the_sender_name(self):
+		sender = self._sender("Demo Co Consulting")
+		self.assertEqual(sender, "Demo Co Consulting <demo.outbox@example.com>")
+		self.assertNotIn("Demo outbox", sender)
+
+	def test_without_a_brand_name_it_reads_benchpress_scheduler(self):
+		self.assertEqual(self._sender(""), "Benchpress Scheduler <demo.outbox@example.com>")
+
+	def test_a_brand_name_cannot_break_the_header(self):
+		sender = self._sender('Evil "Co" <x@evil.example.com>\r\nBcc: y@evil.example.com')
+		self.assertTrue(sender.endswith("<demo.outbox@example.com>"), sender)
+		self.assertEqual(sender.count("@"), 1, sender)
+		self.assertNotIn("\n", sender)
+
+	def test_no_account_is_still_email_not_set_up(self):
+		from benchpress_scheduler.integrations.base import ProviderError
+
+		with self.assertRaises(ProviderError):
+			mail._system_sender(frappe._dict(name="x", email_id=""))

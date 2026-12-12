@@ -1,6 +1,6 @@
-// frappe-ui 1.1.0's lucide icon plugin, imported by path (its package `exports` map does not list it). It keeps
-// every `lucide-*` icon class the screens use.
-import lucide from './node_modules/frappe-ui/tailwind/lucideIconsPlugin.js'
+// The `lucide-*` icon classes the screens use: the same icons and classes as frappe-ui 1.1.0's lucide plugin, written
+// compact (src/design/tailwind.icons.js, T56-16: the entry stylesheet blocks the booking page's first paint).
+import lucide from './src/design/tailwind.icons.js'
 import { theme } from './src/design/tailwind.theme.js'
 
 // The Benchpress Scheduler theme is the whole theme (plan 40 D-17, 31 D5): colours, fonts, sizes, radius, shadows,

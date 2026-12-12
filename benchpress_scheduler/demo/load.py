@@ -12,6 +12,9 @@ users and host rows) and stamps `last_login` of the four core users; a Branding 
 "Support call" has the optional question `product` and the assignment rule "Hardware questions" (data.ASSIGNMENT_RULES,
 assignment rules plan §7); a wipe deletes every rule that lists a demo event type or host, so both Round Robin
 pointers start empty after each reset.
+The demo workspace zone (Scheduler Settings.default_timezone) is the admin's, Asia/Kolkata (data.DEMO_ZONE): a load
+sets it and keeps the zone it replaced in this site's config (data.ZONE_BEFORE_KEY); `remove` and a failed load put
+that zone back.
 The loader works on the site it is run on and never names another. It refuses to run unless this site's config
 has `scheduler_allow_demo` (developer mode alone is not enough: it is often set for the whole bench). From a web
 request it also needs `scheduler_demo_mode`, which only a demo load sets, so a reset never runs on a real site.
@@ -110,6 +113,32 @@ def _edit_site_config(set_keys: dict | None = None, drop_keys: tuple = ()) -> No
 		frappe.local.conf.pop(k, None)
 	with open(path, "w") as fh:
 		json.dump(conf, fh, indent=1, sort_keys=True)
+
+
+# ------------------------------------------------------------------------------------------ workspace zone
+def _workspace_zone() -> str | None:
+	return frappe.db.get_single_value("Scheduler Settings", "default_timezone")
+
+
+def _write_workspace_zone(zone: str | None) -> None:
+	frappe.db.set_single_value("Scheduler Settings", "default_timezone", zone or None)
+	frappe.clear_document_cache("Scheduler Settings", "Scheduler Settings")
+
+
+def _set_demo_zone() -> None:
+	"""DR2-01: the demo workspace speaks the admin's zone (data.DEMO_ZONE), so a rule's days are judged in India time
+	and the rule page names the same zone as Bookings and the Dashboard. The zone it replaced is kept in this site's
+	config (data.ZONE_BEFORE_KEY) the first time only, so a reload never records the demo's own zone as "before"."""
+	if D.ZONE_BEFORE_KEY not in frappe.local.conf:
+		_edit_site_config({D.ZONE_BEFORE_KEY: _workspace_zone() or ""})
+	if _workspace_zone() != D.DEMO_ZONE:
+		_write_workspace_zone(D.DEMO_ZONE)
+
+
+def _restore_zone() -> None:
+	"""Put back the workspace zone the demo replaced (remove, failed load). The caller drops data.ZONE_BEFORE_KEY."""
+	if D.ZONE_BEFORE_KEY in frappe.local.conf:
+		_write_workspace_zone(frappe.local.conf.get(D.ZONE_BEFORE_KEY))
 
 
 # ------------------------------------------------------------------------------------------ mail catcher
@@ -293,6 +322,7 @@ def _wipe(*, delete_users: bool, reset_branding: bool) -> dict:
 		n["email_account"] = 1
 	n["users"] = _kill("User", [e for e in D.USER_EMAILS]) if delete_users else 0
 	if delete_users:
+		_restore_zone()
 		_edit_site_config(drop_keys=D.SITE_CONFIG_KEYS)
 		if os.path.exists(D.WEBHOOK_SECRET_FILE):
 			os.remove(D.WEBHOOK_SECRET_FILE)
@@ -739,6 +769,7 @@ def _load(with_branding: bool) -> dict:
 	try:
 		# mail is muted, unless a local mail catcher (Mailpit) is configured: then it goes there and only there
 		_edit_site_config({"mute_emails": 0 if _mail_catcher() else 1, "scheduler_demo_mode": 1})
+		_set_demo_zone()
 		# a Branding nobody named (after first_run or default_branding) comes back too: `reset` restores the demo
 		# state, where every required step is done; a name a person typed is kept unless `with_branding`
 		if with_branding or _branding_untouched(frappe.get_doc("Scheduler Branding")):
@@ -769,6 +800,8 @@ def _config_snapshot() -> dict:
 def _undo_site_effects(before: dict, had_outbox: bool) -> None:
 	"""After a failed load: the site config keys and the outbox account as they were before it started."""
 	frappe.db.rollback()
+	if D.ZONE_BEFORE_KEY not in before:  # this load replaced the zone (it may have been committed): put it back
+		_restore_zone()
 	_edit_site_config(set_keys=before, drop_keys=tuple(k for k in D.SITE_CONFIG_KEYS if k not in before))
 	if not had_outbox and frappe.db.exists("Email Account", D.OUTBOX_ACCOUNT):
 		frappe.delete_doc("Email Account", D.OUTBOX_ACCOUNT, force=True, ignore_permissions=True, delete_permanently=True)

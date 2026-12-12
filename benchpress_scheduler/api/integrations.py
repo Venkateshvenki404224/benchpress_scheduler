@@ -26,7 +26,7 @@ def _check_provider_scope(provider: str, scope: str):
 		require_role(ADMIN_ROLE)
 
 
-ZOHO_NOTE = "Not yet verified live with a real Zoho account."
+ZOHO_NOTE = "Not yet tested with a real Zoho account."
 ZOHO_DC_NOTE = " The Calendar and Meeting addresses for this data centre are also unconfirmed."
 
 
@@ -88,7 +88,7 @@ def zoho_card(scope: str = "workspace", user: str | None = None) -> dict:
 	return card
 
 
-GOOGLE_NOTE = "Not yet verified live with a real Google account."
+GOOGLE_NOTE = "Not yet tested with a real Google account."
 
 
 def google_card(scope: str = "host", user: str | None = None) -> dict:

@@ -85,6 +85,15 @@ class TestTasks(IntegrationTestCase):
 		self.assertEqual(len(self.reminder_jobs(b.name)), 3)
 		self.assertEqual(len(self.reminder_jobs(b.name)), len({j.idempotency_key for j in self.reminder_jobs(b.name)}))
 
+	def test_a_reminder_more_than_a_day_late_is_skipped(self):
+		# P2 (scale test): the scan reads one day of due reminders; an older unsent row is never sent
+		b = self.book(self.ev_remind)
+		self.due(b.name, minutes_ago=25 * 60)
+		self.assertEqual(tasks._due_reminders(utcnow(), 200), [])
+		self.assertEqual(tasks.send_reminders(utcnow()), 0)
+		self.due(b.name, minutes_ago=23 * 60)
+		self.assertEqual({r.parent for r in tasks._due_reminders(utcnow(), 200)}, {b.name})
+
 	def test_the_claim_is_a_conditional_update(self):
 		b = self.book(self.ev_remind)
 		self.due(b.name)

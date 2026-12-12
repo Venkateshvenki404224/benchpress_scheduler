@@ -142,6 +142,19 @@ describe('shell', () => {
     expect(h.text()).toContain('Benchpress Scheduler')
     expect(h.html()).not.toMatch(/bg-accent|bg-primary/)
   })
+  it('R1-02: the invitee can switch the theme from the header; an embed has no switch', async () => {
+    const { theme, setTheme } = await import('@/stores/branding')
+    setTheme('dark')
+    const w = await shell(false)
+    const t = w.get('[data-testid=guest-theme-toggle]')
+    expect(t.attributes('aria-label')).toBe('Switch to light')
+    await t.trigger('click')
+    expect(theme.dark).toBe(false)
+    expect(w.get('[data-testid=guest-theme-toggle]').attributes('aria-label')).toBe('Switch to dark')
+    setTheme('dark')
+    const e = await shell(true)
+    expect(e.find('[data-testid=guest-theme-toggle]').exists()).toBe(false)
+  })
   it('<html lang> and dir follow boot.lang', async () => {
     const { boot } = await import('@/boot')
     const before = boot.lang
@@ -211,7 +224,8 @@ describe('colour and url helpers', () => {
     expect(kindLabel('One-on-one')).toBe('')
     expect(kindLabel(undefined)).toBe('')
     expect(kindLabel('Group')).toBe('Group')
-    expect(kindLabel('Round robin')).toBe('Round robin')
+    expect(kindLabel('Round robin')).toBe('With one of the team')
+    expect(kindLabel('Collective')).toBe('With the whole team')
   })
 })
 

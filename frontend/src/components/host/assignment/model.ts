@@ -7,6 +7,8 @@ import { WEEKDAYS, type AssignMethod } from './summary'
 export interface RuleHost {
   host: string
   display_name: string
+  /** The host's picture URL (admin API sends it; '' when none). UiOrderedList shows it in place of initials. */
+  photo?: string
 }
 export interface RuleEventTypeRef {
   name: string
@@ -94,7 +96,7 @@ export function formFromRule(rule: RuleRow | null | undefined): RuleForm {
     answer_values: rule.question_key && choice ? values : [],
     answers_text: rule.question_key && !choice ? values.join('\n') : '',
     days: WEEKDAYS.filter((d) => (rule.days || []).includes(d)),
-    hosts: (rule.hosts || []).map((h) => ({ host: h.host, display_name: h.display_name || h.host })),
+    hosts: (rule.hosts || []).map((h) => ({ host: h.host, display_name: h.display_name || h.host, ...(h.photo ? { photo: h.photo } : {}) })),
   }
 }
 

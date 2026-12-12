@@ -56,8 +56,10 @@ const props = withDefaults(
     size?: UiSize
     disabled?: boolean
     ariaLabel?: string
+    /** Always six week rows (true: a popover keeps its height from month to month), or only the weeks the month needs. */
+    fixedWeeks?: boolean
   }>(),
-  { modelValue: null, availableDays: null, weekStartsOn: 1, size: 'md' },
+  { modelValue: null, availableDays: null, weekStartsOn: 1, size: 'md', fixedWeeks: true },
 )
 const emit = defineEmits<{ 'update:modelValue': [string | null]; 'update:month': [string] }>()
 
@@ -229,7 +231,7 @@ const navBtn = computed(() => (touch.value ? 'size-11' : 'size-9 [@media(pointer
     :is-date-disabled="blocked"
     :disabled="disabled"
     :prevent-deselect="true"
-    :fixed-weeks="true"
+    :fixed-weeks="fixedWeeks"
     :calendar-label="calendarLabel"
     :aria-busy="loading ? 'true' : undefined"
     class="ui-calendar w-full select-none text-ink"

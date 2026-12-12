@@ -16,7 +16,8 @@
 //   <UiCoachMark :open="on" :reference="el" :title="__('Event types')" :step="2" :total="11"
 //     :next-label="__('Next')" @next="next" @back="back" @end="end">{{ __('An event type is ...') }}</UiCoachMark>
 //
-// Props: open, reference (HTMLElement | null), title, step and total ("2 of 11"), side (bottom), nextLabel, backLabel,
+// Props: open, reference (HTMLElement | null), title, step and total ("2 of 11"), side (bottom), align (center: where
+//   along that side the panel lines up with the element; no element keeps it centred), nextLabel, backLabel,
 //   endLabel, hint (a second, quieter line: "Do it now, or choose Next."), portalTo (an element; default body).
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
@@ -32,13 +33,14 @@ const props = withDefaults(
     step: number
     total: number
     side?: 'top' | 'right' | 'bottom' | 'left'
+    align?: 'start' | 'center' | 'end'
     nextLabel?: string
     backLabel?: string
     endLabel?: string
     hint?: string
     portalTo?: HTMLElement | null
   }>(),
-  { reference: null, side: 'bottom', nextLabel: undefined, backLabel: undefined, endLabel: undefined, hint: undefined, portalTo: null },
+  { reference: null, side: 'bottom', align: 'center', nextLabel: undefined, backLabel: undefined, endLabel: undefined, hint: undefined, portalTo: null },
 )
 const emit = defineEmits<{ next: []; back: []; end: [] }>()
 
@@ -80,7 +82,7 @@ watch(
     <PopoverPortal :to="portalTo || 'body'">
       <PopoverContent
         :side="side"
-        align="center"
+        :align="reference ? align : 'center'"
         :side-offset="12"
         :avoid-collisions="true"
         :collision-padding="12"

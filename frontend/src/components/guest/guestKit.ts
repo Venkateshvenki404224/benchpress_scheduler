@@ -81,10 +81,12 @@ export function kindLabel(kind: string | undefined): string {
       return ''
     case 'group':
       return __('Group')
+    // 53-design-review-r2 §6: the invitee reads what the meeting is, not the admin's setting (which can also be
+    // Load balancing or a rule's pick).
     case 'round robin':
-      return __('Round robin')
+      return __('With one of the team')
     case 'collective':
-      return __('Collective')
+      return __('With the whole team')
     default:
       return kind || ''
   }

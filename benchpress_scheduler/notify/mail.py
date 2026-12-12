@@ -522,12 +522,19 @@ def sender_for(host: dict | None, *, outgoing=None) -> tuple[str, str | None]:
 
 
 def _system_sender(account=None) -> str:
+	"""From for mail to a host (their booking copies, the reconnect mail): the workspace's brand name
+	(Branding organisation_name, else "Benchpress Scheduler") at the outgoing account's address. Never the
+	Email Account's own name (`default_sender`): that is an admin's label (plan 8.1 rule 7, fix round 1 D4)."""
 	from frappe.email.doctype.email_account.email_account import EmailAccount
 
+	from benchpress_scheduler.branding import get_branding
+
 	account = account or EmailAccount.find_outgoing()
-	if not account or not account.email_id:
+	address = ics.clean_address(account.email_id) if account and account.email_id else ""
+	if not address:
 		raise ProviderError("no_outgoing_email", False, "Email is not set up")
-	return account.default_sender or account.email_id
+	name = display_name(get_branding().get("organisation_name")) or "Benchpress Scheduler"
+	return formataddr((name, address))
 
 
 # --------------------------------------------------------------------------- the handler

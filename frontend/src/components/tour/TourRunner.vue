@@ -144,6 +144,7 @@ onBeforeUnmount(() => {
     :step="tour.step + 1"
     :total="total"
     :side="step.side"
+    :align="step.align"
     :hint="step.hint ? __(step.hint) : undefined"
     :next-label="last ? __('Done') : __('Next')"
     @next="nextStep"

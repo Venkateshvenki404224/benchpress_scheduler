@@ -45,7 +45,7 @@ describe('time zone names', () => {
   })
 })
 
-const card = (o: Partial<Card> = {}): Card => ({ provider: 'google', scope: 'workspace', parts: ['calendar'], state: 'not_configured', account_label: '', verified_at: null, reason: '', redirect_uris: ['https://x/y'], dc: '', notes: 'Not yet verified live with a real Google account.', ...o })
+const card = (o: Partial<Card> = {}): Card => ({ provider: 'google', scope: 'workspace', parts: ['calendar'], state: 'not_configured', account_label: '', verified_at: null, reason: '', redirect_uris: ['https://x/y'], dc: '', notes: 'Not yet tested with a real Google account.', ...o })
 
 describe('plain Google / Zoho card for a Scheduler Admin', () => {
   // T-35: ux spec 44 §3 (Google and Zoho cards, admin who is not a System Manager) replaced the onboarding sentence:

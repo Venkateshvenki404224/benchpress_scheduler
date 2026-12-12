@@ -12,10 +12,12 @@
 // Keyboard: Tab moves through the section links, then the section's controls, then Close; Escape closes the dialog
 //   (or only the dialog opened on top of it); focus returns to where it was.
 // Below 768 px the sections become one scrolling row above the screen; the group names stay for assistive
-// technology (each list is labelled by its group name).
+// technology (each list is labelled by its group name). The row fades out at an edge with more sections past it, so
+// it shows that it scrolls (53-design-review R1-10). Below 640 px a section's UiPanels lose their border, radius and
+// ground and are parted by a hairline and their heading, so the dialog holds no card in a card (DESIGN.md).
 // `settings-pane-foot` under the pane holds a section's pinned action bar (Teleport target; Assignment rules' rule page,
 // Option C), so the bar stays outside the scrolling area.
-import { computed, defineAsyncComponent, onMounted, type Component } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { __ } from '@/i18n'
 import { UiDialog, UiLink } from '@/components/ui'
@@ -41,15 +43,40 @@ const section = computed(() => settingsSection(route.query.settings))
 const page = computed(() => (section.value ? PAGES[section.value.key] : null))
 const groups = computed(() => settingsGroups(isAdmin(), isSystemManager()))
 
+// The phone row's scroll cue: is there more of the row before (start) or after (end) what shows? scrollLeft runs
+// negative in a right-to-left page, so the distance is taken as a size.
+const strip = ref<HTMLElement | null>(null)
+const more = ref({ start: false, end: false })
+function measure() {
+  const el = strip.value
+  if (!el) return
+  const max = el.scrollWidth - el.clientWidth
+  const pos = Math.abs(el.scrollLeft)
+  more.value = { start: max > 1 && pos > 1, end: max > 1 && pos < max - 1 }
+}
+const FADE = {
+  end: '[mask-image:linear-gradient(to_right,currentColor_calc(100%-2.5rem),transparent)] rtl:[mask-image:linear-gradient(to_left,currentColor_calc(100%-2.5rem),transparent)]',
+  start: '[mask-image:linear-gradient(to_left,currentColor_calc(100%-2.5rem),transparent)] rtl:[mask-image:linear-gradient(to_right,currentColor_calc(100%-2.5rem),transparent)]',
+  both: '[mask-image:linear-gradient(to_right,transparent,currentColor_2.5rem,currentColor_calc(100%-2.5rem),transparent)]',
+}
+const fade = computed(() => (more.value.start && more.value.end ? FADE.both : more.value.end ? FADE.end : more.value.start ? FADE.start : ''))
+let resize: ResizeObserver | undefined
+
 // On open, focus moves to the open section's link (not the first one) and, in the phone row, scrolls it into view.
 // Reka focuses the first link as the dialog mounts; this runs right after.
-onMounted(() =>
+onMounted(() => {
   window.setTimeout(() => {
     const el = document.querySelector<HTMLElement>('[data-testid="settings-nav"] [aria-current="page"]')
     el?.focus({ preventScroll: true })
     el?.scrollIntoView({ block: 'nearest', inline: 'center' })
-  }, 60),
-)
+    measure()
+  }, 60)
+  if (typeof ResizeObserver !== 'undefined') {
+    resize = new ResizeObserver(measure)
+    if (strip.value) resize.observe(strip.value)
+  }
+})
+onBeforeUnmount(() => resize?.disconnect())
 
 function close() {
   const target = router.resolve(settingsClosed())
@@ -81,7 +108,13 @@ const ITEM =
         <!-- Below 768 px the end gap sits on the nav, not on the scrolling strip: padding inside a scroller only shows
              once it is scrolled to the end, so links slid under the Close button (end-3, up to 44 px wide under a
              coarse pointer; 12 + 44 = pe-14). Now no link target overlaps Close (WCAG 2.5.8; 53-design-review §9). -->
-        <div class="flex gap-1 overflow-x-auto py-2 pe-3 ps-3 md:block md:space-y-5 md:overflow-visible md:p-3 md:pt-5">
+        <div
+          ref="strip"
+          class="flex gap-1 overflow-x-auto py-2 pe-3 ps-3 md:block md:space-y-5 md:overflow-visible md:p-3 md:pt-5 md:[mask-image:none]"
+          :class="fade"
+          data-testid="settings-strip"
+          @scroll.passive="measure"
+        >
           <div v-for="g in groups" :key="g.label" class="flex shrink-0 md:block">
             <p :id="'settings-group-' + g.label.toLowerCase().replace(/\s+/g, '-')" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
               {{ __(g.label) }}
@@ -107,7 +140,9 @@ const ITEM =
       </nav>
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="min-h-0 flex-1 overflow-y-auto" data-testid="settings-pane">
-          <div class="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-12">
+          <div
+            class="mx-auto w-full max-w-4xl px-4 pb-8 pt-6 md:px-8 md:pt-12 max-sm:[&_[data-ui=panel]>*]:px-0 max-sm:[&_[data-ui=panel]]:rounded-none max-sm:[&_[data-ui=panel]]:border-x-0 max-sm:[&_[data-ui=panel]]:border-b-0 max-sm:[&_[data-ui=panel]]:bg-transparent"
+          >
             <component :is="page" v-if="page && section" :key="section.key" />
           </div>
         </div>

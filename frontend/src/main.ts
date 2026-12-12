@@ -22,7 +22,7 @@ if (boot.kind === 'host') installPwa()
 async function start() {
   // frappe-ui is the host app's data layer only (createResource); the guest closure never loads it (plan 40 D-11).
   const [{ router }] = await Promise.all([
-    boot.kind === 'guest' ? import('./router.guest') : import('./router.host'),
+    boot.kind === 'guest' ? import('./router.guest') : boot.kind === 'auth' ? import('./router.auth') : import('./router.host'),
     boot.kind === 'host' ? configureFrappeUi() : undefined,
   ])
   const app = createApp(App).use(router)

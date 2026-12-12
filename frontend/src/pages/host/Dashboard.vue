@@ -149,6 +149,9 @@ const days = computed<Day[]>(() => {
       return { key, label, rows }
     })
 })
+// Today first (always there once the timeline has rows), then the later days in order.
+const todayRow = computed(() => days.value.find((d) => d.key === todayKey))
+const laterDays = computed(() => days.value.filter((d) => d.key !== todayKey))
 const timelineState = computed<UiDataStatus>(() => {
   const d = data.value
   if (!d) return 'loading'
@@ -168,6 +171,9 @@ const links = computed(() => (data.value?.event_types || []).slice(0, LINKS_SHOW
 const moreLinks = computed(() => (data.value?.event_types || []).length > LINKS_SHOWN)
 
 const fullUrl = (path: string) => (/^https?:\/\//.test(path) ? path : window.location.origin + path)
+// A link path in pieces that each end in "/", so the line can break after a "/" (a <wbr> between pieces) from 768 px
+// up, where DESIGN.md (Dashboard) rules a path is never cut; below 768 px the line is shortened with an ellipsis.
+const pathParts = (path: string) => path.match(/[^/]*\/|[^/]+$/g) || [path]
 
 // Copy: the result shows on the button for 4 s ("Link copied"); a blocked clipboard shows the address to select.
 const copied = ref<string | null>(null)
@@ -407,19 +413,23 @@ async function confirmDecline() {
                 <BookingMiniList :rows="data.pending" show-date pending :show-host="!!session.isAdmin" :busy-uid="busy" @accept="accept" @decline="askDecline" />
               </section>
 
+              <!-- Today keeps its own section and the test id "today" it had at aed3158 (plan 8.2.4). -->
+              <section v-if="todayRow" class="mt-4" :aria-labelledby="'day-' + todayRow.key" data-testid="today">
+                <h3 :id="'day-' + todayRow.key" class="mb-2 text-sm font-semibold text-ink">{{ todayRow.label }}</h3>
+                <div :data-testid="'timeline-day-' + todayRow.key">
+                  <p v-if="!todayRow.rows.length" class="text-sm text-ink-2">{{ __('Nothing booked today.') }}</p>
+                  <BookingMiniList v-else :rows="todayRow.rows" :show-host="!!session.isAdmin" />
+                </div>
+              </section>
               <section
-                v-for="d in days"
+                v-for="d in laterDays"
                 :key="d.key"
                 class="mt-4"
                 :aria-labelledby="'day-' + d.key"
-                :data-testid="d.key === todayKey ? 'today' : 'timeline-day-' + d.key"
+                :data-testid="'timeline-day-' + d.key"
               >
                 <h3 :id="'day-' + d.key" class="mb-2 text-sm font-semibold text-ink">{{ d.label }}</h3>
-                <div v-if="d.key === todayKey" :data-testid="'timeline-day-' + d.key">
-                  <p v-if="!d.rows.length" class="text-sm text-ink-2">{{ __('Nothing booked today.') }}</p>
-                  <BookingMiniList v-else :rows="d.rows" :show-host="!!session.isAdmin" />
-                </div>
-                <BookingMiniList v-else :rows="d.rows" :show-host="!!session.isAdmin" />
+                <BookingMiniList :rows="d.rows" :show-host="!!session.isAdmin" />
               </section>
             </UiDataState>
           </div>
@@ -454,8 +464,13 @@ async function confirmDecline() {
                 <li v-for="et in links" :key="et.name" class="flex items-start gap-3 py-2.5 first:pt-0">
                   <div class="min-w-0 flex-1">
                     <p class="break-words text-sm font-medium text-ink">{{ et.title }}</p>
-                    <!-- One line, cut with an ellipsis (48-ceo-review M17); Copy link carries the whole address. -->
-                    <p class="truncate text-sm text-ink-2" :title="et.url" data-testid="link-path">{{ et.url }}</p>
+                    <!-- Below 768 px one line, cut with an ellipsis (48-ceo-review M17); from 768 px up the whole path,
+                         wrapping after a "/" (DESIGN.md Dashboard, 53-design-review R1-04). Copy link carries the address. -->
+                    <p
+                      class="truncate text-sm text-ink-2 md:overflow-visible md:whitespace-normal md:text-clip md:break-words"
+                      :title="et.url"
+                      data-testid="link-path"
+                    ><template v-for="(part, i) in pathParts(et.url)" :key="i"><wbr v-if="i" />{{ part }}</template></p>
                   </div>
                   <UiButton
                     variant="quiet"

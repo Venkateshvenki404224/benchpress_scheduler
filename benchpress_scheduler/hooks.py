@@ -34,7 +34,7 @@ before_request = [
 	"benchpress_scheduler.desk_gate.before_request",
 	"benchpress_scheduler.api.public.before_request",
 ]
-page_renderer = ["benchpress_scheduler.desk_gate.DeskGatePage"]
+page_renderer = ["benchpress_scheduler.desk_gate.DeskGatePage", "benchpress_scheduler.landing.ProductPage"]
 extend_bootinfo = ["benchpress_scheduler.desk_gate.refuse_desk_boot"]
 get_website_user_home_page = "benchpress_scheduler.desk_gate.home_page"
 

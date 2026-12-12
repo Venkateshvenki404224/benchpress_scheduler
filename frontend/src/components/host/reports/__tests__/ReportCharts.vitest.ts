@@ -91,6 +91,24 @@ describe('Heatmap', () => {
     expect(w.findAll('[data-testid=heatmap-table] tbody tr').length).toBe(7)
     expect(w.html()).not.toMatch(LITERAL)
   })
+
+  it('turns to one column per weekday when its panel is too narrow for one column per hour (R1-03)', async () => {
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 300 })
+    try {
+      const w = mount(Heatmap, { props: { grid } })
+      await nextTick()
+      expect(w.get('[data-testid=heatmap]').attributes('data-turned')).toBe('')
+      const g = w.get('.grid')
+      expect(g.attributes('style')).toContain('repeat(7,')
+      // the same cells, the same steps: 7 days x the trimmed hours (8 to 18)
+      expect(g.findAll('[data-step]').length).toBe(7 * 11)
+      expect(g.findAll('[data-step="5"]')[0].attributes('title')).toContain('10')
+      expect(w.findAll('[data-testid=heatmap-table] tbody tr').length).toBe(7)
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
+    }
+  })
 })
 
 describe('BreakdownTable', () => {
@@ -101,6 +119,9 @@ describe('BreakdownTable', () => {
     expect(head).toEqual(['Event type', 'Bookings', 'Held', 'Cancelled', 'No-shows'])
     expect(w.findAll('[data-testid=event-table-row]').length).toBe(1)
     expect(w.find('.bg-accent').exists()).toBe(true)
+    // R1-03: no minimum width under 640 px, so a restacked row keeps every value in view
+    expect(w.html()).not.toMatch(/(^|[\s"])min-w-\[460px\]/)
+    expect(w.html()).toContain('sm:min-w-[460px]')
     // the event type's own colour is data, not drawn: no colour literal reaches the markup
     expect(w.html()).not.toMatch(LITERAL)
   })

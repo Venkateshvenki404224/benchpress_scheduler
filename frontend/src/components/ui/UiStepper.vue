@@ -5,6 +5,7 @@
 //   parts: StepperRoot (vertical, non-linear, no announcement), StepperItem, StepperIndicator, StepperTitle,
 //   StepperDescription. No StepperTrigger: a step is not a button and there is no next or previous.
 // APG: none (a list of steps with states, not a widget; each step's action is a UiLink or UiButton)
+//   WAI: https://www.w3.org/WAI/tutorials/forms/multi-page/ (steps and their states)
 // Keyboard: None of its own. Tab moves through each step's action; Enter follows it.
 //
 //   <UiStepper :steps="steps" :label="__('Set up the workspace')" data-testid="setup-checklist">

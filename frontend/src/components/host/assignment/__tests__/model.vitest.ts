@@ -117,6 +117,9 @@ describe('assignment rule model', () => {
     } as RuleRow
     const f = formFromRule(row)
     expect(f.rule).toBe('Load Balancing')
+    expect(formFromRule({ ...row, hosts: [{ host: 'H1', display_name: 'One', photo: '/files/one.png' }] }).hosts).toEqual([
+      { host: 'H1', display_name: 'One', photo: '/files/one.png' },
+    ])
     expect(f.answers_text).toBe('a\nb')
     expect(f.answer_values).toEqual([])
     const before = snapshot(f)

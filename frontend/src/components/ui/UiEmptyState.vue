@@ -4,6 +4,7 @@
 // Reka: https://reka-ui.com/docs/utilities/primitive
 //   parts: Primitive (as div)
 // APG: none (not interactive; its action is a UiButton or UiLink in the `actions` slot)
+//   WAI: https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html
 // Keyboard: None of its own.
 //
 //   <UiEmptyState icon="lucide-calendar-plus" :title="__('Create your first event type')" data-testid="et-empty">

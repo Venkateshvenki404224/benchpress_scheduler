@@ -16,6 +16,10 @@ frontend/node_modules/
 /benchpress_scheduler/public/frontend/
 /benchpress_scheduler/www/scheduler.html
 /benchpress_scheduler/www/book.html
+# login-agent: the sign-in pages, copies of the same shell (scripts/build-frontend.sh)
+/benchpress_scheduler/www/login.html
+/benchpress_scheduler/www/update-password.html
+/benchpress_scheduler/www/welcome.html
 # UI redesign T-06: the answer-key records of plan 40 §3.8 (local evidence, not shipped)
 /_api_keys_before.json
 /_api_keys_after.json

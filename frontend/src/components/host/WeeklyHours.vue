@@ -128,15 +128,17 @@ const toggleTarget = (d: string, on: boolean | 'indeterminate') => {
             data-testid="range-end"
             @update:model-value="set(r.i, 'end', $event)"
           />
-          <UiButton variant="quiet" icon="lucide-x" :aria-label="__('Remove range on {0}', [dayLabel(d)])" data-testid="range-remove" @click="remove(r.i)" />
+          <UiButton variant="quiet" icon="lucide-x" class="text-ink-2 hover:text-accent-text" :aria-label="__('Remove range on {0}', [dayLabel(d)])" data-testid="range-remove" @click="remove(r.i)" />
         </div>
       </div>
 
+      <!-- R1-07: the row's icon buttons are ink-2, the accent only on hover (DESIGN.md: the accent fills the primary
+           action and the picked day and time); the per-range Remove above matches. -->
       <div v-if="rangesOf(d).length" class="col-start-2 row-start-1 flex shrink-0 items-center gap-1">
-        <UiButton variant="quiet" icon="lucide-plus" :aria-label="__('Add a range on {0}', [dayLabel(d)])" data-testid="range-add" @click="addRange(d)" />
+        <UiButton variant="quiet" icon="lucide-plus" class="text-ink-2 hover:text-accent-text" :aria-label="__('Add a range on {0}', [dayLabel(d)])" data-testid="range-add" @click="addRange(d)" />
         <UiPopover :open="copyOpen === d" :title="__('Copy {0} to', [dayLabel(d)])" align="end" @update:open="openCopy(d, $event)">
           <template #trigger>
-            <UiButton variant="quiet" icon="lucide-copy" :aria-label="__('Copy {0} to other days', [dayLabel(d)])" data-testid="range-copy" />
+            <UiButton variant="quiet" icon="lucide-copy" class="text-ink-2 hover:text-accent-text" :aria-label="__('Copy {0} to other days', [dayLabel(d)])" data-testid="range-copy" />
           </template>
           <div class="grid w-56 gap-1">
             <p class="pb-1 text-sm font-medium text-ink">{{ __('Copy {0} to', [dayLabel(d)]) }}</p>

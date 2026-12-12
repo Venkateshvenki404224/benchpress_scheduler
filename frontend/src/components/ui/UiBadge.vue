@@ -4,6 +4,7 @@
 // Reka: https://reka-ui.com/docs/utilities/primitive
 //   parts: Primitive (as span; `as` or `asChild` change the element)
 // APG: none (not interactive: a piece of text)
+//   WAI: https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html (always a text label)
 // Keyboard: None.
 //
 //   <UiBadge :tone="statusTone(b.status)" :label="__(b.status)" data-testid="drawer-status" />

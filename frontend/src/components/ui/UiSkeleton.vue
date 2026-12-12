@@ -5,6 +5,7 @@
 // Reka: https://reka-ui.com/docs/utilities/primitive
 //   parts: Primitive (as div)
 // APG: none (a placeholder; aria-busy with hidden "Loading", or aria-hidden inside UiDataState)
+//   WAI: https://www.w3.org/WAI/ARIA/apg/practices/hiding-semantics/
 // Keyboard: None.
 //
 //   <UiSkeleton :rows="3" />                      three 48 px rows after 300 ms

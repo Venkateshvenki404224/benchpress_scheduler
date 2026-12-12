@@ -8,6 +8,8 @@
 // offline (never loaded while offline), ready. Accept and Decline on Pending rows keep their success toasts (ux spec
 // section 10 rows 28 and 29: the row leaves the open tab); Decline asks first through UiAlertDialog.
 // The server decides which rows a person sees: a host gets their own and their teams' bookings, an admin all.
+// Below 640 px (53-design-review R1-05) only Search stays above the list; Event type, Host, From and To move into a
+// bottom sheet (UiDrawer) behind a "Filters" button that counts the active ones, so the first booking is in view.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -18,6 +20,7 @@ import {
   UiAlertDialog,
   UiButton,
   UiDataState,
+  UiDrawer,
   UiEmptyState,
   UiInput,
   UiPagination,
@@ -65,6 +68,19 @@ const tabs = computed<UiTab[]>(() => [
 ])
 const forbidden = computed(() => error.value?.status === 403)
 const filtered = computed(() => !!(eventType.value || host.value || dateFrom.value || dateTo.value || search.value))
+// The filters in the phone sheet that are set (Search stays outside it).
+const sheetFilters = computed(() => [eventType.value, host.value, dateFrom.value, dateTo.value].filter(Boolean).length)
+
+// Phone layout: below 640 px (Tailwind `sm`) the four filters live in the sheet; it closes when the window widens.
+const mqPhone = window.matchMedia('(max-width: 639.98px)')
+const phone = ref(mqPhone.matches)
+const filtersOpen = ref(false)
+function onPhoneChange() {
+  phone.value = mqPhone.matches
+  if (!phone.value) filtersOpen.value = false
+}
+mqPhone.addEventListener?.('change', onPhoneChange)
+onBeforeUnmount(() => mqPhone.removeEventListener?.('change', onPhoneChange))
 const state = computed<UiDataStatus>(() => {
   if (rows.value.length) return 'ready'
   if (error.value) return failureState(error.value)
@@ -259,16 +275,45 @@ async function decline() {
       <div class="w-full sm:w-64">
         <UiInput v-model="search" :label="__('Search')" icon="lucide-search" :placeholder="__('Invitee name or email')" data-testid="booking-search" />
       </div>
-      <div v-if="eventTypes.length" class="w-full sm:w-52">
-        <UiSelect v-model="eventType" :label="__('Event type')" :options="[{ label: __('All event types'), value: '' }, ...eventTypes]" data-testid="filter-event-type" />
-      </div>
-      <div v-if="canFilterHost && hosts.length" class="w-full sm:w-52">
-        <UiSelect v-model="host" :label="__('Host')" :options="[{ label: __('All hosts'), value: '' }, ...hosts]" data-testid="filter-host" />
-      </div>
-      <DateFilter v-model="dateFrom" :label="__('From')" />
-      <DateFilter v-model="dateTo" :label="__('To')" />
+      <template v-if="!phone">
+        <div v-if="eventTypes.length" class="w-full sm:w-52">
+          <UiSelect v-model="eventType" :label="__('Event type')" :options="[{ label: __('All event types'), value: '' }, ...eventTypes]" data-testid="filter-event-type" />
+        </div>
+        <div v-if="canFilterHost && hosts.length" class="w-full sm:w-52">
+          <UiSelect v-model="host" :label="__('Host')" :options="[{ label: __('All hosts'), value: '' }, ...hosts]" data-testid="filter-host" />
+        </div>
+        <DateFilter v-model="dateFrom" :label="__('From')" />
+        <DateFilter v-model="dateTo" :label="__('To')" />
+      </template>
+      <UiButton
+        v-else
+        variant="secondary"
+        icon="lucide-sliders-horizontal"
+        :label="sheetFilters ? __('Filters ({0})', [sheetFilters]) : __('Filters')"
+        aria-haspopup="dialog"
+        data-testid="filters-open"
+        @click="filtersOpen = true"
+      />
       <UiButton v-if="filtered" variant="quiet" :label="__('Clear filters')" data-testid="clear-filters" @click="clearFilters" />
     </div>
+
+    <UiDrawer v-if="phone" v-model:open="filtersOpen" side="bottom" :title="__('Filters')" data-testid="filters-sheet">
+      <div class="flex flex-col gap-4">
+        <UiSelect
+          v-if="eventTypes.length"
+          v-model="eventType"
+          :label="__('Event type')"
+          :options="[{ label: __('All event types'), value: '' }, ...eventTypes]"
+          data-testid="filter-event-type"
+        />
+        <UiSelect v-if="canFilterHost && hosts.length" v-model="host" :label="__('Host')" :options="[{ label: __('All hosts'), value: '' }, ...hosts]" data-testid="filter-host" />
+        <DateFilter v-model="dateFrom" :label="__('From')" />
+        <DateFilter v-model="dateTo" :label="__('To')" />
+      </div>
+      <template #footer>
+        <UiButton size="touch" :label="__('Show bookings')" data-testid="filters-done" @click="filtersOpen = false" />
+      </template>
+    </UiDrawer>
 
     <div class="mt-4 rounded-surface border border-line bg-paper-2 p-4" :aria-busy="loading ? 'true' : undefined">
       <UiDataState :state="state" :label="__('Bookings')" :error="error" :rows="6" @retry="load">

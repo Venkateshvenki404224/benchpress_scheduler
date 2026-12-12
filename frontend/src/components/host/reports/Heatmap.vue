@@ -6,7 +6,10 @@
 // legend below the grid shows each step with the counts it stands for instead of saying "darker". An empty cell is
 // only a hairline. Every figure has a text value: the cell's title on hover and a visually hidden table with the
 // same numbers (heatmap-table). No colour literal in this folder (DS-09).
-import { computed } from 'vue'
+// When the panel is too narrow for one column per hour (a phone, R1-03), the grid turns: weekdays become the seven
+// columns and hours the rows, so the whole week reads without sideways scrolling. The panel's own width decides,
+// not the viewport, so a narrow panel on a wide screen turns too.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { __, plural } from '@/i18n'
 import { hour12 } from '@/lib/when'
 import UiTable from '@/components/ui/UiTable.vue'
@@ -47,6 +50,22 @@ const legend = computed(() =>
     .map((s) => ({ ...s, text: s.lo === s.hi ? nf.format(s.lo) : __('{0} to {1}', [nf.format(s.lo), nf.format(s.hi)]) })),
 )
 
+// The width the hour-per-column grid needs: the 2.5rem day column, then 1.75rem per hour and the 0.125rem gaps.
+const box = ref<HTMLElement | null>(null)
+const width = ref(Number.POSITIVE_INFINITY)
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+const turned = computed(() => width.value < rem() * (2.5 + range.value.length * (1.75 + 0.125)))
+let ro: ResizeObserver | undefined
+onMounted(() => {
+  const measure = () => box.value && box.value.clientWidth > 0 && (width.value = box.value.clientWidth)
+  measure()
+  if (typeof ResizeObserver !== 'undefined' && box.value) {
+    ro = new ResizeObserver(measure)
+    ro.observe(box.value)
+  }
+})
+onBeforeUnmount(() => ro?.disconnect())
+
 const tableColumns = computed(() => [
   { key: 'day', label: __('Day') },
   ...range.value.map((h) => ({ key: 'h' + h, label: label(h), align: 'right' as const, num: true })),
@@ -57,10 +76,28 @@ const tableRows = computed(() =>
 </script>
 
 <template>
-  <div data-testid="heatmap">
-    <div class="overflow-x-auto" aria-hidden="true">
+  <div ref="box" data-testid="heatmap" :data-turned="turned ? '' : undefined">
+    <!-- narrow panel: one column per weekday, one row per hour -->
+    <div v-if="turned" aria-hidden="true">
+      <div class="grid items-center gap-0.5" :style="{ gridTemplateColumns: `2.5rem repeat(7, minmax(0, 1fr))` }">
+        <span></span>
+        <span v-for="d in DAYS" :key="'d' + d" class="text-center text-xs text-ink-2">{{ d }}</span>
+        <template v-for="h in range" :key="'r' + h">
+          <span class="text-xs tabular-nums text-ink-2">{{ label(h) }}</span>
+          <span
+            v-for="(d, di) in DAYS"
+            :key="d + h"
+            class="h-6"
+            :class="grid[di][h] ? RAMP[step(grid[di][h])] : 'bc-empty'"
+            :data-step="step(grid[di][h])"
+            :title="`${d} ${label(h)}: ${bookingsText(grid[di][h])}`"
+          ></span>
+        </template>
+      </div>
+    </div>
+    <div v-else class="overflow-x-auto" aria-hidden="true">
       <div>
-        <!-- each hour column is at least 1.75rem wide, so its label never overlaps; on a phone the grid scrolls -->
+        <!-- each hour column is at least 1.75rem wide, so its label never overlaps -->
         <div class="grid items-center gap-0.5" :style="{ gridTemplateColumns: `2.5rem repeat(${range.length}, minmax(1.75rem, 1fr))` }">
           <span></span>
           <span v-for="h in range" :key="'h' + h" class="text-center text-xs tabular-nums text-ink-2">{{ label(h) }}</span>
@@ -90,9 +127,11 @@ const tableRows = computed(() =>
       </span>
     </div>
 
-    <!-- the same numbers as text, for screen readers -->
+    <!-- the same numbers as text, for screen readers; placed off the screen as in BookingsChart (gate 73, axe) -->
     <div class="sr-only" data-testid="heatmap-table">
-      <UiTable :columns="tableColumns" :rows="tableRows" row-key="day" :hover="false" :caption="__('Bookings by weekday and hour')" />
+      <div class="absolute end-[100vw] top-0 w-max">
+        <UiTable :columns="tableColumns" :rows="tableRows" row-key="day" :hover="false" :caption="__('Bookings by weekday and hour')" />
+      </div>
     </div>
   </div>
 </template>

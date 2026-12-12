@@ -76,8 +76,13 @@ const testid = computed(() => attrs['data-testid'] as string | undefined)
 const sz = computed<UiSize>(() => props.size || (boot.kind === 'guest' ? 'touch' : 'md'))
 const auto = useId()
 const inputId = computed(() => props.id || 'ui-cb-' + auto)
+// T56-26: "Keep typing to narrow the list" is told with the field (aria-describedby), not inside the listbox: a
+// listbox may own only options and groups (https://www.w3.org/TR/wai-aria-1.2/#listbox; axe aria-required-children).
 const describedBy = computed(
-  () => [props.error ? inputId.value + '-err' : '', props.help && !props.error ? inputId.value + '-help' : ''].filter(Boolean).join(' ') || undefined,
+  () =>
+    [props.error ? inputId.value + '-err' : '', props.help && !props.error ? inputId.value + '-help' : '', open.value && more.value > 0 ? inputId.value + '-more' : '']
+      .filter(Boolean)
+      .join(' ') || undefined,
 )
 
 const labelFor = (v: Value | null | undefined) => props.options.find((o) => o.value === v)?.label ?? ''
@@ -230,11 +235,13 @@ const ITEM: Record<UiSize, string> = { sm: 'min-h-8', md: 'min-h-8', lg: 'min-h-
                 ></ComboboxItemIndicator>
               </ComboboxItem>
             </ComboboxGroup>
-            <p v-if="more > 0" class="px-3 py-2 text-xs text-ink-2" aria-disabled="true">{{ __('Keep typing to narrow the list') }}</p>
+            <!-- Shown here, read with the field (the hidden copy below): a listbox owns only options and groups. -->
+            <p v-if="more > 0" class="px-3 py-2 text-xs text-ink-2" aria-hidden="true">{{ __('Keep typing to narrow the list') }}</p>
           </ComboboxViewport>
         </ComboboxContent>
       </ComboboxPortal>
     </ComboboxRoot>
+    <span v-if="open && more > 0" :id="inputId + '-more'" class="sr-only">{{ __('Keep typing to narrow the list') }}</span>
     <p v-if="error" :id="inputId + '-err'" data-part="error" :data-testid="testid ? testid + '-error' : undefined" class="flex items-start gap-1.5 text-sm font-medium text-danger">
       <span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span><span><span class="sr-only">{{ __('Error:') }} </span>{{ error }}</span>
     </p>

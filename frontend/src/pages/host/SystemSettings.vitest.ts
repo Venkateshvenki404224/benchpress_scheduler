@@ -63,3 +63,35 @@ describe('Settings > System', () => {
     expect(keys(true, false)).toContain('email')
   })
 })
+
+// login-agent: "Allow people to create an account" and "Show the product page at the site address" save on their own.
+describe('Settings > System: sign-in and the site address', () => {
+  beforeEach(() => {
+    get.mockReset()
+    post.mockReset()
+  })
+
+  it('each switch saves only its own key and shows the saved state', async () => {
+    get.mockImplementation((url: string) =>
+      Promise.resolve(url === 'system.list_admins' ? ADMINS : { ...SYSTEM, allow_signup: false, show_product_page: false }),
+    )
+    const w = mount(SystemSettings, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+    await flushPromises()
+    expect(w.get('[data-testid=sw-signup]').attributes('aria-checked')).toBe('false')
+    expect(w.get('[data-testid=sw-product]').attributes('aria-checked')).toBe('false')
+    expect(w.text()).toContain('A new account cannot open Scheduler')
+    post.mockResolvedValueOnce({ ...SYSTEM, allow_signup: true, show_product_page: false })
+    await w.get('[data-testid=sw-signup]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('system.save_system_settings', { settings: { allow_signup: true } })
+    expect(w.get('[data-testid=sw-signup]').attributes('aria-checked')).toBe('true')
+    expect(w.get('[data-testid=switch-saved]').text()).toBe('Saved')
+    post.mockResolvedValueOnce({ ...SYSTEM, allow_signup: true, show_product_page: true })
+    await w.get('[data-testid=sw-product]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenLastCalledWith('system.save_system_settings', { settings: { show_product_page: true } })
+    expect(w.get('[data-testid=sw-product]').attributes('aria-checked')).toBe('true')
+    // the form above keeps what was typed: a switch never refills it
+    expect((w.get('[data-testid=f-turnstile-site]').element as HTMLInputElement).value).toBe('0x4FAKE')
+  })
+})

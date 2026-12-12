@@ -421,9 +421,18 @@ def _apply_event_payload(doc, data: dict):
 	for table, fields in EVENT_ROW_FIELDS.items():
 		if table not in data:
 			continue
+		# Plan §3, no data loss: a host row keeps its stored priority and weight (nothing reads them since D-2, but a
+		# rollback to 0.2.x would). Copy them from the old row of the same host; a new host takes the defaults.
+		kept = {}
+		if table == "hosts":
+			for old in doc.get("hosts") or []:
+				kept.setdefault(old.host, {"priority": old.priority, "weight": old.weight})
 		doc.set(table, [])
 		for row in _rows(data[table], table):
-			doc.append(table, {f: row.get(f) for f in fields if f in row})
+			values = {f: row.get(f) for f in fields if f in row}
+			if table == "hosts" and values.get("host") in kept:
+				values.update(kept[values["host"]])
+			doc.append(table, values)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -587,7 +596,9 @@ def _booking_filters(tab, event_type="", host="", day_from="", day_to="", search
 
 
 def _count(filters, or_filters) -> int:
-	rows = frappe.get_list(BOOKING, filters=filters, or_filters=or_filters or None, fields=[{"COUNT": "*", "as": "total"}])
+	rows = frappe.get_list(
+		BOOKING, filters=filters, or_filters=or_filters or None, fields=[{"COUNT": "*", "as": "total"}], ignore_ifnull=True
+	)
 	return int(rows[0]["total"]) if rows else 0
 
 
@@ -646,6 +657,7 @@ def _list(filters, or_filters, order, start=0, length=20) -> list[dict]:
 		order_by=f"{order}, name asc",
 		offset=start,
 		limit=length,
+		ignore_ifnull=True,  # P5 (scale test): start_utc and end_utc are mandatory; IFNULL stopped the index range
 	)
 	return _row_dicts(rows)
 

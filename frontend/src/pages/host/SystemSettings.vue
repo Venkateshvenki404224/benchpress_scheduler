@@ -20,6 +20,7 @@ import {
   UiLink,
   UiPanel,
   UiSkeleton,
+  UiSwitch,
   UiVisuallyHidden,
   stateOf,
 } from '@/components/ui'
@@ -33,6 +34,9 @@ interface System {
   turnstile_site_key: string
   has_turnstile_secret: boolean
   bot_check_on: boolean
+  /** login-agent: Website Settings, each saved on its own by its switch. */
+  allow_signup?: boolean
+  show_product_page?: boolean
 }
 interface Admin {
   user: string
@@ -111,6 +115,30 @@ const secretHelp = computed(() =>
     .filter(Boolean)
     .join(' '),
 )
+
+// -- Sign-in and the site address (login-agent): two switches that save at once, without the form above.
+//   allow_signup       Website Settings disable_signup (Frappe's own switch; off on a fresh site)
+//   show_product_page  the product page at the site address for signed-out visitors (off on a fresh site)
+type SwitchKey = 'allow_signup' | 'show_product_page'
+const switching = ref<SwitchKey | ''>('')
+const switchNote = ref('')
+const switchError = ref('')
+const siteAddress = window.location.host
+async function flip(key: SwitchKey, value: boolean) {
+  if (!data.value) return
+  switchNote.value = ''
+  switchError.value = ''
+  switching.value = key
+  try {
+    const s = await api.post<System>('system.save_system_settings', { settings: { [key]: value } })
+    data.value = { ...data.value, allow_signup: s.allow_signup, show_product_page: s.show_product_page }
+    switchNote.value = __('Saved')
+  } catch (e) {
+    switchError.value = errorMessage(e)
+  } finally {
+    switching.value = ''
+  }
+}
 
 // -- Scheduler admins
 const newEmail = ref('')
@@ -243,6 +271,29 @@ const removeOpen = computed({
             <p v-if="savedNote" role="status" class="text-sm text-ink-2" data-testid="system-saved">{{ savedNote }}</p>
           </div>
         </UiForm>
+
+        <UiPanel :title="__('Sign-in and the site address')" data-testid="access-panel">
+          <div class="grid gap-5">
+            <UiSwitch
+              :model-value="!!data?.allow_signup"
+              :disabled="!!switching"
+              :label="__('Allow people to create an account')"
+              :help="__('People can then create an account on the sign-in page with their email. A new account cannot open Scheduler: it sees a page that says a Scheduler admin in the workspace gives access. Off: people join only by invite.')"
+              data-testid="sw-signup"
+              @update:model-value="(v: boolean) => flip('allow_signup', v)"
+            />
+            <UiSwitch
+              :model-value="!!data?.show_product_page"
+              :disabled="!!switching"
+              :label="__('Show the product page at the site address')"
+              :help="__('Visitors who are not signed in then see the Benchpress Scheduler product page at {0}, with a Sign in link. Off: they see the sign-in page. Signed-in people always open Scheduler.', [siteAddress])"
+              data-testid="sw-product"
+              @update:model-value="(v: boolean) => flip('show_product_page', v)"
+            />
+            <p class="text-sm text-ink-2" :class="switchNote ? '' : 'sr-only'" role="status" data-testid="switch-saved">{{ switchNote }}</p>
+            <p v-if="switchError" role="alert" class="text-sm font-medium text-danger" data-testid="switch-error">{{ switchError }}</p>
+          </div>
+        </UiPanel>
 
         <UiPanel :title="__('Scheduler admins')" data-testid="admins-panel">
           <div class="grid gap-5">

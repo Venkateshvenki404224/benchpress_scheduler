@@ -153,7 +153,7 @@ export function connectLine(card: Card): string {
   return __("You sign in on {0}'s page, then come back here.", [PROVIDER_NAME[card.provider] || card.provider])
 }
 
-export const ZOHO_NOTE = 'Not yet verified live with a real Zoho account. Outside .com, the Calendar and Meeting addresses are also unconfirmed.'
+export const ZOHO_NOTE = 'Not yet tested with a real Zoho account. Outside .com, the Calendar and Meeting addresses are also unconfirmed.'
 export const ZOHO_DCS = [
   { value: 'com', label: '.com (United States)' },
   { value: 'in', label: '.in (India)' },

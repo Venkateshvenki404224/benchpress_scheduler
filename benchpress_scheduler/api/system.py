@@ -15,7 +15,9 @@ fields (`{fields: {name: message}}`), like admin.save_settings.
 import frappe
 from frappe.utils import validate_email_address
 
+from benchpress_scheduler import landing
 from benchpress_scheduler.api._common import ADMIN_ROLE, email_ready, invalid, require_role
+from benchpress_scheduler.auth_pages import set_signup, signup_allowed
 from benchpress_scheduler.engine import validation as v
 from benchpress_scheduler.integrations.base import log_error_redacted
 
@@ -49,6 +51,9 @@ def _system() -> dict:
 		"turnstile_site_key": site_key,
 		"has_turnstile_secret": has_secret,
 		"bot_check_on": bool(site_key and has_secret),
+		# Website Settings, through auth_pages and landing (login-agent): who may create an account, and the product page
+		"allow_signup": signup_allowed(),
+		"show_product_page": landing.is_on(),
 	}
 
 
@@ -100,6 +105,10 @@ def save_system_settings(settings: dict):
 			fields.setdefault("turnstile_secret_key", frappe._("Enter the secret key too. The bot check needs both keys."))
 		if not doc.turnstile_site_key and isinstance(secret, str) and secret.strip():
 			fields.setdefault("turnstile_site_key", frappe._("Enter the site key too. The bot check needs both keys."))
+	switches = {key: _switch(settings[key]) for key in SWITCHES if key in settings}
+	for key, value in switches.items():
+		if value is None:
+			fields[key] = frappe._("Choose on or off.")
 	_errors(fields)
 	try:
 		doc.save(ignore_permissions=True)  # Scheduler Settings is System Manager only; the role was checked above
@@ -107,7 +116,30 @@ def save_system_settings(settings: dict):
 		text = _message()
 		key = "turnstile_site_key" if "Turnstile" in text else "jitsi_base_url" if "Jitsi" in text else "settings"
 		_errors({key: text})
+	if "allow_signup" in switches:
+		set_signup(switches["allow_signup"])
+	if "show_product_page" in switches:
+		landing.set_on(switches["show_product_page"])
 	return _system()
+
+
+# The two Website Settings switches (login-agent): "Allow people to create an account" (disable_signup, inverted) and
+# "Show the product page at the site address" (home_page = the product page). Each saves on its own.
+SWITCHES = ("allow_signup", "show_product_page")
+
+
+def _switch(value):
+	"""True, False, or None when the value is not a clear on or off."""
+	if isinstance(value, bool):
+		return value
+	if value in (0, 1):
+		return bool(value)
+	text = str(value).strip().lower()
+	if text in ("1", "true", "on", "yes"):
+		return True
+	if text in ("0", "false", "off", "no"):
+		return False
+	return None
 
 
 # -- Scheduler Admins -------------------------------------------------------------------------------------------

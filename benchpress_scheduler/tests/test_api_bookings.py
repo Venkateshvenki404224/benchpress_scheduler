@@ -316,19 +316,25 @@ class TestDashboard(Base):
 		A no-show is not held, so it is in the Past list but not in the count."""
 		from benchpress_scheduler.api import reports
 
+		from zoneinfo import ZoneInfo
+
 		w = self.w
-		now = datetime.utcnow()
+		# A10R2-D1: the tiles count host A's days (Europe/Berlin), so each booking sits at midday of the Berlin date
+		# N days ago (as naive UTC), never near a day edge: the test gives the same counts at any hour of the UTC day.
+		berlin = ZoneInfo("Europe/Berlin")
+		zone_today = datetime.now(berlin).date()
 		made = []
 		for days_ago in (1, 3, 6, 10, 20, 29, 40):
 			b = self.new_booking(w.event_a.name, days=25 + len(made), hour=10)
-			self.move(b.name, now - timedelta(days=days_ago, hours=2))
+			noon = datetime.combine(zone_today - timedelta(days=days_ago), datetime.min.time().replace(hour=12), berlin)
+			self.move(b.name, noon.astimezone(ZoneInfo("UTC")).replace(tzinfo=None))
 			made.append(b.name)
 		before = self.call("host_a", "get_dashboard")["counts"]
 		frappe.db.set_value(BOOKING, made[0], "no_show", 1)  # 1 day ago, marked as a no-show
 		frappe.db.commit()  # nosemgrep
 		after = self.call("host_a", "get_dashboard")["counts"]
 		self.assertEqual((after["d7"], after["d30"]), (before["d7"] - 1, before["d30"] - 1), "a no-show is not a meeting held")
-		zone_today = datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Berlin")).date()
+		zone_today = datetime.now(berlin).date()  # again, in case the Berlin day turned while the test ran
 		for key, days in (("d7", 7), ("d30", 30)):
 			lo = (zone_today - timedelta(days=days - 1)).isoformat()
 			count = after[key]

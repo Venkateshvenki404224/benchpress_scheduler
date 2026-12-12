@@ -35,7 +35,9 @@ WEBHOOK_URL = "http://127.0.0.1:8099/hook"  # examples/webhook_receiver.py; http
 WEBHOOK_PLACEHOLDER_URL = "https://hooks.example.invalid/benchpress"
 WEBHOOK_URLS = (WEBHOOK_URL, WEBHOOK_PLACEHOLDER_URL)
 WEBHOOK_SECRET_FILE = "/tmp/sched-demo-webhook.secret"
-SITE_CONFIG_KEYS = ("mute_emails", "scheduler_demo_mode")
+# ZONE_BEFORE_KEY holds the workspace zone the demo replaced (DR2-01), so `remove` and a failed load put it back
+ZONE_BEFORE_KEY = "scheduler_demo_zone_before"
+SITE_CONFIG_KEYS = ("mute_emails", "scheduler_demo_mode", ZONE_BEFORE_KEY)
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
 
 # key -> (email, full name, slug, zone, roles)
@@ -46,6 +48,9 @@ USERS = {
 	"host3": ("demo.host3@" + DOMAIN, "Lena Hoffmann", "demo-host3", "America/New_York", ("Scheduler Host",)),
 }
 USER_EMAILS = tuple(v[0] for v in USERS.values())
+# The workspace zone (Scheduler Settings.default_timezone) of the demo: the admin's zone, the one every screen of the
+# demo admin speaks in. Assignment rules judge their days in it (engine/assign.workspace_zone, DR2-01).
+DEMO_ZONE = USERS["admin"][3]
 
 # T-20 (plan §6.2): the people the demo story (step 5) and the timing run T7 invite through People. They are not
 # demo rows (the admin's invite makes them), so `reset` deletes these users and their host rows by address and

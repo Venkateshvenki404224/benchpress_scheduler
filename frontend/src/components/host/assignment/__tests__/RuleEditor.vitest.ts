@@ -111,7 +111,7 @@ describe('RuleEditor (Option C)', () => {
     tid('rf-host-add-H2')!.click()
     await flushPromises()
     expect(text('rule-sentence')).toBe(
-      'Product demo bookings where "Which product?" is Hardware go to Ravi, then Meena, taking turns. Other event types are not affected.',
+      'When "Which product?" is Hardware, Product demo bookings go to Ravi, then Meena, taking turns. Other event types are not affected.',
     )
     tid('rf-method-load-balancing')!.click()
     await flushPromises()
@@ -121,7 +121,7 @@ describe('RuleEditor (Option C)', () => {
     tid('rf-et-all')!.click()
     await flushPromises()
     expect(text('rf-et-all')).toBe('Clear all')
-    expect(text('rule-sentence')).toMatch(/^Bookings of every round robin event type Sales has today where/)
+    expect(text('rule-sentence')).toMatch(/^When "Which product\?" is Hardware, bookings of every round robin event type Sales has today go to /)
     // The answers group has its legend and the empty-answer line.
     expect(q('[data-testid="rf-answers"] legend')?.textContent?.trim()).toBe('Answer is')
     expect(text('rf-empty-answer-note')).toBe('A booking with no answer to this question does not fit.')
@@ -212,6 +212,24 @@ describe('RuleEditor (Option C)', () => {
     await flushPromises()
     expect(text('rf-host-1')).toContain('Meena')
     expect(text('rf-host-error-1')).toContain('Meena is not a rotating host on the chosen event types.')
+  })
+
+  // R2-02 / DR2-03: the host rows keep the photo the API sends (saved rule and a one-click add), as the Team tab does.
+  it("shows each host's photo in the ordered list, from the saved rule and from a one-click add", async () => {
+    const PHOTO_OPTS: RuleOptions = {
+      ...ONE_TEAM,
+      event_types: ONE_TEAM.event_types.map((e) => ({ ...e, hosts: e.hosts.map((h) => (h.host === 'H3' ? { ...h, photo: '/files/asha.png' } : h)) })),
+    }
+    await open({ ...RULE, hosts: [{ ...RAVI, photo: '/files/ravi.png' }, MEENA] }, PHOTO_OPTS)
+    const srcs = () =>
+      w!
+        .findAllComponents({ name: 'UiAvatar' })
+        .filter((a) => tid('rf-hosts')!.contains(a.element as Node))
+        .map((a) => a.props('src'))
+    expect(srcs()).toEqual(['/files/ravi.png', null])
+    tid('rf-host-add-H3')!.click()
+    await flushPromises()
+    expect(srcs()).toEqual(['/files/ravi.png', null, '/files/asha.png'])
   })
 
   it('adds hosts in one click for up to six, else the search box; the order is the turn order', async () => {

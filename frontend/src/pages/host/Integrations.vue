@@ -12,7 +12,7 @@
 // The six states go through UiDataState (loading: two card outlines per section after a second).
 // Short cards (owner, 11 Dec 2026): each card shows its name, badge, one line and buttons, and all cards in a row have
 // the same height. Longer settings open in a dialog: "Add keys" / "Replace keys" (KeysDialog, which also carries the
-// provider's "not yet verified live" note), "CRM settings" on the Zoho card (CrmDialog) and "Manage webhooks" / "Set up webhooks" (WebhooksDialog).
+// provider's "not yet tested with a real account" note), "CRM settings" on the Zoho card (CrmDialog) and "Manage webhooks" / "Set up webhooks" (WebhooksDialog).
 import { settingsTo } from '@/lib/settingsLink'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

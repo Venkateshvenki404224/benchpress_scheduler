@@ -28,7 +28,7 @@
 //   when the field holds something that is not #RRGGBB, or `required` and empty: inside a UiForm when UiForm checks,
 //   on its own once the hex field has been left.
 // Attributes: data-testid goes on the group root (or `field` gives colour-<field>); `hex-testid` (or hex-<field>)
-//   on the hex input. Other attributes land on the root.
+//   on the hex input; `chip-testid` on the colour chip beside it. Other attributes land on the root.
 import swatchData from '../../../../benchpress_scheduler/design/swatches.json'
 import brandDefaults from '../../../../benchpress_scheduler/design/brand-defaults.json'
 
@@ -95,6 +95,8 @@ const props = withDefaults(
     /** Gives data-testid colour-<field> to the group and hex-<field> to the hex input. */
     field?: string
     hexTestid?: string
+    /** data-testid for the colour chip beside the hex field (the event type editor keeps its old "color-dot"). */
+    chipTestid?: string
     /** The hex field's label (visually hidden). Default: "<label> (#RRGGBB)". */
     hexLabel?: string
     nameBy?: 'value' | 'label'
@@ -200,6 +202,7 @@ const chip = computed(() => (isHexColour(text.value) ? text.value : isHexColour(
         :style="chip ? { backgroundColor: chip } : undefined"
         aria-hidden="true"
         data-part="chip"
+        :data-testid="chipTestid"
       ></span>
       <UiInput
         class="w-40 tabular-nums"

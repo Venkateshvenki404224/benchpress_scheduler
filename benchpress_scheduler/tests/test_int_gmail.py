@@ -21,7 +21,7 @@ from benchpress_scheduler.tests import test_int_mail as base
 
 FIXTURES = Path(__file__).parent / "fixtures" / "google"
 H1, H2 = base.H1, base.H2
-LINE = "Sends from the default account, Reply-To host"
+LINE = "Booking emails go out from the workspace address. Replies come to you."
 
 
 def profile(address=None):

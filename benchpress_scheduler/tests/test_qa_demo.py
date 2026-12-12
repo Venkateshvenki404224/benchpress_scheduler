@@ -414,6 +414,30 @@ class TestQaDemo(IntegrationTestCase):
 		with open(common) as fh:
 			self.assertNotIn("scheduler_demo_mode", json.load(fh))
 
+	def test_demo_workspace_zone_is_the_admins_and_remove_puts_the_old_one_back(self):
+		"""DR2-01: the demo workspace is in the admin's zone, so a Mon to Fri rule judges an India Monday 04:00 meeting
+		(Sunday 22:30 UTC) as Monday; a reload keeps the first "before"; remove puts that zone back."""
+		from benchpress_scheduler.engine import assign
+
+		with redirect_stdout(io.StringIO()):
+			load.remove()
+		load._write_workspace_zone("Europe/Paris")  # a zone the workspace had before the demo
+		frappe.db.commit()  # nosemgrep
+		try:
+			self._run()
+			self._run()  # a second load (reset) must not record the demo zone as "before"
+			self.assertEqual(D.DEMO_ZONE, "Asia/Kolkata")
+			self.assertEqual(assign.workspace_zone(), D.DEMO_ZONE)
+			self.assertEqual(frappe.local.conf.get(D.ZONE_BEFORE_KEY), "Europe/Paris")
+			self.assertEqual(assign.meeting_weekday(datetime(2026, 12, 13, 22, 30), assign.workspace_zone()), "Monday")
+			with redirect_stdout(io.StringIO()):
+				load.remove()
+			self.assertEqual(frappe.db.get_single_value("Scheduler Settings", "default_timezone"), "Europe/Paris")
+			self.assertNotIn(D.ZONE_BEFORE_KEY, frappe.local.conf)
+		finally:
+			load._write_workspace_zone("UTC")
+			frappe.db.commit()  # nosemgrep
+
 	# ---------------------------------------------------------------------------------- remove
 	def test_remove_leaves_nothing(self):
 		self._run()

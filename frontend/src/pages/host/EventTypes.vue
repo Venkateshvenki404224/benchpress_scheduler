@@ -97,6 +97,9 @@ const scopeTabs = computed(() => [
   ...(session.isAdmin ? [{ value: 'all', label: __('All') }] : []),
 ])
 const showScope = computed(() => session.isAdmin || hasTeams.value)
+// The slots the list body fills: one panel per scope tab, or the plain div's default slot.
+const listSlots = computed(() => (showScope.value ? scopeTabs.value.map((t) => 'tab-' + t.value) : ['default']))
+const setScope = (v: string) => (scope.value = v as typeof scope.value)
 
 const newMenu = computed<UiMenuGroup[]>(() => [
   { items: [{ label: __('Blank'), icon: 'lucide-file-plus', testid: 'new-blank', onSelect: () => router.push('/event-types/new') }] },
@@ -199,8 +202,15 @@ async function confirmDelete() {
     </template>
   </PageHeader>
 
-  <div v-if="showScope" class="mb-6"><UiTabs v-model="scope" :tabs="scopeTabs" variant="segmented" :ariaLabel="__('Which event types')" /></div>
-
+  <!-- T56-14 (fe2, additive): the list is the scope tabs' panel (APG tabs, as Bookings T-38), so Tab goes from the
+       selected tab into the list it controls, never to an empty 0 px panel with no visible focus. A host without
+       teams has no tabs: the same list in a plain div (one body for both, through the dynamic component). -->
+  <component
+    :is="showScope ? UiTabs : 'div'"
+    v-bind="showScope ? { modelValue: scope, tabs: scopeTabs, variant: 'segmented', ariaLabel: __('Which event types'), 'onUpdate:modelValue': setScope } : {}"
+  >
+  <template v-for="slotName in listSlots" :key="slotName" #[slotName]>
+  <div :class="showScope ? 'pt-6' : undefined">
   <UiDataState :state="state">
     <template #loading>
       <div aria-busy="true" data-testid="et-loading">
@@ -285,6 +295,9 @@ async function confirmDelete() {
       />
     </div>
   </UiDataState>
+  </div>
+  </template>
+  </component>
 
   <UiAlertDialog
     v-model:open="turnOffOpen"

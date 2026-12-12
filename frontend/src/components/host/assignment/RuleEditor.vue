@@ -3,7 +3,8 @@
 // hallmark-fresh-review.md). A page inside the Settings pane that replaces the rule list, not a dialog on top of the
 // Settings dialog. The address carries it (`?settings=assignment-rules&rule=new` or `&rule=<name>`), so Back, a reload
 // and a shared link work; AssignmentRules.vue shows the list or this page by the `rule` value.
-// Layout: Back and the h1; the rule in one plain sentence (ruleSentence, three lines reserved so the form never jumps;
+// Layout: Back and the h1; the rule in one plain sentence (ruleSentence, three lines reserved, two from 1024 px where the
+// columns are wide (DR2-10: the page fits 1280 x 720), so the form rarely jumps;
 // not a live region: the save button points at it with aria-describedby); Rule name; then two plain columns from
 // 1024 px: "Which bookings" (Team first, that team's round robin event types with Select all, the optional invitee's
 // answer with its answers under the legend "Answer is", the optional days) and "Who gets the meeting" (the method as a
@@ -293,7 +294,7 @@ function addHost(v: string | number | null) {
   if (v === null || v === undefined || v === '') return
   const h = choices.value.find((x) => x.host === String(v))
   if (!h || form.value.hosts.some((x) => x.host === h.host)) return
-  form.value.hosts = [...form.value.hosts, { host: h.host, display_name: h.display_name || h.host } as RuleHost]
+  form.value.hosts = [...form.value.hosts, { host: h.host, display_name: h.display_name || h.host, ...(h.photo ? { photo: h.photo } : {}) } as RuleHost]
   focusAdd()
 }
 // After an add, focus stays on the add control (the next "+ Name", or the search box) so the next host is one key away.
@@ -564,7 +565,7 @@ const ERR = 'flex items-start gap-1.5 text-sm font-medium text-danger'
     <h1 ref="heading" tabindex="-1" class="mt-1 text-xl font-semibold text-ink outline-none [overflow-wrap:anywhere]" data-testid="rule-editor-title">
       {{ isNew ? __('New rule') : rule?.title }}
     </h1>
-    <p id="rule-sentence" class="mt-1.5 min-h-[3lh] max-w-[65ch] text-sm text-ink" data-testid="rule-sentence">{{ sentence }}</p>
+    <p id="rule-sentence" class="mt-1.5 min-h-[3lh] max-w-[65ch] text-sm text-ink lg:min-h-[2lh]" data-testid="rule-sentence">{{ sentence }}</p>
 
     <UiDataState :state="optState" :label="__('The rule form')" :heading-level="2" :rows="4" @retry="loadOptions">
       <template #error>
@@ -621,7 +622,7 @@ const ERR = 'flex items-start gap-1.5 text-sm font-medium text-danger'
         <!-- Two plain columns from 1024 px: which bookings | who gets the meeting. No panel inside the Settings panel. -->
         <div class="grid gap-x-10 lg:grid-cols-2">
           <section class="flex min-w-0 flex-col gap-2.5" aria-labelledby="rf-group-which">
-            <h2 id="rf-group-which" class="-mb-0.5 mt-10" :class="H2">{{ __('Which bookings') }}</h2>
+            <h2 id="rf-group-which" class="-mb-0.5 mt-8" :class="H2">{{ __('Which bookings') }}</h2>
 
             <p v-if="teams.length === 1" class="text-sm text-ink" data-testid="rf-team">
               <span :class="LABEL">{{ __('Team') }}</span> <span class="ms-1.5">{{ teams[0].title }}</span>
@@ -779,7 +780,7 @@ const ERR = 'flex items-start gap-1.5 text-sm font-medium text-danger'
           </section>
 
           <section class="flex min-w-0 flex-col gap-2.5" aria-labelledby="rf-group-who">
-            <h2 id="rf-group-who" class="-mb-0.5 mt-10" :class="H2">{{ __('Who gets the meeting') }}</h2>
+            <h2 id="rf-group-who" class="-mb-0.5 mt-8" :class="H2">{{ __('Who gets the meeting') }}</h2>
 
             <div id="rf-field-rule" class="flex min-w-0 flex-col items-start gap-1.5">
               <span id="rf-method-label" :class="LABEL">{{ __('How the host is picked') }}</span>

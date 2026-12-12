@@ -233,9 +233,13 @@ const tableRows = computed(() => props.series.map((s) => ({ key: s.date, when: l
       </p>
     </div>
 
-    <!-- the same numbers as text, for screen readers -->
+    <!-- the same numbers as text, for screen readers. The inner box sits wholly off the screen on the inline-start
+         side (its end edge 100vw before the clipped box), so no hidden word lies under a heading or panel below
+         (Hallmark gate 73), and it is as wide as its table, so nothing in it scrolls (axe scrollable-region-focusable). -->
     <div class="sr-only" data-testid="chart-table">
-      <UiTable :columns="tableColumns" :rows="tableRows" row-key="key" :hover="false" :caption="seriesLabel" />
+      <div class="absolute end-[100vw] top-0 w-max">
+        <UiTable :columns="tableColumns" :rows="tableRows" row-key="key" :hover="false" :caption="seriesLabel" />
+      </div>
     </div>
   </div>
 </template>

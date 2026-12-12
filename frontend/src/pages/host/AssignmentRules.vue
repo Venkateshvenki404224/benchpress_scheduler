@@ -10,7 +10,7 @@
 // in turn order, "or" for load balancing) and the method | priority | the on/off switch | Delete (UiAlertDialog).
 // Every group's table shares one column template; only the first shows its header (the others keep it for screen
 // readers, with the team's name as the caption). Rule names are ink, not accent (review 15: with ten rules the
-// switches are accent enough); they are links, underlined on hover. Under 640 px a row is four short lines. Inside a group rules keep the
+// switches are accent enough); they are links, underlined on hover. Under 1150 px the who line moves under the rule (three columns); under 640 px a row is four short lines. Inside a group rules keep the
 // order the engine checks them (priority high to low, then title A to Z, as admin.list_assignment_rules answers).
 // A host never sees this screen: the router sends them to /forbidden (lib/settings.ts admin section), and every
 // admin.*assignment_rule* method answers 403 to anyone who is not a workspace admin (the forbidden state below covers
@@ -119,28 +119,39 @@ const listTo = (): RouteLocationRaw => {
   return { path: route.path, query }
 }
 
-// Under 640 px a row restacks into four short lines (title and switch; what it covers; who; priority and Delete).
-// Read from a media query so each control is rendered once (no hidden twin with the same test id).
-const NARROW = '(max-width: 639.98px)'
-const mq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null
-const narrow = ref(!!mq?.matches)
-const onMq = () => (narrow.value = !!mq?.matches)
-mq?.addEventListener?.('change', onMq)
+// Under 640 px UiTable restacks a row into four short lines (title and switch; what it covers; who; priority and
+// Delete). Under 1150 px the Settings pane is too narrow for five columns (DR2-04: the Delete column was cut off at
+// 768 to 1024 px), so the table keeps three: the rule with who gets the meeting under it | On | Priority and Delete.
+// Read from media queries so each control is rendered once (no hidden twin with the same test id).
+const STACKED = '(max-width: 639.98px)'
+const COMPACT = '(max-width: 1149.98px)'
+const mqStacked = typeof window.matchMedia === 'function' ? window.matchMedia(STACKED) : null
+const mqCompact = typeof window.matchMedia === 'function' ? window.matchMedia(COMPACT) : null
+const stacked = ref(!!mqStacked?.matches)
+const compact = ref(!!mqCompact?.matches)
+const onMq = () => {
+  stacked.value = !!mqStacked?.matches
+  compact.value = !!mqCompact?.matches
+}
+mqStacked?.addEventListener?.('change', onMq)
+mqCompact?.addEventListener?.('change', onMq)
 
-// One column template for every group's table (table-layout fixed; the widths ride on each column).
+// One column template for every group's table (table-layout fixed; the widths ride on each column). The short columns
+// have fixed rem widths that hold their header word and control (switch, 32 px Delete button); the text columns share
+// the rest, so the table never grows wider than the pane.
 const columns = computed<UiColumn[]>(() =>
-  narrow.value
+  compact.value
     ? [
         { key: 'rule', label: __('Rule'), primary: true },
-        { key: 'enabled', label: __('On'), action: true },
-        { key: 'meta', label: __('Priority') },
+        { key: 'enabled', label: __('On'), action: true, class: 'sm:w-[4.5rem]' },
+        { key: 'meta', label: __('Priority'), class: 'sm:w-[6.5rem]' },
       ]
     : [
-        { key: 'rule', label: __('Rule'), primary: true, class: 'w-[45%]' },
-        { key: 'who', label: __('Who gets the meeting'), class: 'w-[29%]' },
-        { key: 'priority', label: __('Priority'), num: true, align: 'right', class: 'w-[10%]' },
-        { key: 'enabled', label: __('On'), action: true, class: 'w-[9%]' },
-        { key: 'actions', label: __('Delete'), align: 'right', class: 'w-[7%]' },
+        { key: 'rule', label: __('Rule'), primary: true, class: 'w-[60%]' },
+        { key: 'who', label: __('Who gets the meeting'), class: 'w-[40%]' },
+        { key: 'priority', label: __('Priority'), num: true, align: 'right', class: 'w-[5.5rem]' },
+        { key: 'enabled', label: __('On'), action: true, class: 'w-[4.5rem]' },
+        { key: 'actions', label: __('Delete'), align: 'right', class: 'w-[4.5rem]' },
       ],
 )
 
@@ -262,7 +273,8 @@ function onDeleteCloseFocus(e: Event) {
 
 onBeforeUnmount(() => {
   window.clearTimeout(slowTimer)
-  mq?.removeEventListener?.('change', onMq)
+  mqStacked?.removeEventListener?.('change', onMq)
+  mqCompact?.removeEventListener?.('change', onMq)
 })
 </script>
 
@@ -379,13 +391,15 @@ onBeforeUnmount(() => {
               :caption="g.title || __('Assignment rules')"
               :row-testid="(r) => 'rule-row-' + r.name"
               class="[&_table]:table-fixed"
-              :class="[g.title ? 'mt-2' : '', gi && !narrow ? HEAD_HIDDEN : '']"
+              :class="[g.title ? 'mt-2' : '', gi && !stacked ? HEAD_HIDDEN : '']"
             >
               <template #cell-rule="{ row: r }">
                 <div class="flex min-w-0 flex-col items-start gap-0.5">
                   <!-- The quiet link's own padding is pulled back on the row (not on the link: a negative margin on it
-                       makes its row one margin too narrow and cuts the title). Long titles wrap. -->
-                  <div class="-ms-3 flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+                       makes its row one margin too narrow and cuts the title). Long titles wrap. The row is pulled up
+                       by the button's own top space so the name's first line shares a top with the other cells (DR2-10);
+                       the button stays 32 px tall. -->
+                  <div class="-ms-3 flex sm:-mt-1.5 min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1">
                     <UiButton
                       variant="quiet"
                       size="sm"
@@ -398,13 +412,13 @@ onBeforeUnmount(() => {
                     >
                     <UiBadge v-if="!isOn(r)" data-testid="rule-off">{{ __('Off') }}</UiBadge>
                   </div>
-                  <p class="text-sm text-ink-2" data-testid="rule-scope">
+                  <p class="text-sm font-normal text-ink-2" data-testid="rule-scope">
                     <span data-testid="rule-event-types">{{ scope(r).types }}</span
                     ><template v-if="scope(r).condition">, <span data-testid="rule-condition">{{ scope(r).condition }}</span></template
                     >, <span data-testid="rule-days">{{ scope(r).days }}</span>
                   </p>
-                  <template v-if="narrow">
-                    <p class="text-sm text-ink">
+                  <template v-if="compact">
+                    <p class="text-sm font-normal text-ink-2">
                       <span data-testid="rule-method">{{ methodLabel(r.rule) }}</span>: <span data-testid="rule-hosts">{{ whoText(r.rule, hostNames(r)) }}</span>
                     </p>
                     <p v-if="isRoundRobin(r) && r.last_host_name" class="text-sm text-ink-2" data-testid="rule-last-host">
@@ -432,13 +446,15 @@ onBeforeUnmount(() => {
               </template>
 
               <template #cell-meta="{ row: r }">
-                <span class="inline-flex items-center gap-2">
+                <!-- Pulled up like the rule's name (the Delete button centres the number in its 32 px), so the row's
+                     first lines share a top in the three-column table too (DR2-10). -->
+                <span class="inline-flex items-center gap-2 sm:relative sm:-top-1.5">
                   <span class="tabular-nums text-ink" data-testid="rule-priority">{{ r.priority }}</span>
                   <UiButton
                     variant="quiet"
                     size="sm"
                     icon="lucide-trash-2"
-                    class="-me-2 text-ink-2"
+                    class="-me-2 text-ink-2 max-sm:me-0"
                     :disabled="offline"
                     :aria-label="__('Delete {0}', [r.title])"
                     data-testid="rule-delete"

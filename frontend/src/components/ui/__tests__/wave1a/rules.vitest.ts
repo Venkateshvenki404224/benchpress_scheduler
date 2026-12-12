@@ -38,7 +38,7 @@ const REKA_PAGE: Record<string, string> = {
   UiSkeleton: 'utilities/primitive', UiEmptyState: 'utilities/primitive', UiDataState: 'utilities/primitive',
   UiSeparator: 'components/separator', UiVisuallyHidden: 'utilities/visually-hidden', UiAvatar: 'components/avatar',
 }
-const ALLOWED_MODULES = ['./types', './popups', './trackOpenPopup', '@/boot', '@/stores/ui', '@/design/brand.js', '@/i18n']
+const ALLOWED_MODULES = ['./types', './popups', './trackOpenPopup', './inertOutside', '@/boot', '@/stores/ui', '@/design/brand.js', '@/i18n']
 const POPPERS = ['UiSelect', 'UiCombobox', 'UiPopover', 'UiMenu', 'UiTooltip']
 
 const header = (src: string) => src.slice(0, src.indexOf('import '))

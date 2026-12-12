@@ -169,7 +169,7 @@ What it does:
 - **Calendar adapter with `conference=zmeeting`.** `ZohoCalendar.create_event(..., conference="zmeeting")` asks Zoho Calendar to add the meeting link itself and returns it; no job uses it yet, the Meeting API above is the path in use.
 - **Free/busy.** `ZohoCalendar.freebusy` reads busy time of the ticked calendars so those slots are removed from the booking page. **Needs live check**: the free/busy parameters and answer shape are from Zoho's documentation and have never run against a real account.
 
-The "Test" button on the host's Zoho card is the live check. It lists the host's calendars (this also fills the calendar rows: the default calendar blocks time and receives bookings) and reads the Zoho Meeting user. Each success writes the data centre into `zoho_calendar_verified_dcs` / `zoho_meeting_verified_dcs`. Until both are set for the host's data centre the card says "Not yet verified live with a real Zoho account." and, outside .com, adds that the Calendar and Meeting addresses are unconfirmed. "Zoho Meeting" stays greyed in the event type editor until the Meeting flag is set for the host's data centre. A host without a Zoho Meeting licence keeps a working Calendar connection; only the Meeting flag stays empty.
+The "Test" button on the host's Zoho card is the live check. It lists the host's calendars (this also fills the calendar rows: the default calendar blocks time and receives bookings) and reads the Zoho Meeting user. Each success writes the data centre into `zoho_calendar_verified_dcs` / `zoho_meeting_verified_dcs`. Until both are set for the host's data centre the card says "Not yet tested with a real Zoho account." and, outside .com, adds that the Calendar and Meeting addresses are unconfirmed. "Zoho Meeting" stays greyed in the event type editor until the Meeting flag is set for the host's data centre. A host without a Zoho Meeting licence keeps a working Calendar connection; only the Meeting flag stays empty.
 
 Needs live check (nothing here ran against Zoho): the `eventdata` field names and the `conference` value `zmeeting`, the answer of `conference`, the free/busy call, the Meeting session body, `user.json` giving `zsoid`/`zuid`, the delete paths, and every address outside .com (`calendar.zoho.<tld>/api/v1`, `meeting.zoho.<tld>/api/v2`; confirmed only by naming pattern for .in and .eu).
 
@@ -192,6 +192,6 @@ responses. Needs a live run with real keys:
 - Zoho Meeting needs a Zoho Meeting licence on the host's account.
 - Quotas, consent-screen verification and any provider review are yours to complete.
 
-The Google cards always carry the line "Not yet verified live with a real Google account.". The Zoho workspace (CRM)
-card always carries "Not yet verified live with a real Zoho account."; a host's Zoho card drops it only after "Test"
+The Google cards always carry the line "Not yet tested with a real Google account.". The Zoho workspace (CRM)
+card always carries "Not yet tested with a real Zoho account."; a host's Zoho card drops it only after "Test"
 has passed for both Calendar and Meeting in that data centre.

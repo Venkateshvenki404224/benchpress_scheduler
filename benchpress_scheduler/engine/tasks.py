@@ -5,7 +5,7 @@ handled in its own transaction (commit or rollback), so one bad row cannot undo 
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import frappe
 
@@ -16,6 +16,7 @@ from benchpress_scheduler.jobs import outbox
 
 BOOKING = "Scheduler Booking"
 BATCH = 200
+REMINDER_LOOKBACK = timedelta(days=1)
 
 
 def every_five_minutes(now: datetime | None = None) -> dict:
@@ -66,6 +67,9 @@ def _due_reminders(now: datetime, limit: int) -> list[dict]:
 		.on((R.parent == B.name) & (R.parenttype == BOOKING))
 		.select(R.name, R.parent, R.recipient, R.due_at_utc)
 		.where(R.sent_at_utc.isnull())
+		# P2 (scale test): only reminders due in the last day. Rows of cancelled, declined or expired bookings stay
+		# unsent for ever; without this bound every run walked all of them. A reminder more than a day late is skipped.
+		.where(R.due_at_utc > now - REMINDER_LOOKBACK)
 		.where(R.due_at_utc <= now)
 		.where(B.status == "Confirmed")
 		.where(B.start_utc > now)

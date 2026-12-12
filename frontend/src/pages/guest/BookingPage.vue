@@ -73,7 +73,10 @@ const side = computed(() => (conf.value ? 'w2' : 'w3'))
 const grid = computed(() => {
   if (conf.value) return 'w2:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] w3:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)]'
   if (bk.step === 'form' || inlineState.value) return 'w3:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)]'
-  return 'w2:grid-cols-[minmax(0,1fr)_minmax(0,15rem)] w3:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)_minmax(0,15rem)]'
+  // R1-06 (design review 53 §6): the month column takes its seven 44 px cells and no more (24.25rem with its padding),
+  // and the times column gets the rest, at least 15rem: about 20rem on the 64rem page, so "Times on Wednesday,
+  // September 30" and the zone line with Change stay on one line each. The month wins when space is short.
+  return 'w2:grid-cols-[minmax(0,24.25rem)_minmax(15rem,1fr)] w3:grid-cols-[minmax(0,17.5rem)_minmax(0,24.25rem)_minmax(15rem,1fr)]'
 })
 
 function fmtMonth(m?: string): string {
@@ -232,7 +235,8 @@ watch(
           >
             <span class="lucide-calendar-check mt-0.5 size-4 shrink-0" aria-hidden="true"></span>{{ chosenLabel }}
           </p>
-          <template v-if="bk.event.description">
+          <!-- data-testid "details": the description block, the job of aed3158's CollapsibleRoot (plan 8.2.4). -->
+          <div v-if="bk.event.description" data-testid="details">
             <p class="mt-4 hidden whitespace-pre-line break-words text-sm text-ink-2" :class="side === 'w2' ? 'w2:block' : 'w3:block'">{{ bk.event.description }}</p>
             <div class="mt-1" :class="side === 'w2' ? 'w2:hidden' : 'w3:hidden'">
               <UiCollapsible
@@ -245,7 +249,7 @@ watch(
                 <p class="whitespace-pre-line break-words pb-2 text-sm text-ink-2">{{ bk.event.description }}</p>
               </UiCollapsible>
             </div>
-          </template>
+          </div>
         </aside>
 
         <!-- Confirmation -->

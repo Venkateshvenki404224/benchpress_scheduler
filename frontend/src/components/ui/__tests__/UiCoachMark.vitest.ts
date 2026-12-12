@@ -63,4 +63,13 @@ describe('UiCoachMark', () => {
     press('Escape', document.activeElement!)
     await until(() => w.emitted('end'))
   })
+
+  it('lines up with the element by align (center when unset)', async () => {
+    mountMark()
+    expect((await until(() => q('[data-testid="coachmark"]'))).getAttribute('data-align')).toBe('center')
+    w?.unmount()
+    document.body.innerHTML = ''
+    mountMark({ align: 'start' })
+    expect((await until(() => q('[data-testid="coachmark"]'))).getAttribute('data-align')).toBe('start')
+  })
 })

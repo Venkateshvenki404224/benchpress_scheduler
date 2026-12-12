@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Team tab (team-owned types only; 44-ux-spec.md section 6.2, assignment rules 44-ux.md §5). Round robin: "How the
-// host is picked" (UiRadioGroup, Round robin / Load balancing, saved as `assignment_method`), a note on what the list
-// order means, the hosts as a UiOrderedList (the order is the turn order; Move up, Move down, Remove, a polite status)
+// host is picked" (UiRadioGroup, Round robin / Load balancing, saved as `assignment_method`, the help says the turn
+// order), a note on who always joins, the hosts as a UiOrderedList (the order is the turn order; Move up, Move down, Remove, a polite status)
 // with each host's Role, the rule text for the picked method (the server's `rule_texts`, these same words as the
 // fallback) and the assignment rules line (an admin gets a link to Settings > Assignment rules; a host or team
 // manager reads who sets them up, no admin named). Priority and weight are gone (owner decision D-2). Collective:
@@ -33,7 +33,7 @@ const props = withDefaults(
 )
 
 // 53-design-review §2 (ux ruling, replaces 44-ux.md §3 RULE_TEXTS), word for word: the fallback when the server's
-// words have not arrived. The order note says the turn order; this line adds the one new fact.
+// words have not arrived. The method's radio help says the turn order; this line adds the one new fact.
 const FALLBACK_RULES: Record<string, string> = {
   'Round Robin': __('A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.'),
   'Load Balancing': __("Upcoming meetings are counted across all of a host's event types."),
@@ -41,15 +41,13 @@ const FALLBACK_RULES: Record<string, string> = {
 const method = computed(() => props.form.assignment_method)
 const rule = computed(() => props.ruleTexts[method.value] || FALLBACK_RULES[method.value] || props.ruleText)
 const showRotation = computed(() => props.form.kind === 'Round robin')
+// 53-design-review-r2 §8: the radio help uses the rule page's words (RuleEditor.vue method help) word for word, so
+// one engine has one wording; the help says the list order, the note under "Hosts" says only who always joins.
 const METHODS = [
-  { value: 'Round Robin', label: __('Round robin'), help: __('The rotating hosts take turns in the order of the list below.'), testid: 'method-round-robin' },
-  { value: 'Load Balancing', label: __('Load balancing'), help: __('The free host with the fewest upcoming meetings gets it. The list order breaks ties.'), testid: 'method-load-balancing' },
+  { value: 'Round Robin', label: __('Round robin'), help: __('Hosts take turns from the top. A busy host is skipped.'), testid: 'method-round-robin' },
+  { value: 'Load Balancing', label: __('Load balancing'), help: __('The free host with the fewest upcoming meetings gets it. Ties go to the higher host.'), testid: 'method-load-balancing' },
 ]
-const orderNote = computed(() =>
-  method.value === 'Load Balancing'
-    ? __('Ties go to the host higher in the list. Hosts marked Always included join every meeting.')
-    : __('Turn order, from the top. Hosts marked Always included join every meeting.'),
-)
+const orderNote = __('Hosts marked Always included join every meeting.')
 const ROLE = [
   { value: 'Fixed', label: __('Always included') },
   { value: 'Rotating', label: __('Rotates') },

@@ -144,12 +144,15 @@ function download() {
       >{{ __('Join meeting') }}<span class="visually-hidden">{{ ' ' + __('(opens in a new tab)') }}</span></UiButton
     >
 
-    <!-- T-51 (finish review, booking 4): the calendar links are one quiet row, so "Join meeting" stays the one
+    <!-- R1-08: the file button says what it is for ("Apple or other calendar"), not the file extension.
+         T-51 (finish review, booking 4): the calendar links are one quiet row, so "Join meeting" stays the one
          filled button and Reschedule/Cancel stay the pair below; the row wraps on a phone. -->
     <section v-if="canCalendar" class="mt-6" aria-labelledby="add-cal" data-testid="conf-calendar">
       <h3 id="add-cal" class="text-sm font-semibold text-ink">{{ __('Add to calendar') }}</h3>
       <div class="-ms-4 mt-1 flex flex-wrap items-center">
-        <UiButton v-if="ics" variant="quiet" size="touch" icon="lucide-download" data-testid="conf-ics" @click="download">{{ __('Download .ics') }}</UiButton>
+        <UiButton v-if="ics" variant="quiet" size="touch" icon="lucide-download" data-testid="conf-ics" @click="download"
+          >{{ __('Apple or other calendar') }}<span class="visually-hidden">{{ ' ' + __('(downloads a calendar file)') }}</span></UiButton
+        >
         <UiButton :href="googleUrl" target="_blank" rel="noopener noreferrer" variant="quiet" size="touch" data-testid="conf-google"
           >{{ __('Google Calendar') }}<span class="visually-hidden">{{ ' ' + __('(opens in a new tab)') }}</span></UiButton
         >

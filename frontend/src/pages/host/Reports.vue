@@ -138,6 +138,7 @@ interface Figure {
   label: string
   value: string
   sub?: string
+  subTestid?: string
   delta: { text: string; trend: Trend; good: boolean | null }
   testid: string
 }
@@ -162,7 +163,17 @@ const figures = computed<Figure[]>(() => {
   const k = report.value?.kpis
   if (!k) return []
   return [
-    { key: 'total', label: __('Bookings'), value: nf.format(k.total.value), delta: delta(k.total.value, k.total.previous, true), testid: 'kpi-total' },
+    // The pending count (its own figure until the redesign, testid kpi-pending kept, plan 8.2.4) is the line under
+    // Bookings, so the row stays at five figures (ux spec 6.5) and the number is still on the page.
+    {
+      key: 'total',
+      label: __('Bookings'),
+      value: nf.format(k.total.value),
+      sub: __('{0} pending', [nf.format(k.pending.value)]),
+      subTestid: 'kpi-pending',
+      delta: delta(k.total.value, k.total.previous, true),
+      testid: 'kpi-total',
+    },
     { key: 'held', label: __('Meetings held'), value: nf.format(k.held.value), delta: delta(k.held.value, k.held.previous, true), testid: 'kpi-held' },
     {
       key: 'cancelled',
@@ -355,7 +366,7 @@ async function exportCsv() {
         <div v-for="f in figures" :key="f.key" class="flex min-w-[8.5rem] flex-col" :data-testid="f.testid">
           <dt class="order-2 text-sm text-ink-2">{{ f.label }}</dt>
           <dd class="order-1 text-xl font-semibold tabular-nums text-ink" data-testid="kpi-value">{{ f.value }}</dd>
-          <dd v-if="f.sub" class="order-3 text-sm tabular-nums text-ink-2">{{ f.sub }}</dd>
+          <dd v-if="f.sub" class="order-3 text-sm tabular-nums text-ink-2" :data-testid="f.subTestid">{{ f.sub }}</dd>
           <dd class="order-4 mt-1 flex items-center gap-1.5 text-sm tabular-nums text-ink-2" data-testid="kpi-delta">
             <span class="size-4 shrink-0" :class="[TREND_ICON[f.delta.trend], trendTone(f.delta.good)]" aria-hidden="true"></span>{{ f.delta.text }}
           </dd>

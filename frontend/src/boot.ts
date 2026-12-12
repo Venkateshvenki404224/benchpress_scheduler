@@ -20,8 +20,36 @@ export interface HostProfile {
   time_format: string
 }
 
+/** A social login the sign-in page offers (www/login.py through auth_pages.py): text and an address, never HTML. */
+export interface AuthProvider {
+  name: string
+  label: string
+  url: string
+  /** An image URL on this site or https, '' when none. */
+  icon: string
+}
+
+/** Auth shell only (kind 'auth': /login, /update-password, /welcome; app/benchpress_scheduler/auth_pages.py). */
+export interface AuthBoot {
+  // /login, from Frappe's own login context
+  signup?: boolean
+  password_login?: boolean
+  providers?: AuthProvider[]
+  ldap_method?: string
+  email_link?: boolean
+  login_kinds?: string[]
+  /** redirect-to as a path on this site, '' when absent or pointing elsewhere. */
+  redirect_to?: string
+  // /update-password
+  signed_in?: boolean
+  password_policy?: boolean
+  // /update-password and /welcome
+  email?: string
+  full_name?: string
+}
+
 export interface SchedBoot {
-  kind: 'host' | 'guest'
+  kind: 'host' | 'guest' | 'auth'
   user: string
   full_name: string
   roles: string[]
@@ -44,6 +72,9 @@ export interface SchedBoot {
   week_start?: string
   time_format?: string
   embed?: boolean
+  // auth shell only (login-agent)
+  page?: 'login' | 'update-password' | 'welcome'
+  auth?: AuthBoot
 }
 
 const emptyBranding: Branding = {
@@ -73,7 +104,7 @@ const raw = (window.sched_boot || {}) as Partial<SchedBoot>
 export const boot: SchedBoot = {
   ...empty,
   ...raw,
-  kind: raw.kind === 'guest' ? 'guest' : 'host',
+  kind: raw.kind === 'guest' || raw.kind === 'auth' ? raw.kind : 'host',
   lang: typeof raw.lang === 'string' && raw.lang ? raw.lang : 'en',
   roles: Array.isArray(raw.roles) ? raw.roles : [],
   host: raw.host || null,

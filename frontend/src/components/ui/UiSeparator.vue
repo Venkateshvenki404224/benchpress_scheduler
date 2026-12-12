@@ -5,6 +5,7 @@
 //   parts: Separator
 // APG: none (a static separator is not focusable; role="separator" with aria-orientation, or role="none" when
 //   decorative: https://www.w3.org/TR/wai-aria-1.2/#separator)
+//   WAI: https://www.w3.org/WAI/ARIA/apg/practices/structural-roles/
 // Keyboard: None.
 //
 //   <UiSeparator />                                   a horizontal 1 px line in the `line` colour

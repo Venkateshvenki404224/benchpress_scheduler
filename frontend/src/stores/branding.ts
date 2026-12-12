@@ -41,6 +41,7 @@ function themeKey(): string {
 }
 /** Dark by default everywhere (owner, 12 Dec 2026), except inside an embed: that sits on the customer's own page. */
 function defaultTheme(): ThemeMode {
+  // The sign-in pages (/login, /update-password, /welcome) open dark like the app (owner, 12 Dec 2026: dark by default).
   const embed = boot.embed === true || /^\/book\/e\//.test(window.location.pathname)
   return embed ? 'light' : 'dark'
 }

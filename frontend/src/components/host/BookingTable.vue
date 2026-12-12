@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Bookings list (plan 40 S-06, ux spec 44 section 6.4). From 640 px a UiTable (When, Event, Invitee, Host for leads
 // and admins, Status, actions); below 640 px the same rows restack into a list (booking-card-<uid>): the day and time
-// range with the status, the invitee, the event title, then the actions in one 44 px row, so the invitee name and the
-// action stay in view without sideways scroll. Times use tabular figures, in the viewer's locale and the host's zone
+// range with the status, the invitee and the event title with "Open" at their end, then Accept and Decline in one
+// 44 px row on a request, so the invitee name and the action stay in view without sideways scroll. Times use tabular figures, in the viewer's locale and the host's zone
 // (lib/when). Pending rows carry Accept and Decline; every row has "Open", which pushes /bookings/<uid> (the side
 // sheet). Each Open control carries data-open-uid so the sheet can give focus back to the row that opened it.
 import { computed } from 'vue'
@@ -126,22 +126,33 @@ const rowClass = (r: Grouped) => (r.uid === props.activeUid ? 'bg-sunk' : undefi
             <UiBadge v-if="r.no_show" tone="warning" icon="lucide-user-x">{{ __('No-show') }}</UiBadge>
           </span>
         </p>
-        <p class="mt-1 truncate font-medium text-ink">
-          {{ r.invitee_name }}<template v-if="r.more.length">{{ ' ' + __('and {0} more', [r.more.length]) }}</template>
-        </p>
-        <p class="truncate text-sm text-ink-2">{{ r.event_title }}</p>
-        <div class="mt-2 flex flex-wrap gap-2">
-          <template v-if="r.status === 'Pending'">
-            <UiButton
-              size="touch"
-              :label="__('Accept')"
-              :loading="busyUid === r.uid"
-              :disabled="!!busyUid && busyUid !== r.uid"
-              @click="$emit('accept', r)"
-            />
-            <UiButton size="touch" variant="danger" :label="__('Decline')" :disabled="!!busyUid" @click="$emit('decline', r)" />
-          </template>
-          <UiButton size="touch" variant="quiet" :to="'/bookings/' + r.uid" :label="__('Open')" :aria-label="openName(r)" :data-open-uid="r.uid" />
+        <!-- R1-05: "Open" sits at the end of the invitee and event lines, not alone on a row of its own. -->
+        <div class="mt-1 flex items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium text-ink">
+              {{ r.invitee_name }}<template v-if="r.more.length">{{ ' ' + __('and {0} more', [r.more.length]) }}</template>
+            </p>
+            <p class="truncate text-sm text-ink-2">{{ r.event_title }}</p>
+          </div>
+          <UiButton
+            size="touch"
+            variant="quiet"
+            class="-me-3 shrink-0"
+            :to="'/bookings/' + r.uid"
+            :label="__('Open')"
+            :aria-label="openName(r)"
+            :data-open-uid="r.uid"
+          />
+        </div>
+        <div v-if="r.status === 'Pending'" class="mt-2 flex flex-wrap gap-2">
+          <UiButton
+            size="touch"
+            :label="__('Accept')"
+            :loading="busyUid === r.uid"
+            :disabled="!!busyUid && busyUid !== r.uid"
+            @click="$emit('accept', r)"
+          />
+          <UiButton size="touch" variant="danger" :label="__('Decline')" :disabled="!!busyUid" @click="$emit('decline', r)" />
         </div>
       </li>
     </ul>

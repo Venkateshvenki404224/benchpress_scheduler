@@ -157,14 +157,22 @@ export interface SentenceParts {
 export function ruleSentence(p: SentenceParts, locale?: string): string {
   const types = p.types.filter(Boolean)
   if (!types.length) return __('Choose which bookings this rule is for.')
+  // Two forms of the subject: one that opens the sentence, one that follows a leading "When ..., " (DR2-02).
   let subject: string
+  let subjectMid: string
   if (p.everyOf && types.length >= 2) {
     subject = p.everyOf.team
       ? __('Bookings of every round robin event type {0} has today', [p.everyOf.team])
       : __('Bookings of every round robin event type the workspace has today')
-  } else if (types.length === 1) subject = __('{0} bookings', [types[0]])
-  else if (types.length === 2) subject = __('{0} and {1} bookings', [types[0], types[1]])
-  else subject = __('Bookings of {0} and {1} other event types', [types[0], types.length - 1])
+    subjectMid = p.everyOf.team
+      ? __('bookings of every round robin event type {0} has today', [p.everyOf.team])
+      : __('bookings of every round robin event type the workspace has today')
+  } else if (types.length === 1) subject = subjectMid = __('{0} bookings', [types[0]])
+  else if (types.length === 2) subject = subjectMid = __('{0} and {1} bookings', [types[0], types[1]])
+  else {
+    subject = __('Bookings of {0} and {1} other event types', [types[0], types.length - 1])
+    subjectMid = __('bookings of {0} and {1} other event types', [types[0], types.length - 1])
+  }
 
   const names = p.hosts.filter(Boolean)
   const lb = p.method === 'Load Balancing'
@@ -180,15 +188,16 @@ export function ruleSentence(p: SentenceParts, locale?: string): string {
   const q = p.question
   const answers = p.answers.filter(Boolean).length ? answersText(p.answers, locale) : __('an answer you choose')
   const includes = q?.type === 'checkboxes'
+  // The condition leads, so the sentence never reads as a garden path ('... is Hardware go to ...'; DR2-02).
   let main: string
   if (q && days) {
     main = includes
-      ? __('{0} where "{1}" includes {2}, on {3}, go to {4}.', [subject, q.label, answers, days, who])
-      : __('{0} where "{1}" is {2}, on {3}, go to {4}.', [subject, q.label, answers, days, who])
+      ? __('When "{0}" includes {1} and the meeting is on {2}, {3} go to {4}.', [q.label, answers, days, subjectMid, who])
+      : __('When "{0}" is {1} and the meeting is on {2}, {3} go to {4}.', [q.label, answers, days, subjectMid, who])
   } else if (q) {
     main = includes
-      ? __('{0} where "{1}" includes {2} go to {3}.', [subject, q.label, answers, who])
-      : __('{0} where "{1}" is {2} go to {3}.', [subject, q.label, answers, who])
+      ? __('When "{0}" includes {1}, {2} go to {3}.', [q.label, answers, subjectMid, who])
+      : __('When "{0}" is {1}, {2} go to {3}.', [q.label, answers, subjectMid, who])
   } else if (days) main = __('{0} on {1} go to {2}.', [subject, days, who])
   else main = __('{0} go to {1}.', [subject, who])
 

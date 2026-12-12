@@ -23,7 +23,8 @@ def _run():
 	ensure_system_defaults()
 	ensure_singles(site_zone)
 	move_untouched_default_accent()
-	sync_host_starts()
+	# sync_host_starts() runs only from patches/booking_indexes.py (P7, scale test): on every migrate it scanned and
+	# locked every booking host row; the booking document keeps the column right on every save.
 	ensure_indexes()
 	frappe.db.commit()  # nosemgrep: install hook must persist before migrate continues
 
@@ -116,6 +117,7 @@ COMPOSITE_INDEXES = (
 	("Scheduler Booking", ["event_type", "created_at_utc"]),
 	("Scheduler Job", ["status", "next_try_at_utc"]),
 	("Scheduler Job", ["status", "modified"]),  # R-11: the daily purge
+	("Scheduler Job", ["modified", "name"]),  # P3 (scale test): the Activity log, newest first
 	("Scheduler Booking Reminder", ["sent_at_utc", "due_at_utc"]),  # R-11: the 5-minute reminder scan
 	# P-01, P-02: the Bookings tabs and their counts, the dashboard counts, the 5-minute expiry and completion scans
 	("Scheduler Booking", ["status", "end_utc"]),

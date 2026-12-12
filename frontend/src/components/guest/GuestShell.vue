@@ -15,10 +15,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { boot } from '@/boot'
 import { __ } from '@/i18n'
-import { logoUrl, markUrl, orgName } from '@/stores/branding'
+import { logoUrl, markUrl, orgName, theme, toggleTheme } from '@/stores/branding'
 import { connection } from '@/stores/ui'
 import { postToParent } from '@/lib/parent'
-import { UiLink } from '@/components/ui'
+import { UiButton, UiLink } from '@/components/ui'
 import { dirOf } from '@/components/ui/UiProvider.vue'
 import { openPopups, popupsBottom } from '@/components/ui/popups'
 import { safeUrl, useIsEmbed, useNoindex } from './guestKit'
@@ -40,7 +40,11 @@ const logo = computed(() => safeUrl(logoUrl()))
 const mark = computed(() => safeUrl(markUrl()))
 const privacy = computed(() => safeUrl(boot.privacy_url))
 const showPowered = computed(() => boot.show_powered_by === true)
-const measure = computed(() => (props.wide ? 'max-w-[60rem]' : 'max-w-[40rem]'))
+// R1-06: the wide measure is 64rem, so the booking page's three columns (summary, month, times) each fit their content.
+const measure = computed(() => (props.wide ? 'max-w-[64rem]' : 'max-w-[40rem]'))
+// R1-02 (CEO ruling on the owner's 12 Dec answer "Dark by default, keep light"): the page opens dark, and the invitee,
+// who has no user menu, switches to light here. The choice is kept in this browser (stores/branding.ts). Not in an embed.
+const themeLabel = computed(() => (theme.dark ? __('Switch to light') : __('Switch to dark')))
 
 // Container widths for the w2 / w3 variants (tailwind.config.js): an inline embed in a wide frame lays out like the
 // full page, which viewport breakpoints cannot do.
@@ -163,6 +167,15 @@ onBeforeUnmount(() => {
           <img v-if="mark" :src="mark" alt="" class="size-6 shrink-0 rounded-control object-contain" />
           <span class="min-w-0 truncate text-md font-semibold text-ink">{{ orgName() }}</span>
         </template>
+        <!-- Neutral, not the tenant colour: the header carries no accent fill (guest.vitest 'no tenant-colour fill'). -->
+        <UiButton
+          variant="secondary"
+          :icon="theme.dark ? 'lucide-moon' : 'lucide-sun'"
+          :aria-label="themeLabel"
+          class="ms-auto shrink-0"
+          data-testid="guest-theme-toggle"
+          @click="toggleTheme"
+        />
       </div>
     </header>
 

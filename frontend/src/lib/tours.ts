@@ -10,6 +10,7 @@
 //            person is.
 //   target   CSS selectors of the element to point at, first visible wins (a sidebar link, else the menu button on
 //            a phone). No target: the note sits near the top centre.
+//   side     which side of the element the note sits on; align where along that side (start, center, end).
 //   optional the target may be missing (no team yet, the checklist already folded away): skip the step then.
 //   advance  a step that asks the person to do something moves on by itself when the address matches `route` or
 //            `selector` shows. Next always works too.
@@ -27,6 +28,8 @@ export interface TourStep {
   at?: { path: string; settings?: SettingsKey; match?: RegExp }
   target?: string[]
   side?: 'top' | 'right' | 'bottom' | 'left'
+  /** Where along that side the note lines up with the element (center when unset). */
+  align?: 'start' | 'center' | 'end'
   optional?: boolean
   advance?: { route?: RegExp; selector?: string }
 }
@@ -85,7 +88,7 @@ export const TOURS: Record<TourId, Tour> = {
         // The Location tab itself (Reka names a tab trigger <base>-trigger-<value>), not its hidden panel.
         target: ['[role="tab"][id$="-trigger-location"]'],
         title: 'Where you meet',
-        body: 'Under Location: Jitsi video works with no set-up. Google Meet and Zoho Meeting work once your calendar is connected. In person, phone and your own video link are there too.',
+        body: 'Under Location: Jitsi video works with no set-up. For Google Meet or Zoho Meeting, add that calendar first, under Calendars and apps in Settings. In person, phone and your own video link are there too.',
       },
       {
         id: 'save',
@@ -199,10 +202,13 @@ export const TOURS: Record<TourId, Tour> = {
         // Assignment rules spec 44-ux §7 (A-08): between Calendars and apps and Teams.
         id: 'assignment-rules',
         at: { path: '/', settings: 'assignment-rules' },
-        // Point at the action and leave the rule list visible (53-design-review §5), like the People step. No h1
-        // fallback: the runner takes the first selector that matches, and the h1 shows before the list has loaded.
-        target: [id('rule-new'), id('rules-empty-new'), id('rules-no-rr-teams')],
-        side: 'left',
+        // Under the list, so the rules and New rule stay in view (53-design-review-r2 §7): the "When no rule fits"
+        // line shows only once the list has loaded. An empty list points at its own New rule, a workspace without
+        // round robin types at Open Teams. No h1 fallback: the runner takes the first selector that matches, and
+        // the h1 shows before the list has loaded.
+        target: [id('rules-how'), id('rules-empty-new'), id('rules-no-rr-teams')],
+        side: 'bottom',
+        align: 'start',
         title: 'Assignment rules',
         body: 'Send round robin bookings to the right hosts: by the invitee’s answer, such as which product they ask about, or by the day of the meeting. When no rule fits, the event type picks from its own hosts, by its own method.',
       },

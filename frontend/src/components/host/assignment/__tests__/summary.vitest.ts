@@ -59,7 +59,7 @@ describe('Option C: the rule sentence and the list row', () => {
 
   it('with an answer', () => {
     const s = ruleSentence({ ...base, types: ['Product demo'], question: { label: 'Which product?', type: 'dropdown' }, answers: ['Hardware'] }, 'en-US')
-    expect(s).toBe('Product demo bookings where "Which product?" is Hardware go to Ravi, then Meena, taking turns. Other event types are not affected.')
+    expect(s).toBe('When "Which product?" is Hardware, Product demo bookings go to Ravi, then Meena, taking turns. Other event types are not affected.')
   })
 
   it('with days and load balancing', () => {
@@ -75,7 +75,7 @@ describe('Option C: the rule sentence and the list row', () => {
     expect(ruleSentence({ ...base, off: true }, 'en-US')).toMatch(/^This rule is off\. Support call bookings/)
     expect(
       ruleSentence({ ...base, question: { label: 'Topics', type: 'checkboxes' }, answers: ['Setup', 'Billing'], days: ['Monday', 'Tuesday', 'Wednesday'] }, 'en-US'),
-    ).toBe('Support call bookings where "Topics" includes Setup or Billing, on Mon to Wed, go to Ravi, then Meena, taking turns. Other event types are not affected.')
+    ).toBe('When "Topics" includes Setup or Billing and the meeting is on Mon to Wed, Support call bookings go to Ravi, then Meena, taking turns. Other event types are not affected.')
   })
 
   it('Select all says "has today", for a team and for the workspace (review 1)', () => {
@@ -103,7 +103,7 @@ describe('Option C: the rule sentence and the list row', () => {
       'en-US',
     )
     expect(s).toBe(
-      'Bookings of Product demo and 2 other event types where "Which product?" is Hardware or Billing, on Sat, Sun, go to Ravi, Meena, Asha and 1 more, taking turns. Other event types are not affected.',
+      'When "Which product?" is Hardware or Billing and the meeting is on Sat, Sun, bookings of Product demo and 2 other event types go to Ravi, Meena, Asha and 1 more, taking turns. Other event types are not affected.',
     )
     // Greedy wrap, as the browser does. The box is 65ch wide: 65 widths of "0", which in IBM Plex Sans at 14 px holds
     // about 78 characters of prose; 72 keeps a margin. The real height is measured in the browser at 1190 x 770 (qa).

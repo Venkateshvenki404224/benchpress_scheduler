@@ -4,6 +4,7 @@
 // Reka: https://reka-ui.com/docs/utilities/primitive
 //   parts: Primitive (as div; `as` changes the element); the default skeleton is UiSkeleton, the actions UiButton.
 // APG: none (one region: loading, empty, error, forbidden, offline, ready; aria-busy while loading)
+//   WAI: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html
 // Keyboard: None of its own; its actions are UiButton.
 //
 //   const list = createResource({ url: 'host.list_bookings', auto: true })

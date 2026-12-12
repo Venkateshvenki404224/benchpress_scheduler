@@ -16,6 +16,7 @@
 // size: sm 32 px | md 36 px (host default) | lg 40 px | touch 44 px with 16 px text (guest default); any coarse
 //   pointer gets 44 px. The list opens below (or above, when there is no room), 8 px from the viewport edge.
 // Attributes (data-testid, aria-*, class) land on the trigger; the error line gets "<data-testid>-error".
+// While the list is open the rest of the page is inert as well as aria-hidden (inertOutside.ts, T56-13).
 import { computed, ref, useAttrs, useId } from 'vue'
 import {
   SelectContent,
@@ -35,6 +36,7 @@ import {
 import { boot } from '@/boot'
 import UiTooltip from './UiTooltip.vue'
 import { trackOpenPopup } from './trackOpenPopup'
+import { inertOutsideWhileOpen } from './inertOutside'
 import type { UiSize } from './types'
 
 type Value = string | number | null
@@ -96,6 +98,9 @@ const selectedLabel = computed(() => props.options.find((o) => key(o.value) === 
 const open = ref(false)
 const content = ref()
 trackOpenPopup(() => open.value, () => content.value)
+// T56-13: Reka hides the page from assistive technology while the list is open; inert also takes its links and
+// buttons out of focus, so no focusable element sits inside an aria-hidden region (axe aria-hidden-focus).
+inertOutsideWhileOpen(() => open.value, () => content.value)
 
 const HEIGHT: Record<UiSize, string> = {
   sm: 'min-h-8 text-sm',

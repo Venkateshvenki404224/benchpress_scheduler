@@ -47,6 +47,7 @@ describe('Reports page', () => {
     expect(w.get('[data-testid=kpi-total] [data-testid=kpi-delta]').text()).toContain('Up 50%')
     expect(w.get('[data-testid=kpi-cancelled]').text()).toContain('17%')
     expect(w.get('[data-testid=kpi-no-show]').text()).toContain('14%')
+    expect(w.get('[data-testid=kpi-total] [data-testid=kpi-pending]').text()).toBe('1 pending')
     expect(w.findAll('[data-testid^=bar-]').length).toBe(4)
     expect(w.findAll('[data-testid=event-table-row]').length).toBe(1)
     expect(w.findAll('[data-testid=host-table-row]').length).toBe(1)

@@ -230,6 +230,9 @@ def open_meeting_counts(hosts: Iterable[str], now: datetime) -> dict[str, int]:
 		.where(H.host.isin(hosts))
 		.where(H.role.isin(list(OWNING_ROLES)))
 		.where(B.status.isin(list(OPEN_STATUSES)))
+		# P1 (scale test): the host row's own start drives the (host, booking_start_utc) index, so the count reads
+		# only these hosts' upcoming rows instead of every upcoming booking of the workspace
+		.where(H.booking_start_utc > _tz.naive_utc(now))
 		.where(B.start_utc > _tz.naive_utc(now))
 		.run(as_dict=True)
 	)

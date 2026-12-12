@@ -99,3 +99,23 @@ class TestApiSystem(IntegrationTestCase):
 		for fn, kw in calls:
 			with self.assertRaises(frappe.PermissionError, msg=fn.__name__), mock.patch.object(frappe, "msgprint"):
 				fn(**kw)
+
+	# -- login-agent: the two Website Settings switches -------------------------------------------------------------
+	def test_the_sign_up_and_product_page_switches(self):
+		before = frappe.db.get_value("Website Settings", "Website Settings", ["disable_signup", "home_page"], as_dict=True)
+		try:
+			out = system.save_system_settings({"allow_signup": True, "show_product_page": True})
+			self.assertEqual((out["allow_signup"], out["show_product_page"]), (True, True))
+			self.assertEqual(frappe.db.get_single_value("Website Settings", "disable_signup"), 0)
+			self.assertEqual(frappe.db.get_single_value("Website Settings", "home_page"), "product")
+			out = system.save_system_settings({"allow_signup": "0", "show_product_page": False})
+			self.assertEqual((out["allow_signup"], out["show_product_page"]), (False, False))
+			self.assertEqual(frappe.db.get_single_value("Website Settings", "disable_signup"), 1)
+			read = system.get_system_settings()
+			self.assertEqual((read["allow_signup"], read["show_product_page"]), (False, False))
+			# a key that is not sent is not changed; a value that is not on or off is named
+			out = system.save_system_settings({"allow_signup": 1})
+			self.assertEqual((out["allow_signup"], out["show_product_page"]), (True, False))
+			self.assertIn("show_product_page", self._fields(system.save_system_settings, settings={"show_product_page": "maybe"}))
+		finally:
+			frappe.db.set_single_value("Website Settings", {"disable_signup": before.disable_signup, "home_page": before.home_page or ""})

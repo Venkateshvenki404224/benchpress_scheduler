@@ -3,6 +3,7 @@
 // Reka: https://reka-ui.com/docs/utilities/config-provider (and https://reka-ui.com/docs/components/toast for the
 //   ToastProvider it also holds; UiToaster renders the toasts)
 // APG: none (configuration: renders no element and no control)
+//   WAI: https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html (dir and lang)
 // Keyboard: None of its own. Sets dir, locale and the translated built-in labels (through __()) for every Reka part
 //   below it; F8 moves focus to the toasts (UiToaster's viewport).
 // Embed: with `embed` (route meta.embed under /book/e/..., or boot.embed) every portalled part (dialog, popover,

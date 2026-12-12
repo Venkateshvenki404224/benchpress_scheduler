@@ -15,7 +15,6 @@ mode logs local variables). It logs only through ``log_error_redacted``.
 
 from __future__ import annotations
 
-import importlib
 import time
 from datetime import timedelta
 
@@ -32,15 +31,15 @@ STALE_RUNNING = timedelta(minutes=15)
 FINISHED = ("Sent", "Skipped", "Dead")
 RUNNABLE = ("Queued", "Retrying")
 
-# (kind, provider or None) -> "module:function". The modules arrive with T-18 to T-21.
+# (kind, provider or None) -> dotted path of the handler, for frappe.get_attr
 HANDLERS = {
-	("mail", None): "benchpress_scheduler.notify.mail:run_job",
-	("webhook", None): "benchpress_scheduler.integrations.webhooks:run_job",
-	("calendar", "Google"): "benchpress_scheduler.integrations.google:run_calendar_job",
-	("calendar", "Zoho"): "benchpress_scheduler.integrations.zoho_calendar:run_job",
-	("meeting", "Google"): "benchpress_scheduler.integrations.google:run_meeting_job",
-	("meeting", "Zoho"): "benchpress_scheduler.integrations.zoho_meeting:run_job",
-	("crm", "Zoho"): "benchpress_scheduler.integrations.zoho_crm:run_job",
+	("mail", None): "benchpress_scheduler.notify.mail.run_job",
+	("webhook", None): "benchpress_scheduler.integrations.webhooks.run_job",
+	("calendar", "Google"): "benchpress_scheduler.integrations.google.run_calendar_job",
+	("calendar", "Zoho"): "benchpress_scheduler.integrations.zoho_calendar.run_job",
+	("meeting", "Google"): "benchpress_scheduler.integrations.google.run_meeting_job",
+	("meeting", "Zoho"): "benchpress_scheduler.integrations.zoho_meeting.run_job",
+	("crm", "Zoho"): "benchpress_scheduler.integrations.zoho_crm.run_job",
 }
 _overrides: dict = {}
 
@@ -89,17 +88,8 @@ def _resolve(kind: str, provider: str | None):
 		if key in _overrides:
 			return _overrides[key]
 	for key in ((kind, provider), (kind, None)):
-		target = HANDLERS.get(key)
-		if not target:
-			continue
-		module_name, _, fn_name = target.partition(":")
-		try:
-			return getattr(importlib.import_module(module_name), fn_name)
-		except ModuleNotFoundError as e:
-			if e.name != module_name:
-				raise
-		except AttributeError:
-			pass
+		if key in HANDLERS:
+			return frappe.get_attr(HANDLERS[key])
 	return None
 
 

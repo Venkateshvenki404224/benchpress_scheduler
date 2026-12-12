@@ -522,8 +522,13 @@ def _block(fx, host: str, start) -> str:
 	return res.booking.name
 
 
-def _rotation_phase(fx, ev, ref, slots_iter, n, block_mode, label) -> dict:
-	"""n bookings, one per slot; block_mode: None, 'next' (block the host whose turn it is, half the time) or 'random'."""
+def _rotation_phase(fx, ev, ref, slots_iter, n, block_mode, label, refill=None) -> dict:
+	"""n bookings, one per slot; block_mode: None, 'next' (block the host whose turn it is, half the time) or 'random'.
+
+	Every slot is checked just before use: it must still have all rotating hosts free (an earlier booking or block
+	can overlap a later candidate when the duration is longer than the step). When the candidates run out, `refill()`
+	gives a fresh list once (1M fix: the phase used to die with StopIteration); if that runs out too, the phase stops
+	early and says so (`slots_exhausted`), so the checks it did run still count."""
 	import random
 
 	from benchpress_scheduler.engine import slots as slots_engine
@@ -534,9 +539,31 @@ def _rotation_phase(fx, ev, ref, slots_iter, n, block_mode, label) -> dict:
 	hosts = model.rotating
 	got: dict[str, int] = dict.fromkeys(hosts, 0)
 	mismatches, blocked, times = [], 0, []
+	used: set = set()
+	state = {"it": slots_iter, "refilled": refill is None, "skipped": 0}
+
+	def next_all_free():
+		while True:
+			for s in state["it"]:
+				if s["start"] in used:
+					continue
+				found = slots_engine.find_slot(ev, s["start"], use_external=False)
+				if found and set(found["hosts"]) >= set(hosts):
+					return s
+				state["skipped"] += 1
+			if state["refilled"]:
+				return None
+			state["refilled"] = True
+			state["it"] = iter(refill())
+
+	exhausted = False
 	for i in range(n):
-		s = next(slots_iter)
+		s = next_all_free()
+		if s is None:
+			exhausted = True
+			break
 		start = s["start"]
+		used.add(start)
 		victim = None
 		if block_mode:
 			now = utcnow()
@@ -566,7 +593,10 @@ def _rotation_phase(fx, ev, ref, slots_iter, n, block_mode, label) -> dict:
 		model.advance(host, rule)  # follow the engine, so one mismatch is reported once and not cascaded
 		got[host] = got.get(host, 0) + 1
 	return {
-		"bookings": n,
+		"bookings": sum(got.values()),
+		"bookings_wanted": n,
+		"slots_exhausted": exhausted,
+		"candidates_skipped": state["skipped"],
 		"blocked_turns": blocked,
 		"mismatches": len(mismatches),
 		"mismatch_examples": mismatches[:10],
@@ -586,15 +616,21 @@ def sec_rotation(fx, rotation_n=300, **kw) -> dict:
 	cand_lb = free_starts(fx["ev_rot_lb"], days_from=1, days_to=88, need_all=True)
 	if len(cand) < need + 5 or len(cand_lb) < n_lb + need + 5:
 		return {"error": f"not enough all-free slots: {len(cand)} for RR, {len(cand_lb)} for LB"}
+	def rr_refill():
+		return free_starts(fx["ev_rot_rr"], days_from=1, days_to=88, need_all=True)
+
+	def lb_refill():
+		return free_starts(fx["ev_rot_lb"], days_from=1, days_to=88, need_all=True)
+
 	it = iter(cand)
-	strict = _rotation_phase(fx, fx["ev_rot_rr"], fx["ev_rot_rr_ref"], it, n_strict, None, "strict")
-	skip = _rotation_phase(fx, fx["ev_rot_rr"], fx["ev_rot_rr_ref"], it, n_skip, "next", "skip")
-	# LB slots that are still all-free after the RR bookings (the same ten hosts)
-	cand_lb = free_starts(fx["ev_rot_lb"], days_from=1, days_to=88, need_all=True)
-	lb = _rotation_phase(fx, fx["ev_rot_lb"], fx["ev_rot_lb_ref"], iter(cand_lb[::2]), n_lb, "random", "lb")
+	strict = _rotation_phase(fx, fx["ev_rot_rr"], fx["ev_rot_rr_ref"], it, n_strict, None, "strict", refill=rr_refill)
+	skip = _rotation_phase(fx, fx["ev_rot_rr"], fx["ev_rot_rr_ref"], it, n_skip, "next", "skip", refill=rr_refill)
+	# LB slots that are still all-free after the RR bookings (the same ten hosts), checked again one by one
+	lb = _rotation_phase(fx, fx["ev_rot_lb"], fx["ev_rot_lb_ref"], iter(lb_refill()), n_lb, "random", "lb", refill=lb_refill)
 	n_hosts = len(fx["rot_hosts"])
 	even = n_strict % n_hosts == 0 and set(strict["per_host"].values()) == {n_strict // n_hosts}
-	ok = strict["mismatches"] == 0 and skip["mismatches"] == 0 and lb["mismatches"] == 0 and even
+	complete = not (strict["slots_exhausted"] or skip["slots_exhausted"] or lb["slots_exhausted"])
+	ok = strict["mismatches"] == 0 and skip["mismatches"] == 0 and lb["mismatches"] == 0 and even and complete
 	return {"round_robin_strict": strict, "round_robin_busy_skipped": skip, "load_balancing": lb, "strict_even_split": even, "verdict": "pass" if ok else "FAIL"}
 
 
@@ -617,9 +653,10 @@ def sec_host_views(fx, repeat=10, **kw) -> dict:
 		r = measure(f"list_bookings {tab} busy host", _as(fx["busy_user"], lambda tab=tab: host_api.list_bookings(tab)), repeat=repeat)
 		r["total"] = r["_last"]["total"]
 		out[f"list_bookings.busy_host.{tab}"] = _strip(r)
-	r = measure("list_bookings past manager", _as(fx["manager_user"], lambda: host_api.list_bookings("past")), repeat=repeat)
-	r["total"] = r["_last"]["total"]
-	out["list_bookings.team_manager.past"] = _strip(r)
+	for tab in ("past", "upcoming", "cancelled"):
+		r = measure(f"list_bookings {tab} manager", _as(fx["manager_user"], lambda tab=tab: host_api.list_bookings(tab)), repeat=repeat)
+		r["total"] = r["_last"]["total"]
+		out[f"list_bookings.team_manager.{tab}"] = _strip(r)
 	out["list_event_types.busy_host"] = _strip(measure("list_event_types mine", _as(fx["busy_user"], lambda: host_api.list_event_types("mine")), repeat=repeat))
 	return out
 
@@ -636,12 +673,23 @@ def sec_admin_lists(fx, repeat=10, **kw) -> dict:
 		first = measure(f"admin list {tab} p1", _as(admin, lambda tab=tab: host_api.list_bookings(tab)), repeat=repeat)
 		total = first["_last"]["total"]
 		first["total"] = total
+		first["total_capped"] = first["_last"].get("total_capped")
 		out[f"list_bookings.{tab}.first_page"] = _strip(first)
 		last_page = max(1, math.ceil(total / 20))
 		out[f"list_bookings.{tab}.last_page"] = _strip(
 			measure(f"admin list {tab} last", _as(admin, lambda tab=tab, p=last_page: host_api.list_bookings(tab, page=p)), repeat=max(3, repeat // 2))
 		)
 		out[f"list_bookings.{tab}.last_page"]["page"] = last_page
+	# older bookings than the 10,000-row paging bound: reached with a date range (one month, 13 months back)
+	old_from = (utcnow() - timedelta(days=400)).date()
+	old_to = old_from + timedelta(days=30)
+	r = measure(
+		"admin list past, one month 13 months back",
+		_as(admin, lambda: host_api.list_bookings("past", date_from=old_from.isoformat(), date_to=old_to.isoformat())),
+		repeat=max(3, repeat // 2),
+	)
+	r["total"] = r["_last"]["total"]
+	out["list_bookings.past.old_month"] = _strip(r)
 	out["list_bookings.past.search"] = _strip(measure("admin search", _as(admin, lambda: host_api.list_bookings("past", search="Invitee 123")), repeat=max(3, repeat // 2)))
 	out["list_bookings.past.host_filter"] = _strip(
 		measure("admin host filter", _as(admin, lambda: host_api.list_bookings("past", host=fx["busy_host"])), repeat=max(3, repeat // 2))
@@ -835,7 +883,7 @@ def sec_jobs(fx, repeat=10, **kw) -> dict:
 def purge_run(label: str = "small") -> dict:
 	"""The daily activity-log purge over the generated backlog. Deletes most job rows: run it last."""
 	guard()
-	from benchpress_scheduler.jobs import tasks as jtasks
+	from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_job import scheduler_job
 
 	before = frappe.db.count(gen.JOB)
 	days = frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 7
@@ -843,7 +891,7 @@ def purge_run(label: str = "small") -> dict:
 	eligible = frappe.db.count(gen.JOB, {"status": ("in", ["Sent", "Skipped", "Dead", "Failed"]), "modified": ("<", cutoff)})
 	watch = Watch(ping_every=1)
 	watch.check("purge start")
-	ms, removed, log = _timed(jtasks._purge)
+	ms, removed, log = _timed(lambda: scheduler_job.SchedulerJob.clear_old_logs(int(days)))
 	watch.check("purge end")
 	out = {
 		"jobs_before": before,
@@ -854,7 +902,7 @@ def purge_run(label: str = "small") -> dict:
 		"rows_per_second": round(removed / max(0.001, ms / 1000)),
 		"queries": log.count,
 		"slowest": [{"ms": round(m, 1), "sql": one_line(q, 300)} for m, q, _v in log.top(3)],
-		"capped_by_max_batches": removed >= jtasks.PURGE_LIMIT * jtasks.PURGE_MAX_BATCHES,
+		"capped_by_max_batches": removed >= scheduler_job.CLEAR_BATCH * scheduler_job.CLEAR_MAX_BATCHES,
 		"watch": watch.summary(),
 	}
 	write_json(f"purge_{label}_{time.strftime('%Y%m%d-%H%M%S')}", out)

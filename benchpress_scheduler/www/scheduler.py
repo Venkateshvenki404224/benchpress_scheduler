@@ -51,11 +51,7 @@ _LANG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 def site_lang() -> str:
 	"""The site language (System Settings `language`, for example 'en' or 'ar') for `<html lang>` and the boot data
 	of both shells (plan 40 §3.6). Anything that is not a plain language tag reads as 'en'."""
-	try:
-		value = str(frappe.db.get_single_value("System Settings", "language") or "").strip()
-	except Exception:
-		frappe.clear_last_message()
-		value = ""
+	value = str(frappe.get_system_settings("language") or "").strip()
 	return value if _LANG.match(value) else "en"
 
 

@@ -627,8 +627,10 @@ class TestR11Purge(m.MailCase):
 			frappe.db.set_value("Scheduler Job", job.name, "modified", old, update_modified=False)
 			names.append(job.name)
 		frappe.db.commit()  # nosemgrep
-		with mock.patch.object(tasks, "PURGE_LIMIT", 2):
-			tasks.purge()
+		from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_job import scheduler_job
+
+		with mock.patch.object(scheduler_job, "CLEAR_BATCH", 2):
+			self.assertGreaterEqual(scheduler_job.SchedulerJob.clear_old_logs(7), 5)
 		self.assertEqual(frappe.db.count("Scheduler Job", {"name": ("in", names)}), 0)
 
 	def test_the_reminder_scan_has_an_index(self):

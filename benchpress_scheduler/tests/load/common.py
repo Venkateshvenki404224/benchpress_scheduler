@@ -19,8 +19,11 @@ DOMAIN = "example.com"
 INVITEE_DOMAIN = "example.net"
 PING_URL = "http://127.0.0.1:8000/api/method/ping"
 WATCH_HOST = "scheduler.localhost"  # the build teams' site: it must keep answering while we load
-MEM_PAUSE_MB = 900  # below this much MemAvailable in the container: pause before the next batch
-MEM_ABORT_MB = 500  # below this for a whole minute: stop and report
+# The owner's other site on the same bench: only ever a GET of /api/method/ping, nothing else is sent to it.
+WATCH_HOSTS = (WATCH_HOST, "wedding.localhost")
+MEM_PAUSE_MB = 1100  # below this much MemAvailable in the container: pause before the next batch
+MEM_ABORT_MB = 1000  # owner rule (2026-12-12): under 1 GB available the run stops and reports
+MEM_ABORT_GRACE_S = 20  # a short spike is tolerated; under the line for longer than this is fatal
 
 
 class LoadAbort(RuntimeError):
@@ -82,8 +85,8 @@ class Watch:
 			# wait up to 3 minutes for memory to come back; under the abort line for a whole minute is fatal
 			if mem < MEM_ABORT_MB:
 				low_since = low_since or time.monotonic()
-				if time.monotonic() - low_since > 60:
-					raise LoadAbort(f"MemAvailable stayed under {MEM_ABORT_MB} MB for a minute ({mem} MB) at {label}")
+				if time.monotonic() - low_since > MEM_ABORT_GRACE_S:
+					raise LoadAbort(f"MemAvailable stayed under {MEM_ABORT_MB} MB ({mem} MB) at {label}")
 			else:
 				low_since = None
 			self.pauses += 1
@@ -92,18 +95,19 @@ class Watch:
 			mem = mem_available_mb()
 			self.min_mem = min(self.min_mem, mem)
 		if self.calls % self.ping_every == 0:
-			code = ping()
-			if code != 200:
-				for _ in range(3):
-					time.sleep(10)
-					code = ping()
-					if code == 200:
-						break
-			if code == 200:
-				self.pings["ok"] += 1
-			else:
-				self.pings["bad"] += 1
-				raise LoadAbort(f"{WATCH_HOST} ping answered {code} at {label}")
+			for host in WATCH_HOSTS:
+				code = ping(host)
+				if code != 200:
+					for _ in range(3):
+						time.sleep(10)
+						code = ping(host)
+						if code == 200:
+							break
+				if code == 200:
+					self.pings["ok"] += 1
+				else:
+					self.pings["bad"] += 1
+					raise LoadAbort(f"{host} ping answered {code} at {label}")
 
 	def summary(self) -> dict:
 		return {"min_mem_available_mb": self.min_mem, "pings": self.pings, "pauses": self.pauses}

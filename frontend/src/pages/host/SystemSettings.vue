@@ -1,14 +1,7 @@
 <script setup lang="ts">
-// Settings > System (owner, 12 Dec 2026: "move it, and only System Managers"). What before could only be changed in
-// Desk, now here and for Benchpress staff (System Manager) only: the router and the dialog hide it from everyone else,
-// and every system.* method answers 403 to them.
-//   - Bot check: Cloudflare Turnstile site key and secret key. The secret is write-only (the server only says whether one
-//     is stored); "Turn off" removes both.
-//   - Video meetings: the Jitsi server.
-//   - Booking requests: hours before an unanswered request expires.
-//   - Scheduler admins: who has the Scheduler Admin role; add by email (a new address gets an account and the
-//     set-password email), remove the role (the account and its bookings stay). Before: Desk > User > Roles.
+// Saved through frappe.client; the Scheduler Settings controller names every wrong field (sched_error data.fields).
 import { computed, onMounted, ref } from 'vue'
+import { createDocumentResource, createListResource, createResource } from 'frappe-ui'
 import PageHeader from '@/components/common/PageHeader.vue'
 import {
   UiAlertDialog,
@@ -27,16 +20,38 @@ import {
 import { __ } from '@/i18n'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
+import { session } from '@/stores/session'
 
+const SETTINGS = 'Scheduler Settings'
+const WEBSITE = 'Website Settings'
+const ADMIN_ROLE = 'Scheduler Admin'
+const PRODUCT_PAGE = 'product'
+
+interface SettingsDoc {
+  jitsi_base_url?: string | null
+  pending_expiry_hours?: number | null
+  turnstile_site_key?: string | null
+  /** Frappe answers a stored secret masked ("****"). */
+  turnstile_secret_key?: string | null
+}
+interface WebsiteDoc {
+  disable_signup?: number | null
+  home_page?: string | null
+}
+interface UserRow {
+  name: string
+  full_name?: string
+  email?: string
+  last_login?: string | null
+}
 interface System {
   jitsi_base_url: string
   pending_expiry_hours: number
   turnstile_site_key: string
   has_turnstile_secret: boolean
   bot_check_on: boolean
-  /** login-agent: Website Settings, each saved on its own by its switch. */
-  allow_signup?: boolean
-  show_product_page?: boolean
+  allow_signup: boolean
+  show_product_page: boolean
 }
 interface Admin {
   user: string
@@ -47,7 +62,28 @@ interface Admin {
   is_you: boolean
 }
 
+const settingsDoc = createDocumentResource<SettingsDoc>({ doctype: SETTINGS, name: SETTINGS, auto: false })
+const websiteDoc = createDocumentResource<WebsiteDoc>({ doctype: WEBSITE, name: WEBSITE, auto: false })
+const websitePermission = createResource<{ has_permission: boolean }>({ url: 'frappe.client.has_permission', method: 'GET' })
+const adminUsers = createListResource<UserRow>({
+  doctype: 'User',
+  fields: ['name', 'full_name', 'email', 'last_login'],
+  filters: [
+    ['Has Role', 'role', '=', ADMIN_ROLE],
+    ['enabled', '=', 1],
+    ['name', 'not in', ['Administrator', 'Guest']],
+  ],
+  pageLength: 500,
+})
+const hostRows = createListResource<{ user: string }>({ doctype: 'Scheduler Host', fields: ['user'], pageLength: 500 })
+const userValue = createResource<{ name?: string; enabled?: number }>({ url: 'frappe.client.get_value' })
+const addRole = createResource({ url: 'frappe.core.doctype.user.user.bulk_add_roles' })
+const removeRole = createResource({ url: 'frappe.core.doctype.user.user.bulk_remove_roles' })
+
 const data = ref<System | null>(null)
+/** Website Settings is Frappe's Website Manager's: the switches show only to someone who may change it. */
+const canChangeWebsite = ref(false)
+const homePage = ref('')
 const admins = ref<Admin[]>([])
 const loading = ref(true)
 const loadError = ref<unknown>(null)
@@ -56,58 +92,120 @@ const state = computed(() => stateOf({ loading: loading.value, data: data.value,
 const form = ref({ jitsi_base_url: '', pending_expiry_hours: '48', turnstile_site_key: '', turnstile_secret_key: '' })
 const saving = ref(false)
 const saveError = ref<unknown>(null)
+const formError = ref('')
 const savedNote = ref('')
 
-function fill(s: System) {
-  data.value = s
+function isProductPage(value: string | null | undefined) {
+  return (value || '').replace(/^[\s/]+|[\s/]+$/g, '') === PRODUCT_PAGE
+}
+
+function settingsFrom(settings: SettingsDoc | null) {
+  const siteKey = settings?.turnstile_site_key || ''
+  const hasSecret = !!settings?.turnstile_secret_key
+  return {
+    jitsi_base_url: settings?.jitsi_base_url || 'https://meet.jit.si',
+    pending_expiry_hours: Number(settings?.pending_expiry_hours || 48),
+    turnstile_site_key: siteKey,
+    has_turnstile_secret: hasSecret,
+    bot_check_on: !!(siteKey && hasSecret),
+  }
+}
+function websiteFrom(website: WebsiteDoc | null) {
+  homePage.value = website?.home_page || ''
+  return { allow_signup: !Number(website?.disable_signup ?? 1), show_product_page: isProductPage(website?.home_page) }
+}
+
+function fill() {
+  data.value = { allow_signup: false, show_product_page: false, ...data.value, ...settingsFrom(settingsDoc.doc) }
+  const system = data.value
   form.value = {
-    jitsi_base_url: s.jitsi_base_url,
-    pending_expiry_hours: String(s.pending_expiry_hours),
-    turnstile_site_key: s.turnstile_site_key,
+    jitsi_base_url: system.jitsi_base_url,
+    pending_expiry_hours: String(system.pending_expiry_hours),
+    turnstile_site_key: system.turnstile_site_key,
     turnstile_secret_key: '',
   }
+}
+
+async function fetchAdmins(): Promise<Admin[]> {
+  await adminUsers.reload()
+  const unique = [...new Map((adminUsers.data || []).map((user) => [user.name, user])).values()]
+  const names = unique.map((user) => user.name)
+  let hosts = new Set<string>()
+  if (names.length) {
+    hostRows.update({ filters: [['user', 'in', names]] })
+    await hostRows.reload()
+    hosts = new Set((hostRows.data || []).map((host) => host.user))
+  }
+  return unique
+    .map((user) => ({
+      user: user.name,
+      full_name: user.full_name || user.name,
+      email: user.email || user.name,
+      is_host: hosts.has(user.name),
+      signed_in: !!user.last_login,
+      is_you: user.name === session.user,
+    }))
+    .sort((first, second) => first.full_name.toLowerCase().localeCompare(second.full_name.toLowerCase()))
+}
+
+async function loadWebsite() {
+  const permission = await websitePermission.submit({ doctype: WEBSITE, docname: WEBSITE, perm_type: 'write' })
+  canChangeWebsite.value = !!permission?.has_permission
+  if (canChangeWebsite.value) await websiteDoc.reload()
+  return canChangeWebsite.value ? websiteDoc.doc : null
 }
 
 async function load() {
   loading.value = true
   loadError.value = null
   try {
-    const [s, a] = await Promise.all([api.get<System>('system.get_system_settings'), api.get<Admin[]>('system.list_admins')])
-    fill(s)
-    admins.value = a || []
-  } catch (e) {
-    loadError.value = e
+    const [, website, adminList] = await Promise.all([settingsDoc.reload(), loadWebsite(), fetchAdmins()])
+    data.value = { ...settingsFrom(settingsDoc.doc), ...websiteFrom(website) }
+    fill()
+    admins.value = adminList
+  } catch (error) {
+    loadError.value = error
   } finally {
     loading.value = false
   }
 }
 onMounted(load)
 
-async function post(settings: Record<string, unknown>) {
+function namesFields(error: unknown) {
+  const fields = (error as { data?: { fields?: unknown } })?.data?.fields
+  return !!fields && typeof fields === 'object' && Object.keys(fields as object).length > 0
+}
+
+async function saveSettings(values: Record<string, unknown>) {
   saveError.value = null
+  formError.value = ''
   savedNote.value = ''
   saving.value = true
   try {
-    fill(await api.post<System>('system.save_system_settings', { settings }))
+    await settingsDoc.setValue.submit(values)
+    fill()
     savedNote.value = __('Saved')
-  } catch (e) {
-    saveError.value = e
+  } catch (error) {
+    if (namesFields(error)) saveError.value = error
+    else formError.value = errorMessage(error)
   } finally {
     saving.value = false
   }
 }
 function save() {
-  const f = form.value
-  return post({
-    jitsi_base_url: f.jitsi_base_url.trim(),
-    pending_expiry_hours: f.pending_expiry_hours,
-    turnstile_site_key: f.turnstile_site_key.trim(),
-    turnstile_secret_key: f.turnstile_secret_key,
-  })
+  const values = form.value
+  const changes: Record<string, unknown> = {
+    jitsi_base_url: values.jitsi_base_url.trim(),
+    pending_expiry_hours: values.pending_expiry_hours.trim(),
+    turnstile_site_key: values.turnstile_site_key.trim(),
+  }
+  // Frappe keeps the stored secret when the field is left out; an empty value would remove it
+  if (values.turnstile_secret_key.trim()) changes.turnstile_secret_key = values.turnstile_secret_key.trim()
+  return saveSettings(changes)
 }
 const offOpen = ref(false)
 async function turnOff() {
-  await post({ clear_bot_check: true })
+  await saveSettings({ turnstile_site_key: '', turnstile_secret_key: '' })
   offOpen.value = false
 }
 const secretHelp = computed(() =>
@@ -116,9 +214,6 @@ const secretHelp = computed(() =>
     .join(' '),
 )
 
-// -- Sign-in and the site address (login-agent): two switches that save at once, without the form above.
-//   allow_signup       Website Settings disable_signup (Frappe's own switch; off on a fresh site)
-//   show_product_page  the product page at the site address for signed-out visitors (off on a fresh site)
 type SwitchKey = 'allow_signup' | 'show_product_page'
 const switching = ref<SwitchKey | ''>('')
 const switchNote = ref('')
@@ -128,44 +223,90 @@ async function flip(key: SwitchKey, value: boolean) {
   if (!data.value) return
   switchNote.value = ''
   switchError.value = ''
+  let changes: Record<string, unknown> | null
+  if (key === 'allow_signup') changes = { disable_signup: value ? 0 : 1 }
+  // off clears only our page: a home page someone else set stays
+  else changes = value ? { home_page: PRODUCT_PAGE } : isProductPage(homePage.value) ? { home_page: '' } : null
   switching.value = key
   try {
-    const s = await api.post<System>('system.save_system_settings', { settings: { [key]: value } })
-    data.value = { ...data.value, allow_signup: s.allow_signup, show_product_page: s.show_product_page }
+    if (changes) await websiteDoc.setValue.submit(changes)
+    data.value = { ...data.value, ...websiteFrom(websiteDoc.doc) }
     switchNote.value = __('Saved')
-  } catch (e) {
-    switchError.value = errorMessage(e)
+  } catch (error) {
+    switchError.value = errorMessage(error)
   } finally {
     switching.value = ''
   }
 }
 
-// -- Scheduler admins
 const newEmail = ref('')
 const newName = ref('')
 const adding = ref(false)
-const addError = ref<unknown>(null)
+const addErrors = ref<Record<string, string>>({})
 const addNote = ref('')
+const EMAIL = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]+$/
+
+interface NewAdminCheck {
+  errors?: Record<string, string>
+  /** The existing account, or null for a new address. */
+  user?: { name: string } | null
+}
+
+/** What stops the add before anything is saved, and the existing account if there is one. */
+async function checkNewAdmin(address: string, name: string): Promise<NewAdminCheck> {
+  if (!EMAIL.test(address) || address.length > 140) return { errors: { email: __('Enter a valid email address.') } }
+  // Frappe answers {} when no account has this address
+  const user = await userValue.submit({ doctype: 'User', fieldname: ['name', 'enabled'], filters: { name: address } })
+  if (user?.name) {
+    if (!user.enabled) return { errors: { email: __('This account is turned off. Turn it on first.') } }
+    if (admins.value.some((admin) => admin.user === user.name)) return { errors: { email: __('This person is already a Scheduler Admin.') } }
+    return { user: { name: user.name } }
+  }
+  if (!name) return { errors: { full_name: __('Full name is required.') } }
+  if (name.length > 140) return { errors: { full_name: __('{0} can have at most {1} characters.', [__('Full name'), 140]) } }
+  return { user: null }
+}
+
 async function addAdmin() {
-  addError.value = null
+  addErrors.value = {}
   addNote.value = ''
+  const address = newEmail.value.trim().toLowerCase()
+  const name = newName.value.trim()
   adding.value = true
   try {
-    const out = await api.post<{ admins: Admin[]; welcome_mail_queued: boolean | null }>('system.add_admin', {
-      email: newEmail.value.trim(),
-      full_name: newName.value.trim(),
-    })
-    admins.value = out.admins
+    const checked = await checkNewAdmin(address, name)
+    if (checked.errors) {
+      addErrors.value = checked.errors
+      return
+    }
+    let welcome: boolean | null = null
+    if (checked.user) {
+      await addRole.submit({ users: [checked.user.name], roles: [ADMIN_ROLE] })
+    } else {
+      // Frappe sends the set-password email itself; whether it can is what get_health already says
+      const health = await api.get<{ email_ready: boolean }>('admin.get_health')
+      await adminUsers.insert.submit({ email: address, first_name: name, enabled: 1, send_welcome_email: 1, roles: [{ role: ADMIN_ROLE }] })
+      welcome = !!health?.email_ready
+    }
+    admins.value = await fetchAdmins()
     addNote.value =
-      out.welcome_mail_queued === null
-        ? __('{0} is now a Scheduler Admin.', [newEmail.value.trim()])
-        : out.welcome_mail_queued
-          ? __('{0} is now a Scheduler Admin and gets an email to set a password.', [newEmail.value.trim()])
-          : __('{0} is now a Scheduler Admin. No email could be sent: set up email first, then they can use Forgot password on the sign-in page.', [newEmail.value.trim()])
+      welcome === null
+        ? __('{0} is now a Scheduler Admin.', [address])
+        : welcome
+          ? __('{0} is now a Scheduler Admin and gets an email to set a password.', [address])
+          : __('{0} is now a Scheduler Admin. No email could be sent: set up email first, then they can use Forgot password on the sign-in page.', [address])
     newEmail.value = ''
     newName.value = ''
-  } catch (e) {
-    addError.value = e
+  } catch (error) {
+    const excType = (error as { exc_type?: string })?.exc_type
+    addErrors.value = {
+      email:
+        excType === 'InvalidEmailAddressError'
+          ? __('Enter a valid email address.')
+          : excType === 'DuplicateEntryError'
+            ? __('A user with this email already exists.')
+            : errorMessage(error),
+    }
   } finally {
     adding.value = false
   }
@@ -178,19 +319,19 @@ async function confirmRemove() {
   removeError.value = ''
   removeBusy.value = true
   try {
-    const out = await api.post<{ admins: Admin[] }>('system.remove_admin', { user: removing.value.user })
-    admins.value = out.admins
+    await removeRole.submit({ users: [removing.value.user], roles: [ADMIN_ROLE] })
+    admins.value = await fetchAdmins()
     removing.value = null
-  } catch (e) {
-    removeError.value = errorMessage(e)
+  } catch (error) {
+    removeError.value = errorMessage(error)
   } finally {
     removeBusy.value = false
   }
 }
 const removeOpen = computed({
   get: () => !!removing.value,
-  set: (v: boolean) => {
-    if (!v) removing.value = null
+  set: (open: boolean) => {
+    if (!open) removing.value = null
   },
 })
 </script>
@@ -266,6 +407,9 @@ const removeOpen = computed({
             />
           </UiPanel>
 
+          <p v-if="formError" role="alert" class="text-sm font-medium text-danger" data-testid="system-error">
+            <span class="lucide-circle-alert me-1.5 inline-block size-4 align-[-3px]" aria-hidden="true"></span>{{ formError }}
+          </p>
           <div class="flex flex-wrap items-center gap-3">
             <UiButton type="submit" variant="primary" :label="__('Save')" :loading="saving && !offOpen" data-testid="system-save" />
             <p v-if="savedNote" role="status" class="text-sm text-ink-2" data-testid="system-saved">{{ savedNote }}</p>
@@ -273,14 +417,17 @@ const removeOpen = computed({
         </UiForm>
 
         <UiPanel :title="__('Sign-in and the site address')" data-testid="access-panel">
-          <div class="grid gap-5">
+          <p v-if="!canChangeWebsite" class="text-sm text-ink-2" data-testid="access-who">
+            {{ __('Only someone with the Website Manager role can change who may create an account and what the site address shows.') }}
+          </p>
+          <div v-else class="grid gap-5">
             <UiSwitch
               :model-value="!!data?.allow_signup"
               :disabled="!!switching"
               :label="__('Allow people to create an account')"
               :help="__('People can then create an account on the sign-in page with their email. A new account cannot open Scheduler: it sees a page that says a Scheduler admin in the workspace gives access. Off: people join only by invite.')"
               data-testid="sw-signup"
-              @update:model-value="(v: boolean) => flip('allow_signup', v)"
+              @update:model-value="(on: boolean) => flip('allow_signup', on)"
             />
             <UiSwitch
               :model-value="!!data?.show_product_page"
@@ -288,7 +435,7 @@ const removeOpen = computed({
               :label="__('Show the product page at the site address')"
               :help="__('Visitors who are not signed in then see the Benchpress Scheduler product page at {0}, with a Sign in link. Off: they see the sign-in page. Signed-in people always open Scheduler.', [siteAddress])"
               data-testid="sw-product"
-              @update:model-value="(v: boolean) => flip('show_product_page', v)"
+              @update:model-value="(on: boolean) => flip('show_product_page', on)"
             />
             <p class="text-sm text-ink-2" :class="switchNote ? '' : 'sr-only'" role="status" data-testid="switch-saved">{{ switchNote }}</p>
             <p v-if="switchError" role="alert" class="text-sm font-medium text-danger" data-testid="switch-error">{{ switchError }}</p>
@@ -315,7 +462,7 @@ const removeOpen = computed({
               </li>
             </ul>
 
-            <UiForm :server-error="addError" :summary="false" class="grid gap-4 border-t border-line pt-5" autocomplete="off" data-testid="admin-add-form" @submit="addAdmin">
+            <UiForm :errors="addErrors" :summary="false" class="grid gap-4 border-t border-line pt-5" autocomplete="off" data-testid="admin-add-form" @submit="addAdmin">
               <h3 class="text-sm font-semibold text-ink">{{ __('Add a Scheduler admin') }}</h3>
               <div class="grid gap-4 sm:grid-cols-2">
                 <UiInput v-model="newEmail" name="email" type="email" :label="__('Email address')" spellcheck="false" data-testid="admin-add-email" />

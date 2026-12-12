@@ -72,12 +72,13 @@ def email_ready() -> bool:
 	return True
 
 
-def sched_error(code: str, message: str, data: dict | None = None):
-	"""Raise with the plan §3 body `sched_error: {code, data}` and the matching HTTP status.
+def sched_error(code: str, message: str, data: dict | None = None, error: Exception | None = None, title: str | None = None):
+	"""Raise with the plan §3 body `sched_error: {code, data}` and the matching HTTP status. `error` is an instance of
+	the code's exception class to raise instead of a new one (it can carry more, like a controller's `.fields`).
 
 	`data` must never hold a token or a secret (it is sent to the browser)."""
 	frappe.local.response["sched_error"] = {"code": code, "data": data or {}}
-	frappe.throw(message, _SCHED_EXC[code])
+	frappe.throw(message, error or _SCHED_EXC[code], title=title)
 
 
 def invalid(message: str, fields: list[str] | None = None):

@@ -13,7 +13,9 @@ onto the waiting jobs every minute:
 * queue row gone before it was sent: the job is Failed;
 * a Failed job whose queue row a System Manager re-sent from Desk becomes Sent.
 
-The Email Queue copy itself is left alone here; ``redact.py`` removes the manage link from it once it is sent.
+The Email Queue copy itself is left alone here: Frappe drops the body of a sent invitee mail
+(``redact_message_after_send``); ``redact.py`` redacts what Frappe left and deletes one that failed for good once
+its retry grace is over.
 
 ``requeue_for_mail_setup`` puts the "Email is not set up" mail jobs of bookings that are still to come back in the
 queue as soon as an outgoing account exists. The mail handler checks the booking again when they run (R-01).

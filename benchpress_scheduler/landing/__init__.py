@@ -1,4 +1,4 @@
-"""The Benchpress Scheduler product page at the site address, for signed-out visitors, when a System Manager turns it
+"""The Benchpress Scheduler product page at the site address, for signed-out visitors, when a Website Manager turns it
 on (Settings > System, "Show the product page at the site address"). Off by default: "/" behaves as Frappe has it.
 
 The switch is Website Settings `home_page`: on sets it to `product`, off clears it when it is ours (an address
@@ -35,23 +35,10 @@ def is_on() -> bool:
 	return value.strip("/ ") == ROUTE
 
 
-def _clear_caches():
-	"""What a Website Settings save clears (website_settings.py clear_cache): the page cache and every cached home page."""
-	frappe.get_doc("Website Settings").clear_cache()
-
-
-def set_on(on: bool) -> None:
-	current = (frappe.db.get_single_value("Website Settings", "home_page") or "").strip("/ ")
-	if on and current != ROUTE:
-		value = ROUTE
-	elif not on and current == ROUTE:
-		value = ""
-	else:
-		return
-	# set_single_value: Website Settings.validate would check the route through the path resolver, which asks
-	# is_on() and reads the value this call is about to save.
-	frappe.db.set_single_value("Website Settings", "home_page", value)
-	_clear_caches()
+def allow_home_page(doc, method=None) -> None:
+	"""Frappe's validate_home_page asks ProductPage, which answers only once this save has stored the switch."""
+	if (doc.get("home_page") or "").strip("/ ") == ROUTE:
+		frappe.flags.sched_product_page_on = True
 
 
 def page_html() -> str:

@@ -104,6 +104,37 @@ def signed_in_users(users) -> set:
 	return set(frappe.get_all("User", filters={"name": ("in", users), "enabled": 1}, pluck="name")) if users else set()
 
 
+def load_schedules(names) -> dict[str, dict | None]:
+	"""{schedule: schedule data} for many schedules in three queries: a round robin type asks for every rotating
+	host's schedule on each slots request. A schedule that is gone maps to None: no hours, not an error."""
+	names = sorted(set(names))
+	if not names:
+		return {}
+	schedules: dict[str, dict | None] = dict.fromkeys(names)
+	heads = frappe.get_all("Scheduler Schedule", filters={"name": ("in", names)}, fields=["name", "timezone"])
+	if not heads:
+		return schedules
+	child_filters = {"parent": ("in", [head.name for head in heads]), "parenttype": "Scheduler Schedule"}
+	hours: dict[str, list] = {}
+	for row in frappe.get_all(
+		"Scheduler Schedule Hours", filters=child_filters, fields=["parent", "weekday", "start_time", "end_time"], order_by="idx asc"
+	):
+		hours.setdefault(row.parent, []).append(row)
+	overrides: dict[str, list] = {}
+	for row in frappe.get_all(
+		"Scheduler Date Override",
+		filters=child_filters,
+		fields=["parent", "date_from", "date_to", "is_unavailable", "start_time", "end_time"],
+		order_by="idx asc",
+	):
+		overrides.setdefault(row.parent, []).append(row)
+	for head in heads:
+		schedules[head.name] = _av.schedule_data(
+			{"timezone": head.timezone, "hours": hours.get(head.name, []), "overrides": overrides.get(head.name, [])}
+		)
+	return schedules
+
+
 def _load_bookings(hosts, lo, hi, exclude, for_update):
 	"""Active bookings of `hosts` that overlap [lo, hi).
 
@@ -167,16 +198,8 @@ class _Ctx:
 			if exclude
 			else set()
 		)
-		self.schedules: dict[str, dict] = {}
-		for name in names:
-			info = self.host_info.get(name)
-			sname = ev.schedule or (info.default_schedule if info else None)
-			if sname and sname not in self.schedules:
-				try:
-					self.schedules[sname] = _av.schedule_data(frappe.get_doc("Scheduler Schedule", sname))
-				except frappe.DoesNotExistError:
-					frappe.clear_last_message()  # a schedule that is gone is "no hours", not a message for the caller
-					self.schedules[sname] = None
+		wanted = {ev.schedule or (self.host_info[host].default_schedule if host in self.host_info else None) for host in names}
+		self.schedules: dict[str, dict | None] = load_schedules([schedule for schedule in wanted if schedule])
 		lo, hi = range_start - LOOKAROUND, range_end + LOOKAROUND
 		self.bookings: dict[str, list] = {h: [] for h in names}
 		if names:

@@ -2,9 +2,9 @@
 
 ``run_job(job)`` is the handler of every ``kind == "mail"`` Scheduler Job. One job is one message to one
 person: the invitee, or one host. It renders ``templates/emails/bp_scheduler_<kind>.html`` in the recipient's time
-zone, attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled), and hands it to
-``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer). ``content`` is that
-HTML; ``template`` and ``args`` (the same context) make Frappe render the written ``.txt`` twin as the text part
+zone and the site language, attaches the invitation ``.ics`` for the invitee (confirmation, rescheduled, cancelled),
+and hands it to ``frappe.sendmail`` (``add_unsubscribe_link=0``, a pass-through wrapper, so Frappe adds no footer).
+Frappe renders ``template`` with ``args``: the ``.html`` as the HTML part and the written ``.txt`` twin as the text part
 (plan 40 §3.5, D-28). The Email Queue
 row is written in the job's transaction and sent by ``_send_after_commit`` as soon as the job commits, not at
 Frappe's next queue flush (every 4 minutes by default). The job reads ``Sending`` until that row is sent or fails
@@ -15,25 +15,28 @@ Sender rule: an enabled outgoing Email Account whose address is the host's gives
 no outgoing account the job fails with "Email is not set up" and the booking stays Confirmed.
 
 Nothing here logs or copies the manage token: it is read from the job's hand-off field into a local named
-``manage_token`` (the traceback sanitizer hides such names) and only ever lands in the mail body.
+``manage_token`` (the traceback sanitizer hides such names) and only ever lands in the mail body. A mail that carries it
+is queued with ``redact_message_after_send``: Frappe drops the stored body once the server took it (SEC-05,
+``notify/redact.py`` covers mail that failed for good).
 """
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from datetime import timedelta
 from email.utils import formataddr
 
 import frappe
-from frappe.utils import get_url
+from frappe.translate import print_language
+from frappe.utils import format_date, get_url
 
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.validation import plural, utcnow
 from benchpress_scheduler.integrations.base import ProviderError, log_error_redacted
 from benchpress_scheduler.notify import ics
 from benchpress_scheduler.notify.brand import mail_brand
+from benchpress_scheduler.notify.hosts import get_booking_hosts, get_organizer
 from benchpress_scheduler.notify.tokens import mail_tokens
 
 # Frappe finds "templates/emails/<name>.html" and ".txt" in every app (frappe/utils/jinja.py get_email_from_template);
@@ -82,17 +85,21 @@ def display_name(value, limit: int = 60) -> str:
 	return " ".join(_NAME_UNSAFE.sub(" ", clean_text(value, 200)).split())[:limit]
 
 
-def _lang() -> None:
-	"""A background job starts with an empty language; set it before anything renders or translates."""
-	lang = None
-	try:
-		lang = frappe.db.get_single_value("System Settings", "language")
-	except Exception:
-		frappe.clear_last_message()
-	frappe.local.lang = lang or "en"
+def site_language() -> str:
+	return frappe.get_system_settings("language") or "en"
+
+
+def mail_language():
+	"""Render in the site language. A background job settles its own language (the queuing user's) on its first
+	translation; print_language settles that first, so it cannot undo the switch mid-mail."""
+	return print_language(site_language())
 
 
 # --------------------------------------------------------------------------- times
+
+# Babel patterns (frappe.utils.format_date): day and month names in the language being rendered.
+LONG_DATE = "EEEE d MMMM yyyy"
+SHORT_DATE = "EEE d MMM"
 
 
 def _fmt_time(dt, hour12: bool) -> str:
@@ -123,11 +130,11 @@ def when_text(start, end, tz_name: str, hour12: bool) -> str:
 	"""'Tuesday 8 December 2026, 10:30 to 11:00 (Asia/Kolkata, GMT+5:30)' in the recipient's zone."""
 	zone = _tz.zone(tz_name)
 	s, e = _tz.utc_to_local(start, zone), _tz.utc_to_local(end, zone)
-	day = f"{s:%A} {s.day} {s:%B %Y}"
+	day = format_date(s, LONG_DATE)
 	if s.date() == e.date():
 		span = f"{_fmt_time(s, hour12)} to {_fmt_time(e, hour12)}"
 		return f"{day}, {span} ({_zone_label(s, zone)})"
-	return f"{day}, {_fmt_time(s, hour12)} to {e:%A} {e.day} {e:%B %Y}, {_fmt_time(e, hour12)} ({_zone_label(s, zone)})"
+	return f"{day}, {_fmt_time(s, hour12)} to {format_date(e, LONG_DATE)}, {_fmt_time(e, hour12)} ({_zone_label(s, zone)})"
 
 
 def when_parts(start, end, tz_name: str, hour12: bool) -> dict:
@@ -140,7 +147,7 @@ def when_parts(start, end, tz_name: str, hour12: bool) -> dict:
 	if s.date() != e.date():
 		return {"day_text": when_text(start, end, tz_name, hour12), "time_text": "", "start_text": start_text}
 	return {
-		"day_text": f"{s:%A} {s.day} {s:%B %Y}",
+		"day_text": format_date(s, LONG_DATE),
 		"time_text": f"{start_text} to {_fmt_time(e, hour12)} ({_zone_label(s, zone)})",
 		"start_text": start_text,
 	}
@@ -168,8 +175,7 @@ def where_text(view: dict) -> str:
 
 
 def short_date(start, tz_name: str) -> str:
-	s = _tz.utc_to_local(start, _tz.zone(tz_name))
-	return f"{s:%a} {s.day} {s:%b}"
+	return format_date(_tz.utc_to_local(start, _tz.zone(tz_name)), SHORT_DATE)
 
 
 def relative_text(start, now, tz_name: str) -> str:
@@ -296,33 +302,8 @@ def _brand(settings: dict) -> dict:
 	)
 
 
-def _hosts(booking) -> list[dict]:
-	out = []
-	for row in booking.hosts or []:
-		info = frappe.db.get_value(
-			"Scheduler Host", row.host, ["name", "display_name", "user", "timezone", "time_format"], as_dict=True
-		)
-		if info:
-			info["role"] = row.role
-			info["email"] = frappe.db.get_value("User", info.user, "email") if info.user else ""
-			out.append(info)
-	return out
-
-
-def _organizer(hosts: list[dict]) -> dict | None:
-	for h in hosts:
-		if h["role"] in ("Organizer", "Assigned"):
-			return h
-	return hosts[0] if hosts else None
-
-
 def _answers(booking) -> list[dict]:
-	raw = booking.answers
-	if isinstance(raw, str):
-		try:
-			raw = json.loads(raw or "{}")
-		except ValueError:
-			raw = {}
+	raw = frappe.parse_json(booking.answers or "{}")
 	if not isinstance(raw, dict):
 		return []
 	labels = {
@@ -355,7 +336,7 @@ def _who_cancelled(booking, hosts) -> str:
 			break
 	if actor == "invitee":
 		return clean_text(booking.invitee_name, 100)
-	org = _organizer(hosts)
+	org = get_organizer(hosts)
 	return clean_text(org["display_name"], 100) if org and actor in ("host", "admin", "") else "The host"
 
 
@@ -392,14 +373,16 @@ def _send_after_commit(queue_name: str, job_name: str) -> None:
 		log_error_redacted("Scheduler: mail status update failed")  # the minute sweep sets it instead
 
 
-def build_context(booking, kind: str, audience: str, *, host: dict | None, manage_token: str, now=None) -> dict:
+def build_context(
+	booking, kind: str, audience: str, *, host: dict | None, manage_token: str, now=None, hosts: list[dict] | None = None
+) -> dict:
 	"""Everything the template needs (plan §3.8 plus the README variables). Strings are plain text; the
-	templates escape them."""
+	templates escape them. ``hosts`` is ``get_booking_hosts(booking)`` when the caller already has it."""
 	from benchpress_scheduler.engine.booking import public_view
 
 	now = now or utcnow()
 	settings = _settings()
-	hosts = _hosts(booking)
+	hosts = get_booking_hosts(booking) if hosts is None else hosts
 	is_host = audience == "host"
 	tz_name = (host or {}).get("timezone") if is_host else booking.invitee_timezone
 	tz_name = _tz.canonical(tz_name or "UTC")
@@ -491,7 +474,7 @@ def template_name(kind: str) -> str:
 
 
 def render(kind: str, ctx: dict) -> str:
-	"""The HTML part. The same `ctx` goes to frappe.sendmail as `args`, so the text twin reads the same values."""
+	"""The HTML part as frappe.sendmail renders it from `template` and `args` (tests and the QA renderer use it)."""
 	return frappe.render_template(f"{TEMPLATE_DIR}/{template_name(kind)}.html", ctx)
 
 
@@ -581,19 +564,20 @@ def _wait_for_meet(booking, job) -> None:
 
 def run_job(job):
 	"""Handler for ``kind == "mail"`` (runner contract: dict or None, ProviderError on failure)."""
+	with mail_language():
+		return send_booking_mail(job)
+
+
+def send_booking_mail(job):
 	from benchpress_scheduler.jobs import runner
 
-	_lang()
 	kind = KIND_BY_ACTION.get(job.action)
 	if not kind:
 		return _skip("No email is sent for this change.")
 	if not job.booking or not frappe.db.exists(BOOKING, job.booking):
 		return _skip("The booking no longer exists.")
 	booking = frappe.get_doc(BOOKING, job.booking)
-	try:
-		payload = json.loads(job.payload or "{}")
-	except ValueError:
-		payload = {}
+	payload = frappe.parse_json(job.payload or "{}")
 	audience = "host" if payload.get("recipient") == "host" else "invitee"
 	now = utcnow()
 
@@ -605,7 +589,7 @@ def run_job(job):
 		return _skip("The meeting has already started.")
 
 	host = None
-	hosts = _hosts(booking)
+	hosts = get_booking_hosts(booking)
 	if audience == "host":
 		host = next((h for h in hosts if h["name"] == job.host), None)
 		if not host or not ics.clean_address(host["email"]):
@@ -615,7 +599,7 @@ def run_job(job):
 		to = ics.clean_address(booking.invitee_email)
 		if not to:
 			return _skip("The invitee's email address is not valid.")
-		host = _organizer(hosts)
+		host = get_organizer(hosts)
 		if kind in GUEST_TRIGGERED_KINDS and recipient_mails_today(to) >= RECIPIENT_MAILS_PER_DAY:
 			return _skip(f"Recipient limit reached: {RECIPIENT_MAILS_PER_DAY} booking emails to this address in 24 hours.")
 
@@ -623,10 +607,11 @@ def run_job(job):
 	if kind == "confirmation" and not link_update:
 		_wait_for_meet(booking, job)
 	manage_token = runner.handoff_token(job) if audience == "invitee" else ""
-	ctx = build_context(booking, kind, audience, host=host if audience == "host" else None, manage_token=manage_token, now=now)
+	ctx = build_context(
+		booking, kind, audience, host=host if audience == "host" else None, manage_token=manage_token, now=now, hosts=hosts
+	)
 	subject = subject_for(kind, audience, {**ctx, "link_update": True} if link_update else ctx)
 	ctx["subject"] = subject  # the <title> of the HTML part
-	html = render(kind, ctx)
 
 	if audience == "invitee":
 		sender, reply_to = sender_for(host)
@@ -638,7 +623,7 @@ def run_job(job):
 		attachments = [
 			{
 				"fname": "invite.ics",
-				"fcontent": ics.for_invitee(booking, cancel=(kind == "cancelled")),
+				"fcontent": ics.for_invitee(booking, cancel=(kind == "cancelled"), hosts=hosts),
 				"content_type": "text/calendar",
 			}
 		]
@@ -648,10 +633,8 @@ def run_job(job):
 		sender=sender,
 		reply_to=reply_to,
 		subject=subject,
-		message=html,  # kept: existing tests read kw["message"]
-		content=html,  # wins for the HTML part
-		template=template_name(kind),  # its .txt twin becomes the text part
-		args=ctx,  # the SAME context the HTML was rendered with (D-28)
+		template=template_name(kind),
+		args=ctx,
 		attachments=attachments,
 		reference_doctype=BOOKING,
 		reference_name=booking.name,
@@ -659,6 +642,7 @@ def run_job(job):
 		wrapper=WRAPPER,
 		add_css=False,
 		delayed=True,
+		redact_message_after_send="manage_token_url" in ctx,
 	)
 	if not queue:
 		raise ProviderError("not_queued", False, "The mail could not be queued.")

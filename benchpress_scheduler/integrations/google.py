@@ -853,10 +853,7 @@ def _run_meeting_locked(job) -> dict:
 		return {"status": "Skipped", "reason": "A Google Meet link ends with its calendar event."}
 	if conn is None:
 		return {"status": "Skipped", "reason": "The host has no Google account connected."}
-	try:
-		payload = json.loads(job.payload or "{}")
-	except ValueError:
-		payload = {}
+	payload = frappe.parse_json(job.payload or "{}")
 	if booking.status != "Confirmed":
 		return {"status": "Skipped", "reason": "The booking is not confirmed."}
 	if payload.get("phase") == "late":

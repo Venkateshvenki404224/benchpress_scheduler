@@ -33,6 +33,49 @@ def bad(message: str):
 	frappe.throw(message, frappe.ValidationError)
 
 
+def get_last_message(logged: int) -> str:
+	"""The text of the last message logged after the first `logged` entries, and forget those entries (one field, one
+	message). Empty when none was logged: with frappe.flags.mute_messages, frappe.throw raises without logging."""
+	log = getattr(frappe.local, "message_log", None)
+	if not log or len(log) <= logged:
+		return ""
+	last = log[-1]
+	del log[logged:]
+	text = last.get("message", "") if isinstance(last, dict) else str(last)
+	return frappe.utils.strip_html(str(text or ""))
+
+
+class FieldErrors:
+	"""One message per field, raised together as INVALID with `data.fields = {field: message}`, so a save through
+	Frappe's REST marks every wrong field, not only the first."""
+
+	def __init__(self):
+		self.fields: dict[str, str] = {}
+
+	def run(self, field: str, check, *args, **kwargs):
+		"""`check(*args, **kwargs)`, or None with its message kept for `field` (or for the error's own `.field`)."""
+		logged = len(getattr(frappe.local, "message_log", None) or [])
+		try:
+			return check(*args, **kwargs)
+		except frappe.ValidationError as error:
+			message = get_last_message(logged) or frappe.utils.strip_html(str(error))
+			self.add(getattr(error, "field", None) or field, message)
+			return None
+
+	def add(self, field: str, message: str) -> None:
+		self.fields.setdefault(field, message)
+
+	def raise_if_any(self, error_class: type[frappe.ValidationError] = frappe.ValidationError, title: str | None = None) -> None:
+		if not self.fields:
+			return
+		from benchpress_scheduler.api._common import sched_error
+
+		field, message = next(iter(self.fields.items()))
+		error = error_class(message)
+		error.field, error.fields = field, dict(self.fields)
+		sched_error("INVALID", message, {"fields": dict(self.fields)}, error=error, title=title)
+
+
 def utcnow() -> datetime:
 	"""Naive UTC, the way the database stores it (plan §2)."""
 	return datetime.now(UTC).replace(tzinfo=None)

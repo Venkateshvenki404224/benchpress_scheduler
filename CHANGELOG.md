@@ -14,6 +14,16 @@ run `bench build --app benchpress_scheduler`.
 
 ### Upgrade notes
 
+- **Frappe 16.50 or later is required** (`pyproject.toml`, and `required_frappe_version` in `hooks.py`). Booking
+  mail now relies on Frappe's own mail redaction (16.28) and on a background job keeping the site language (16.50).
+- **Migrate runs new patches:** new booking indexes (one covering index replaces three), a host is listed once per
+  booking, the activity-log retention moves into Frappe's Log Settings, and booking mail queued before the update is
+  flagged so its manage link is removed after sending. The old activity-log purge job is gone: Log Settings clears
+  finished jobs (never unfinished ones). Do not use `bench clear-log-table --doctype "Scheduler Job"`.
+- **Breaking for API callers:** the `system.*` methods and `integrations.get_outgoing_email`,
+  `save_outgoing_email` and `send_test_email` are removed. Settings › Email and Settings › System now use Frappe's
+  own records (Email Account, Scheduler Settings, User roles, Website Settings). `admin.save_settings` no longer
+  changes the Jitsi server, request expiry or the bot-check keys (System Manager only, by field permission level).
 - **The built frontend is no longer in git.** `bench get-app`, `bench update` and `bench build` build it (a
   `package.json` at the app root runs `yarn build` in `frontend/`), with the Node and Yarn the bench already has.
   After a `git pull` by hand, run `bench build --app benchpress_scheduler`, or `/scheduler` and `/book` stay on the
@@ -65,6 +75,11 @@ run `bench build --app benchpress_scheduler`.
 
 ### Added
 
+- **Built to scale.** Tested with 1,000 hosts and 1,000,000 bookings (see [Scale](docs/SCALE.md)): booking lists,
+  dashboards, free times and reports read through indexes; lists show "10,000+" past ten thousand; a 2-year report no
+  longer overloads the database. Event types take up to 50 hosts, like assignment rules.
+- **Mail fixes.** Booking mail is rendered once, in the site language; calendar invites are built with vobject;
+  manage links are removed from stored mail by Frappe's own redaction.
 - **Account emails in the Scheduler look.** The welcome / set-password email, password reset and sign-in link (and
   Frappe's two-factor code and invitation emails, through their shared layout) now use the booking emails' card, the
   workspace logo, colour and footer, with Scheduler wording: no Frappe name or logo. The welcome subject is

@@ -233,30 +233,39 @@ class TestAuthPages(IntegrationTestCase):
 		for ref in set(re.findall(r"/assets/benchpress_scheduler/([\w./-]+\.(?:svg|webp|js|woff2))", html)):
 			self.assertTrue(os.path.isfile(os.path.join(PKG, "public", ref)), ref)
 
-	def test_product_switch_is_website_settings_home_page(self):
-		before = frappe.db.get_single_value("Website Settings", "home_page")
+	def _save_website_settings_as_website_manager(self, **values):
+		"""As Settings > System does: Frappe's REST PUT, by someone who holds Frappe's Website Manager role."""
+		from frappe.api.v1 import update_doc
+
+		manager = "auth.pages.website.manager@example.com"
+		if not frappe.db.exists("User", manager):
+			frappe.get_doc({"doctype": "User", "email": manager, "first_name": "Manager", "send_welcome_email": 0,
+							"roles": [{"role": "Website Manager"}]}).insert(ignore_permissions=True)
+		frappe.set_user(manager)
+		frappe.flags.mute_messages = True
 		try:
-			frappe.db.set_single_value("Website Settings", "home_page", "")
-			self.assertFalse(landing.is_on())
-			landing.set_on(True)
-			self.assertEqual(frappe.db.get_single_value("Website Settings", "home_page"), "product")
-			self.assertTrue(landing.is_on())
-			landing.set_on(False)
-			self.assertEqual(frappe.db.get_single_value("Website Settings", "home_page"), "")
-			frappe.db.set_single_value("Website Settings", "home_page", "about")  # someone else's home page stays
-			landing.set_on(False)
-			self.assertEqual(frappe.db.get_single_value("Website Settings", "home_page"), "about")
+			frappe.local.form_dict = frappe._dict(data=frappe.as_json(values))
+			return update_doc("Website Settings", "Website Settings")
 		finally:
-			frappe.db.set_single_value("Website Settings", "home_page", before or "")
+			frappe.flags.mute_messages = False
+			frappe.set_user("Administrator")
+			frappe.local.form_dict = frappe._dict()
+
+	def test_product_switch_is_website_settings_home_page(self):
+		frappe.db.set_single_value("Website Settings", "home_page", "")
+		frappe.flags.pop("sched_product_page_on", None)
+		self.assertFalse(landing.is_on())
+		self._save_website_settings_as_website_manager(home_page="product")
+		frappe.flags.pop("sched_product_page_on", None)  # set by the save: read the stored value
+		self.assertEqual(frappe.db.get_single_value("Website Settings", "home_page"), "product")
+		self.assertTrue(landing.is_on())
+		self._save_website_settings_as_website_manager(home_page="")
+		self.assertEqual(frappe.db.get_single_value("Website Settings", "home_page"), "")
+		self.assertFalse(landing.is_on())
 
 	def test_signup_switch_is_website_settings_disable_signup(self):
-		before = frappe.db.get_single_value("Website Settings", "disable_signup")
-		try:
-			auth_pages.set_signup(True)
-			self.assertEqual(frappe.utils.cint(frappe.db.get_single_value("Website Settings", "disable_signup")), 0)
-			self.assertTrue(auth_pages.signup_allowed())
-			auth_pages.set_signup(False)
-			self.assertEqual(frappe.utils.cint(frappe.db.get_single_value("Website Settings", "disable_signup")), 1)
-			self.assertFalse(auth_pages.signup_allowed())
-		finally:
-			frappe.db.set_single_value("Website Settings", "disable_signup", before)
+		frappe.db.set_single_value("Website Settings", "disable_signup", 1)
+		self._save_website_settings_as_website_manager(disable_signup=0)
+		self.assertEqual(frappe.utils.cint(frappe.db.get_single_value("Website Settings", "disable_signup")), 0)
+		self._save_website_settings_as_website_manager(disable_signup=1)
+		self.assertEqual(frappe.utils.cint(frappe.db.get_single_value("Website Settings", "disable_signup")), 1)

@@ -118,12 +118,12 @@ class TestShellLanguage(_SiteLanguage, IntegrationTestCase):
 	def test_site_lang_reads_system_settings_and_falls_back_to_en(self):
 		from benchpress_scheduler.www.scheduler import site_lang
 
-		with mock.patch.object(frappe.db, "get_single_value", return_value="de") as read:
+		with mock.patch.object(frappe, "get_system_settings", return_value="de") as read:
 			self.assertEqual(site_lang(), "de")
-		read.assert_called_with("System Settings", "language")
+		read.assert_called_with("language")
 		self.assertEqual(site_lang(), frappe.db.get_single_value("System Settings", "language") or "en")
 		for bad in ("", '"><script>', "x" * 20):
-			with mock.patch.object(frappe.db, "get_single_value", return_value=bad):
+			with mock.patch.object(frappe, "get_system_settings", return_value=bad):
 				self.assertEqual(site_lang(), "en", bad)
 
 	def test_scheduler_context_and_boot_carry_lang(self):

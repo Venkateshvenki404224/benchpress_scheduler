@@ -67,6 +67,8 @@ class Base(IntegrationTestCase):
 
 	def move(self, name, start, minutes=30):
 		frappe.db.set_value(BOOKING, name, {"start_utc": start, "end_utc": start + timedelta(minutes=minutes)})
+		# the host rows carry the start too (the document keeps them equal on every save; the lists walk them)
+		frappe.db.set_value("Scheduler Booking Host", {"parent": name}, "booking_start_utc", start)
 		frappe.db.commit()  # nosemgrep
 
 

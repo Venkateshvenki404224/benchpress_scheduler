@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import contextmanager
 
 import frappe
 
@@ -59,8 +60,44 @@ def get(key: str):
 		return None
 
 
-def put(key: str, value) -> None:
+def put(key: str, value, ttl: int = TTL_SECONDS) -> None:
 	try:
-		frappe.cache.set_value(key, value, expires_in_sec=TTL_SECONDS)
+		frappe.cache.set_value(key, value, expires_in_sec=ttl)
 	except Exception:
 		pass
+
+
+def long_key(*parts) -> str:
+	"""Key of a long-period report: the reach and filters, not the user (two admins share one computation). Still
+	dropped by any booking change, like every other cached report."""
+	digest = hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:32]
+	return f"{PREFIX}:{_generation()}:long:{digest}"
+
+
+HEAVY_LOCK = "sched_report:heavy"
+HEAVY_WAIT_SECONDS = 5  # a web worker never waits long; the user is asked to try again (429)
+HEAVY_HOLD_SECONDS = 90  # longer than reports.LONG_REPORT_SECONDS, so the lock cannot expire under its holder
+
+
+@contextmanager
+def heavy_lock():
+	"""One long-period report computation at a time on the site (frappe.cache.lock, a Redis lock). A request that
+	cannot get it within HEAVY_WAIT_SECONDS gets 429; a cache that cannot be reached runs unlocked."""
+	try:
+		lock = frappe.cache.lock(
+			frappe.cache.make_key(HEAVY_LOCK), timeout=HEAVY_HOLD_SECONDS, blocking_timeout=HEAVY_WAIT_SECONDS
+		)
+		acquired = lock.acquire()
+	except Exception:
+		lock, acquired = None, None
+	if acquired is False:
+		frappe.throw(frappe._("Reports is busy with another long report. Try again in a minute."), frappe.TooManyRequestsError)
+	try:
+		yield
+	finally:
+		if lock is not None and acquired:
+			try:
+				lock.release()
+			except Exception:
+				# held past HEAVY_HOLD_SECONDS: another request may have run alongside; say so, never fail the report
+				frappe.logger("benchpress_scheduler").warning("report lock expired before it was released")

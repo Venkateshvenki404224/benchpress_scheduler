@@ -42,7 +42,7 @@ Your bookings, your brand and your customer data stay on your own site, next to 
     </td>
     <td width="50%" valign="top">
       <h4>Built for teams</h4>
-      Round robin and load balancing, with assignment rules that send a booking to the right hosts by meeting type, the customer's answer or the day. Collective meetings with several hosts, and group sessions with seats. Team managers see their team's bookings and counts.
+      Round robin and load balancing across up to 50 hosts, with assignment rules that send a booking to the right hosts by meeting type, the customer's answer or the day. Collective meetings with several hosts, and group sessions with seats. Team managers see their team's bookings and counts.
     </td>
   </tr>
   <tr>
@@ -68,7 +68,7 @@ Your bookings, your brand and your customer data stay on your own site, next to 
   <tr>
     <td valign="top">
       <h4>Set up in one place</h4>
-      Settings opens from your name in the corner: your profile, and for admins the workspace defaults, branding, people, calendars and apps, and the activity log. The dashboard lists the admin's set-up steps in order.
+      Settings opens from your name in the corner: your profile, and for admins the workspace defaults, branding, email, people, assignment rules, calendars and apps, and the activity log. Benchpress staff also get System: the bot check, the Jitsi server, request expiry, who is a Scheduler admin, sign-up and the product page. The dashboard lists the admin's set-up steps in order.
     </td>
     <td valign="top">
       <h4>A guided start</h4>
@@ -83,6 +83,16 @@ Your bookings, your brand and your customer data stay on your own site, next to 
     <td valign="top">
       <h4>Desktop and phone app</h4>
       The host app installs as a desktop or phone app and has a place on the Frappe apps screen.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h4>Your own sign-in</h4>
+      Sign in, create an account, reset a password and set a password from an invitation, all on pages in your brand. Sign-in providers Frappe supports (Google, GitHub, Office 365, Keycloak and others) show their buttons there once a System Manager turns them on; a Settings screen for them is planned. Welcome, reset and sign-in-link emails use the same look as the booking emails.
+    </td>
+    <td valign="top">
+      <h4>Built to scale</h4>
+      Tested with 1,000 hosts and 1,000,000 bookings: booking lists, dashboards and free times stay well under a second, and simultaneous bookings never double-book a host. See <a href="docs/SCALE.md">Scale</a>.
     </td>
   </tr>
 </table>
@@ -141,13 +151,14 @@ All screenshots show invented demo data, in the default dark theme.
 | [Assignment rules](docs/ASSIGNMENT-RULES.md) | Who gets a round robin meeting: Round Robin and Load Balancing, rules by meeting type, answer and day |
 | [Webhooks](docs/WEBHOOKS.md) · [Embedding](docs/EMBED.md) | Payloads, signatures, retries; the embed snippet |
 | [Running in production](docs/OPERATIONS.md) | The production checklist, monitoring, backups, upgrading, rate limits |
+| [Scale](docs/SCALE.md) | How it was tested with 1,000,000 bookings, the numbers, and the limits |
 | [Changelog](CHANGELOG.md) | What changed in each version, with upgrade notes |
 | [Development](docs/DEVELOPMENT.md) · [Demo data](docs/DEMO-DATA.md) | Local setup, tests, architecture, roles, email testing with Mailpit; the invented demo workspace |
 | [UI standards](docs/UI-STANDARDS.md) | Every interface and email rule with its source link and the check that enforces it; how to add a component |
 
 ## Installation
 
-Requires a Frappe **v16** bench (Python 3.14, MariaDB 11.8). No ERPNext needed.
+Requires a Frappe **v16.50 or later** bench (Python 3.14, MariaDB 11.8). No ERPNext needed. The range is declared in `pyproject.toml` (`[tool.bench.frappe-dependencies]`, which bench checks) and repeated as `required_frappe_version` in `hooks.py`.
 
 ```bash
 bench get-app https://github.com/Venkateshvenki404224/benchpress_scheduler --branch main
@@ -157,7 +168,7 @@ bench --site your-site.example.com migrate
 
 Then:
 
-1. As a System Manager, add the first admin in **Settings › System › Scheduler admins** (their email, and a name if they have no account yet; a new account gets an email to set a password). They sign in at `/login` and land on `/scheduler`. Settings › System is for System Managers only: it also holds the bot check, the Jitsi server and how long an unanswered request stays open.
+1. As a System Manager, add the first admin in **Settings › System › Scheduler admins** (their email, and a name if they have no account yet; a new account gets an email to set a password). They sign in at `/login` and land on `/scheduler`. Settings › System is for System Managers only: it also holds the bot check, the Jitsi server and how long an unanswered request stays open. The two switches for sign-up and the product page at the site address are Frappe's Website Settings, so they need the Website Manager role too.
 2. The System Manager and the admin do the five steps in [Set up as an administrator first](#set-up-as-an-administrator-first), in that order. The admin then follows the [user guide](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin).
 
 Before going live, set the site's public address (`host_name`), outgoing mail, at least two workers and the scheduler: [Running in production](docs/OPERATIONS.md) has the checklist, and how to back up and upgrade. `bench get-app` and `bench update` build the frontend for you (`bench build`), with the Node and Yarn every bench has. Changes between versions are in the [changelog](CHANGELOG.md). To try it with an invented demo workspace, see [Demo data](docs/DEMO-DATA.md).
@@ -166,7 +177,7 @@ Before going live, set the site's public address (`host_name`), outgoing mail, a
 
 | Benchpress Scheduler | Frappe | Python | MariaDB | Node (build only) |
 | :-- | :-- | :-- | :-- | :-- |
-| `main` | version-16 | 3.14 | 11.8 | 24 |
+| `main` | version-16, 16.50 or later | 3.14 | 11.8 | 24 |
 | `0.2.1` | version-16 | 3.14 | 11.8 | 24 |
 | `0.2.0` | version-16 | 3.14 | 11.8 | 24 |
 | `0.1.0` | version-16 | 3.14 | 11.8 | 24 |
@@ -191,7 +202,7 @@ For round robin team meetings, an admin can add **assignment rules** (Settings �
 - **How a host is picked.** **Round robin:** the hosts take turns in the order of the list. **Load balancing:** the free host with the fewest upcoming meetings, counting all their event types, gets it; the list order breaks ties. Either way, only a host who is free at the time the invitee picked can get the meeting. A busy host is skipped.
 - **Which rule.** When someone books, the rules are checked from the highest priority down (rules with the same number go in name order). The first rule that fits the event type, the day and the answer, and has a host free at that time, picks the host. A rule that is switched off is skipped.
 - **Fallback.** If a rule does not fit, or none of its hosts is free, the next rule is tried. After the last rule the event type picks from its own rotating hosts, by its own method (Team tab, "How the host is picked"). So a booking always gets a host while any rotating host is free at that time.
-- **Days.** A rule can work on some weekdays only. The day is the day of the meeting, in the workspace time zone (Settings › General), not the day the booking is made. No days picked means every day.
+- **Days.** A rule can work on some weekdays only. The day is the day of the meeting, in the workspace time zone (Settings › Workspace), not the day the booking is made. No days picked means every day.
 - **What stays the same.** The times invitees see do not change: a time shows when every fixed host and at least one rotating host is free. A reschedule keeps the same host when they are free at the new time. The booking sheet shows what assigned the host ("Assigned by"). Hosts and team managers see that rules exist on the Team tab, with "A Scheduler admin in your workspace sets them up."
 - **Try it with the demo data.** The demo has one rule, **Hardware questions**: Support call bookings that answer "Which product is this about?" with Hardware go to Priya Nair, then Lena Hoffmann, in turn. Right after `demo.load.reset` no booking shows "Assigned by" (the seeded history was not picked by a rule), so book first: open `/book/t/demo-sales/support-call` signed out, pick a weekday time when both work (7:30 to 10:00 pm India time), answer Hardware and confirm. As demo.admin, open that booking in Bookings: "Assigned by" reads "Rule: Hardware questions" and the host is Priya Nair. Book again with Hardware: it goes to Lena Hoffmann. A Software booking reads "Round robin" (the event type's own turn).
 

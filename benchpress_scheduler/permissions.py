@@ -203,41 +203,52 @@ def event_type_permission(doc=None, ptype=None, user=None, **kwargs):
 # -- Scheduler Booking: read only; own, attended, team if manager --------------------------------
 
 
-def booking_query(user=None, **kwargs):
+def booking_reach(user=None) -> dict | None:
+	"""Who may read which booking, as data: None when the user is not narrowed, else ``{"me": host or None,
+	"events": event types of the teams they manage}``. A host reads the bookings they are on, a team manager also
+	every booking of those event types. The one statement of the rule: `booking_query` and `booking_permission`
+	render it for Frappe, `api/booking_reads` as indexed branches."""
 	user = _user(user)
 	if _unrestricted(user):
-		return ""
+		return None
 	host = _my_host(user)
 	if not host:
+		return {"me": None, "events": ()}
+	managed = _my_teams(host, managers_only=True)
+	events = ()
+	if managed:
+		events = tuple(sorted(frappe.get_all("Scheduler Event Type", filters={"team": ("in", managed)}, pluck="name")))
+	return {"me": host, "events": events}
+
+
+def booking_query(user=None, **kwargs):
+	reach = booking_reach(user)
+	if reach is None:
+		return ""
+	if not reach["me"]:
 		return "1=0"
 	parts = [
-		"`tabScheduler Booking`.`name` in (select `parent` from `tabScheduler Booking Host` "
-		f"where `parenttype` = 'Scheduler Booking' and `host` = {frappe.db.escape(host)})"
+		"exists (select 1 from `tabScheduler Booking Host` bh where bh.`parent` = `tabScheduler Booking`.`name` "
+		f"and bh.`parenttype` = 'Scheduler Booking' and bh.`host` = {frappe.db.escape(reach['me'])})"
 	]
-	managed = _my_teams(host, managers_only=True)
-	if managed:
-		parts.append(
-			"`tabScheduler Booking`.`event_type` in (select `name` from `tabScheduler Event Type` "
-			f"where `team` in ({_in_list(managed)}))"
-		)
+	if reach["events"]:
+		parts.append(f"`tabScheduler Booking`.`event_type` in ({_in_list(reach['events'])})")
 	return "(" + " or ".join(parts) + ")"
 
 
 def booking_permission(doc=None, ptype=None, user=None, **kwargs):
-	user = _user(user)
-	if _unrestricted(user):
+	reach = booking_reach(user)
+	if reach is None:
 		return True
-	if ptype not in READ_LIKE:
+	if ptype not in READ_LIKE or not reach["me"] or _is_new(doc):
 		return False
-	host = _my_host(user)
-	if not host or _is_new(doc):
-		return False
-	if frappe.db.exists(
-		"Scheduler Booking Host", {"parent": doc.get("name"), "parenttype": "Scheduler Booking", "host": host}
-	):
+	if doc.get("event_type") in reach["events"]:
 		return True
-	team = frappe.db.get_value("Scheduler Event Type", doc.get("event_type"), "team")
-	return bool(team) and team in _my_teams(host, managers_only=True)
+	return bool(
+		frappe.db.exists(
+			"Scheduler Booking Host", {"parent": doc.get("name"), "parenttype": "Scheduler Booking", "host": reach["me"]}
+		)
+	)
 
 
 # -- sdev's doctypes (T-11): DocType permissions decide; Hosts have no rights on them

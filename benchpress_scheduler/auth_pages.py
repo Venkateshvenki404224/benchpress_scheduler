@@ -180,18 +180,3 @@ def apply(context, page: str, auth: dict) -> None:
 def redirect(location: str):
 	frappe.local.flags.redirect_location = location
 	raise frappe.Redirect(302)
-
-
-# -- Settings > System: "Allow people to create an account" ------------------------------------------------------
-
-
-def signup_allowed() -> bool:
-	"""Frappe's own switch, Website Settings `disable_signup` (on by default on a fresh site: sign-up is closed)."""
-	return not cint(frappe.db.get_single_value("Website Settings", "disable_signup"))
-
-
-def set_signup(allow: bool) -> None:
-	if signup_allowed() == bool(allow):
-		return
-	frappe.db.set_single_value("Website Settings", "disable_signup", 0 if allow else 1)
-	frappe.get_doc("Website Settings").clear_cache()  # as a Website Settings save does

@@ -25,7 +25,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from benchpress_scheduler.engine.validation import plain
+from benchpress_scheduler.engine.validation import FieldErrors, plain
 
 METHODS = ("Round Robin", "Load Balancing")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -53,15 +53,9 @@ class _FieldError(frappe.ValidationError):
 
 class SchedulerAssignmentRule(Document):
 	def validate(self):
-		errors = self.field_errors()
+		self.field_errors()
 		self._keep_pointer()
-		if errors:
-			field, message = next(iter(errors.items()))
-			try:
-				frappe.throw(message, RuleError, title=_("Check the rule"))
-			except RuleError as exc:
-				exc.field, exc.fields = field, errors
-				raise
+		self._errors.raise_if_any(RuleError, title=_("Check the rule"))
 
 	def on_trash(self):
 		"""Bookings this rule assigned keep their host and remember the rule's title."""
@@ -77,7 +71,7 @@ class SchedulerAssignmentRule(Document):
 	# -- checks -----------------------------------------------------------------------------------------
 	def field_errors(self) -> dict:
 		"""Clean the values in place and return {key: message} for every field that is wrong."""
-		self._errors: dict[str, str] = {}
+		self._errors = FieldErrors()
 		self._run("title", self._check_title)
 		self._run("priority", self._check_priority)
 		self._run("rule", self._check_method)
@@ -86,16 +80,10 @@ class SchedulerAssignmentRule(Document):
 		self._run("question_key", self._check_condition, event_types)
 		self._run("days", self._check_days)
 		self._run("hosts", self._check_hosts, event_types)
-		return dict(self._errors)
+		return dict(self._errors.fields)
 
-	def _run(self, field, fn, *args):
-		try:
-			return fn(*args)
-		except _FieldError as exc:
-			self._errors.setdefault(exc.field, str(exc))
-		except frappe.ValidationError as exc:  # from frappe.throw (plain): logged, so forget the log entry
-			self._errors.setdefault(field, _last_message() or str(exc))
-		return None
+	def _run(self, field, check, *args):
+		return self._errors.run(field, check, *args)  # a _FieldError names its own field
 
 	def _fail(self, field: str, message: str):
 		raise _FieldError(field, message)
@@ -213,11 +201,11 @@ class SchedulerAssignmentRule(Document):
 		for i, row in enumerate(rows):
 			key = f"hosts.{i}"
 			if not row.host or row.host not in names:
-				self._errors.setdefault(key, _("This host no longer exists. Remove them."))
+				self._errors.add(key, _("This host no longer exists. Remove them."))
 			elif row.host in seen:
-				self._errors.setdefault(key, _("{0} is already in the list.").format(names[row.host] or row.host))
+				self._errors.add(key, _("{0} is already in the list.").format(names[row.host] or row.host))
 			elif event_types and row.host not in rotating:
-				self._errors.setdefault(
+				self._errors.add(
 					key,
 					_("{0} is not a rotating host on the chosen event types. Remove them, or choose an event type they rotate on.").format(
 						names[row.host] or row.host
@@ -243,13 +231,3 @@ def _answer_lines(value) -> list[str]:
 			out.append(text)
 	return out
 
-
-def _last_message() -> str:
-	"""The sentence of the error frappe.throw just logged (and forget it: one field, one message)."""
-	log = getattr(frappe.local, "message_log", None) or []
-	if not log:
-		return ""
-	last = log[-1]
-	text = last.get("message", "") if isinstance(last, dict) else str(last)
-	frappe.clear_last_message()
-	return text

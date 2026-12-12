@@ -65,8 +65,9 @@ class TestSec06Markup(IntegrationTestCase):
 				escaped = re.search(r"\|\s*e\s*$", expr) or re.fullmatch(r"[\w.]+\|e if [\w.]+ else '[^'{}<>]*'", expr)
 				# escaped first, then only literal replacements: the <wbr> breaks of the fallback address (T-53)
 				escaped = escaped or re.fullmatch(r"\w+\|e(?:\|replace\('[^']*', '[^']*'\))+", expr)
-				# self.<block>() and m.<macro>(): block texts and partials that escape their own values
-				if escaped or expr in allowed or expr.startswith(("self.", "m.")):
+				# self.<block>() and m.<macro>(): block texts and partials that escape their own values; a.part(): the
+				# account email part (bp_scheduler/account_part.html), which escapes every value it prints
+				if escaped or expr in allowed or expr.startswith(("self.", "m.", "a.part(")):
 					continue
 				offenders.append(f"{path.name}: {{{{ {expr} }}}}")
 		self.assertEqual(offenders, [])

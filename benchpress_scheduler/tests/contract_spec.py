@@ -85,16 +85,6 @@ SPEC = [
 	("integrations", "get_location_options", ("GET",), "HA", "", {}),
 	("integrations", "save_google_client", ("POST",), "SM", "client_id: str, client_secret: str", {"client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
 	("integrations", "save_zoho_client", ("POST",), "SM", "dc: str, client_id: str, client_secret: str", {"dc": "in", "client_id": "FAKE-CLIENT-ID", "client_secret": "FAKE-CLIENT-SECRET"}),
-	# Settings > Email (owner, 12 Dec 2026): the outgoing email account without Desk
-	("integrations", "get_outgoing_email", ("GET",), "A", "", {}),
-	("integrations", "save_outgoing_email", ("POST",), "SM", "account: dict", {"account": {"email_id": "not-an-address"}}),
-	("integrations", "send_test_email", ("POST",), "SM", "to: str = ''", {"to": "not-an-address"}),
-	# --- api/system.py: Settings > System (owner, 12 Dec 2026): what was Desk-only, System Manager only
-	("system", "get_system_settings", ("GET",), "SM", "", {}),
-	("system", "save_system_settings", ("POST",), "SM", "settings: dict", {"settings": {"pending_expiry_hours": "many"}}),
-	("system", "list_admins", ("GET",), "SM", "", {}),
-	("system", "add_admin", ("POST",), "SM", "email: str, full_name: str = ''", {"email": "not-an-address"}),
-	("system", "remove_admin", ("POST",), "SM", "user: str", {"user": "nobody.here@example.com"}),
 	("integrations", "save_crm_settings", ("POST",), "A", "settings: dict", {"settings": {"push_leads": True}}),
 	("integrations", "begin_oauth", ("POST",), "HA", "provider: str, scope: str", {"provider": "google", "scope": "host"}),
 	("integrations", "test_connection", ("POST",), "HA", "provider: str, scope: str", {"provider": "google", "scope": "host"}),

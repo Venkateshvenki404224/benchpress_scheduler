@@ -466,13 +466,15 @@ class TestPendingAndKinds(MailCase):
 
 
 class TestBackground(MailCase):
-	def test_language_is_set_by_the_handler(self):
+	def test_a_worker_without_a_language_writes_the_mail_in_the_site_language(self):
 		self.default_account()
 		doc = self.booking(invitee_email="demo.invitee@example.com")
+		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
 		frappe.local.lang = None
 		self.send(doc, "created", TOKEN)
-		self.assertTrue(frappe.local.lang)
-		self.assertTrue(self.queued(doc))
+		self.assertIsNone(frappe.local.lang)  # print_language puts the worker's own back
+		html = self.by_to(self.queued(doc), "demo.invitee@example.com").html
+		self.assertIn(f'<html lang="{mail.site_language()}"', html)
 
 	def test_mail_queued_from_a_real_background_job_reaches_the_email_queue(self):
 		self.enqueue_patch.stop()
@@ -576,27 +578,21 @@ class TestRecipientLimit(MailCase):
 
 
 class TestStoredCopy(MailCase):
-	"""SEC-05: the copy of a sent booking mail kept in Email Queue holds no working manage token."""
+	"""SEC-05: the copy of a booking mail kept in Email Queue holds no working manage token once it is sent, or once
+	it failed for good more than three days ago."""
 
-	def setUp(self):
-		super().setUp()
-		from benchpress_scheduler.notify import redact
-
-		frappe.cache.delete_value(redact.WATERMARK_KEY)
-		self.addCleanup(frappe.cache.delete_value, redact.WATERMARK_KEY)
+	MANAGE_LINK = re.compile(r"/book/r#([A-Za-z0-9_-]+)")
 
 	def tokens_in(self, row_name):
 		"""sha256 of every manage token found in the decoded text parts of the stored mail."""
 		import hashlib
-
-		from benchpress_scheduler.notify import redact
 
 		raw = frappe.db.get_value("Email Queue", row_name, "message")
 		found = []
 		for part in email.message_from_string(raw).walk():
 			if part.get_content_maintype() == "text" and not part.is_multipart():
 				body = part.get_payload(decode=True).decode("utf-8")
-				found += [hashlib.sha256(m.split("#", 1)[1].encode()).hexdigest() for m in redact.MANAGE_LINK_RE.findall(body)]
+				found += [hashlib.sha256(token.encode()).hexdigest() for token in self.MANAGE_LINK.findall(body)]
 		return found
 
 	def invitee_row(self, doc, address):
@@ -608,8 +604,7 @@ class TestStoredCopy(MailCase):
 	def test_sent_booking_mail_keeps_no_token_that_matches_the_stored_hash(self):
 		import secrets
 
-		from benchpress_scheduler.engine import tasks, tokens
-		from benchpress_scheduler.notify import redact
+		from benchpress_scheduler.engine import tokens
 
 		self.default_account()
 		token = secrets.token_urlsafe(32)
@@ -619,60 +614,91 @@ class TestStoredCopy(MailCase):
 		frappe.db.commit()  # nosemgrep
 		self.send(doc, "created", token)
 		row = self.invitee_row(doc, address)
+		host_row = next(r.q for r in self.queued(doc) if H1 in r.to)
 		stored = frappe.db.get_value("Scheduler Booking", doc.name, "manage_token_hash")
-		# before: the queued copy holds the live token (the hash test of the audit)
+		# not sent yet: the queued copy holds the live token, the mail still has to go out with a working link
 		self.assertIn(stored, self.tokens_in(row))
-		# not sent yet: left alone, the mail still has to go out with a working link
-		self.assertEqual(redact.redact_sent_booking_mail(), 0)
-		self.assertIn(stored, self.tokens_in(row))
-		before = frappe.db.get_value("Email Queue", row, "message")
-		frappe.db.set_value("Email Queue", row, "status", "Sent")
-		frappe.db.commit()  # nosemgrep
-		out = tasks.every_five_minutes()
-		self.assertGreaterEqual(out["redacted"], 1)
+		self.assertEqual(frappe.db.get_value("Email Queue", row, "redact_message_after_send"), 1)
+		self.assertEqual(host_row.redact_message_after_send, 0)  # a host's copy carries no token and stays readable
+		frappe.get_doc("Email Queue", row).send()  # under tests Frappe marks it Sent without a mail server
+		after = frappe.db.get_value("Email Queue", row, ["status", "message"], as_dict=True)
+		self.assertEqual(after.status, "Sent")
 		self.assertEqual(self.tokens_in(row), [])
-		after = frappe.db.get_value("Email Queue", row, "message")
-		self.assertNotIn(token, after)
-		self.assertFalse(redact.has_manage_link(after))
-		# the rest of the mail is unchanged: subject, the link without its token, the invite
-		old, new = email.message_from_string(before), email.message_from_string(after)
-		self.assertEqual(decoded(old, "Subject"), decoded(new, "Subject"))
-		self.assertIn("/book/r\"", self.part(new, "text/html"))
-		self.assertEqual(self.part(old, "text/calendar"), self.part(new, "text/calendar"))
-		self.assertEqual(self.part(old, "text/plain").replace("/book/r#" + token, "/book/r"), self.part(new, "text/plain"))
-		# a second run finds nothing more to do
-		self.assertEqual(redact.redact_sent_booking_mail(), 0)
+		self.assertNotIn(token, after.message)
+		self.assertIn("REDACTED", after.message)
 
-	def test_a_failed_mail_keeps_its_link_for_three_days_then_loses_it(self):
+	def test_a_failed_mail_keeps_its_link_for_three_days_then_goes(self):
 		import secrets
 
+		from benchpress_scheduler.engine import tasks
 		from benchpress_scheduler.notify import redact
 
 		self.default_account()
 		token = secrets.token_urlsafe(32)
 		address = "t19.failed@example.com"
 		doc = self.booking(invitee_email=address)
-		self.send(doc, "created", token)
+		jobs = self.send(doc, "created", token)
 		row = self.invitee_row(doc, address)
 		frappe.db.set_value("Email Queue", row, "status", "Error")
 		frappe.db.commit()  # nosemgrep
-		redact.redact_sent_booking_mail()
+		tasks.every_five_minutes()
 		self.assertTrue(self.tokens_in(row))  # a System Manager can still retry it
 		later = frappe.utils.add_to_date(frappe.utils.now_datetime(), days=4)
-		redact.redact_sent_booking_mail(now=later)
-		self.assertEqual(self.tokens_in(row), [])
+		redact.redact_booking_mail(now=later)
+		# deleted, not redacted: a retried redacted row would send the invitee an empty mail
+		self.assertFalse(frappe.db.exists("Email Queue", row))
+		# the app's own Retry still writes a fresh mail with the link: the mail job keeps its hand-off token
+		self.assertTrue(frappe.db.count("__Auth", {"doctype": "Scheduler Job", "name": ("in", jobs), "fieldname": "handoff"}))
 
-	def test_a_token_split_by_a_soft_line_break_is_found(self):
-		from email.mime.text import MIMEText
 
-		from benchpress_scheduler.notify import redact
+class TestMailLanguage(MailCase):
+	"""Findings 2.1: booking mail is written in the site language, not in the language of the user who queued the
+	background job (which a job picks up on its first translation)."""
 
-		token = "A" * 43
-		html = '<a href="https://a-rather-long-host-name.example.com/book/r#' + token + '">Reschedule</a> ' * 3
-		raw = MIMEText(html, "html", redact.utf8_charset()).as_string()
-		self.assertNotIn("/book/r#" + token, raw)  # split by quoted-printable soft breaks
-		self.assertTrue(redact.has_manage_link(raw))
-		clean = redact.redact_message(raw)
-		self.assertFalse(redact.has_manage_link(clean))
-		self.assertNotIn(token[:20], clean.replace("=\n", "").replace("=\r\n", ""))
-		self.assertEqual(redact.redact_message(clean), clean)
+	GERMAN_DAYS = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+
+	def as_job_of(self, user, language):
+		frappe.db.set_value("User", user, "language", language)
+		frappe.cache.hdel("lang", user)
+		frappe.local.job = frappe._dict(user=user)
+		lang = frappe.local.lang
+
+		def restore():
+			# Frappe checks hasattr(frappe.local, "job") to skip HTTP method checks; a leftover None leaks into later tests
+			del frappe.local.job
+			frappe.local.lang = lang
+			frappe.db.set_value("User", user, "language", None)
+			frappe.cache.hdel("lang", user)
+			frappe.db.commit()  # nosemgrep
+
+		self.addCleanup(restore)
+
+	def invitee_html(self, address):
+		doc = self.booking(invitee_email=address)
+		self.send(doc, "created", TOKEN)
+		return self.by_to(self.queued(doc), address).html
+
+	def test_a_job_queued_by_a_german_user_still_mails_in_the_site_language(self):
+		self.default_account()
+		self.as_job_of(H1, "de")
+		address = "t19.lang-en@example.com"
+		doc = self.booking(invitee_email=address)
+		subject_for, seen = mail.subject_for, []
+
+		def probe(*args, **kwargs):
+			seen.append(frappe.local.lang)  # after build_context, whose reminder text runs the job's first _()
+			return subject_for(*args, **kwargs)
+
+		with mock.patch.object(mail, "site_language", return_value="en"), mock.patch.object(mail, "subject_for", side_effect=probe):
+			self.send(doc, "reminder", recipient="Invitee", suffix=":lang")
+		self.assertEqual(seen, ["en"])
+		html = self.by_to(self.queued(doc), address).html
+		self.assertIn('<html lang="en"', html)
+		self.assertFalse([day for day in self.GERMAN_DAYS if day in html])
+
+	def test_day_names_follow_the_site_language(self):
+		self.default_account()
+		with mock.patch.object(mail, "site_language", return_value="de"):
+			html = self.invitee_html("t19.lang-de@example.com")
+		self.assertIn('<html lang="de"', html)
+		self.assertTrue([day for day in self.GERMAN_DAYS if day in html])

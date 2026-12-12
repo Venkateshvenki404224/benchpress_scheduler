@@ -170,11 +170,10 @@ def mail_context(kind, audience, brand_input, **over):
     from benchpress_scheduler.tests.test_mail_layout import sample
 
     status = over.pop("booking_status", None)
-    mail._lang()
     brand_input = dict(brand_input)
     if kind == "calendar_reconnect":
         brand_input["show_powered_by"] = False  # as notify/connection.py: a mail to the host alone
-    ctx = sample(kind, audience, lang=frappe.local.lang or "en", brand=mail_brand(brand_input), **over)
+    ctx = sample(kind, audience, lang=mail.site_language(), brand=mail_brand(brand_input), **over)
     if status:
         ctx["booking"] = {**ctx["booking"], "status": status}
     if kind == "calendar_reconnect":

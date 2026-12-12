@@ -324,17 +324,15 @@ class TestLogoSize(IntegrationTestCase):
 
 class TestQueuedMailHtml(m.MailCase):
 	def test_the_queued_mail_keeps_the_outlook_blocks_and_the_site_language(self):
-		real = frappe.db.get_single_value
+		real = frappe.get_system_settings
 
-		def site_language(doctype, field, *args, **kwargs):
-			if (doctype, field) == ("System Settings", "language"):
-				return "de"
-			return real(doctype, field, *args, **kwargs)
+		def site_language(key):
+			return "de" if key == "language" else real(key)
 
 		self.addCleanup(setattr, frappe.local, "lang", "en")
 		self.default_account()
 		doc = self.booking(invitee_email="t22.invitee@example.com")
-		with mock.patch.object(frappe.db, "get_single_value", side_effect=site_language):
+		with mock.patch.object(frappe, "get_system_settings", side_effect=site_language):
 			self.send(doc, "created", m.TOKEN)
 		rows = self.queued(doc)
 		self.assertEqual(len(rows), 2)

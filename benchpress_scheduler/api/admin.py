@@ -9,6 +9,7 @@ import re
 import frappe
 from frappe.utils import validate_email_address
 
+from benchpress_scheduler.api import booking_reads as reads
 from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE, email_ready, invalid, require_role, sched_error
 from benchpress_scheduler.engine import validation as v
 from benchpress_scheduler.engine.slots import signed_in_users
@@ -22,8 +23,7 @@ SETTINGS_FIELDS = (
 	"time_format",
 	"default_min_notice_minutes",
 	"default_window_days",
-	# pending_expiry_hours and jitsi_base_url moved to Settings > System, System Manager only (api/system.py;
-	# owner, 12 Dec 2026)
+	# pending_expiry_hours and jitsi_base_url are System Manager only (Settings > System, permission level 1)
 	# show_powered_by: the "Powered by Benchpress Scheduler" credit is fixed on the pages (owner, 12 Dec 2026)
 	"privacy_policy_url",
 	"consent_text",
@@ -41,7 +41,6 @@ BRANDING_FIELDS = (
 	"email_footer_text",
 )
 _IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|svg|ico)$", re.I)
-_ORIGIN = re.compile(r"^https://[A-Za-z0-9.-]+(:\d{1,5})?$|^http://(localhost|[A-Za-z0-9-]+\.localhost)(:\d{1,5})?$")
 
 
 # -- helpers --------------------------------------------------------------------------------------------
@@ -56,37 +55,6 @@ def _dict_arg(value, label: str) -> dict:
 	if not isinstance(value, dict):
 		invalid(frappe._("{0} is not valid.").format(frappe._(label)))
 	return value
-
-
-def _message() -> str:
-	"""The sentence of the validation error that was just raised (and forget it)."""
-	log = frappe.local.message_log or []
-	text = ""
-	if log:
-		last = log[-1]
-		text = last.get("message", "") if isinstance(last, dict) else str(last)
-		text = re.sub(r"<[^>]*>", "", text)
-	frappe.clear_last_message()
-	return text or frappe._("This value is not valid.")
-
-
-class _Errors:
-	"""Collects one message per field, then raises INVALID once with `data.fields = {field: message}`."""
-
-	def __init__(self):
-		self.fields: dict[str, str] = {}
-
-	def run(self, key, fn, *args, **kw):
-		try:
-			return fn(*args, **kw)
-		except frappe.ValidationError:
-			self.fields[key] = _message()
-			return None
-
-	def raise_if_any(self):
-		if self.fields:
-			frappe.local.response["sched_error"] = {"code": "INVALID", "data": {"fields": self.fields}}
-			frappe.throw(next(iter(self.fields.values())), frappe.ValidationError)
 
 
 def _public_settings() -> dict:
@@ -112,16 +80,6 @@ def _logo_url(value, label: str) -> str:
 	return v.safe_file_url(text, label)
 
 
-def _origins(value) -> str:
-	lines = [line.strip().rstrip("/") for line in str(value or "").splitlines() if line.strip()]
-	if len(lines) > 20:
-		v.bad(frappe._("List at most 20 websites."))
-	for line in lines:
-		if not _ORIGIN.match(line):
-			v.bad(frappe._("{0} is not a website address. Use https://example.com without a path.").format(line[:80]))
-	return "\n".join(dict.fromkeys(lines))
-
-
 # -- settings -------------------------------------------------------------------------------------------
 
 
@@ -133,41 +91,11 @@ def get_settings():
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(settings: dict):
+	"""The controller checks the values and names every wrong field."""
 	require_role(ADMIN_ROLE)
 	data = _dict_arg(settings, "Settings")
 	doc = frappe.get_doc(SETTINGS)
-	err = _Errors()
-	clean: dict = {}
-	for key in SETTINGS_FIELDS:
-		if key not in data:
-			continue
-		raw = data[key]
-		if key == "default_timezone":
-			clean[key] = err.run(key, v.check_timezone, raw, "Default time zone")
-		elif key == "week_start":
-			if raw not in ("Monday", "Sunday", "Saturday"):
-				err.fields[key] = frappe._("Choose the first day of the week.")
-			clean[key] = raw
-		elif key == "time_format":
-			raw = {"12h": "12 h", "24h": "24 h"}.get(str(raw).strip(), str(raw).strip())
-			if raw not in ("12 h", "24 h"):
-				err.fields[key] = frappe._("Time format must be 12 h or 24 h.")
-			clean[key] = raw
-		elif key in ("default_min_notice_minutes", "default_window_days", "log_retention_days"):
-			low, high, label = {
-				"default_min_notice_minutes": (0, 525600, "Default minimum notice"),
-				"default_window_days": (1, 730, "Default booking window"),
-				"log_retention_days": (1, 90, "Activity log retention"),
-			}[key]
-			clean[key] = err.run(key, v.int_in, raw, low, high, label)
-		elif key == "privacy_policy_url":
-			clean[key] = err.run(key, v.check_https_url, raw, "Privacy policy URL", max_len=500, allow_path=True, allow_empty=True)
-		elif key == "consent_text":
-			clean[key] = err.run(key, v.plain, raw, 1000, "Consent text", multiline=True)
-		elif key == "embed_allowed_origins":
-			clean[key] = err.run(key, _origins, raw)
-	err.raise_if_any()
-	doc.update({k: val for k, val in clean.items() if val is not None})
+	doc.update({key: data[key] for key in SETTINGS_FIELDS if key in data})
 	doc.save()
 	return _public_settings()
 
@@ -186,7 +114,7 @@ def save_branding(branding: dict):
 	require_role(ADMIN_ROLE)
 	data = _dict_arg(branding, "Branding")
 	doc = frappe.get_doc(BRANDING)
-	err = _Errors()
+	err = v.FieldErrors()
 	clean: dict = {}
 	for key in BRANDING_FIELDS:
 		if key not in data:
@@ -234,26 +162,20 @@ def _host_dict(row, teams: list[str] | None = None, upcoming: dict | None = None
 
 
 def upcoming_by_host(host_names: list[str]) -> dict[str, int]:
-	"""Pending or confirmed bookings that have not ended, per host. They stay valid when the host is switched off."""
+	"""Pending or confirmed bookings that have not ended, per host. They stay valid when the host is switched off.
+	A short list reads each host's own rows; a long one the upcoming bookings once, then their host rows."""
 	if not host_names:
 		return {}
 	from frappe.query_builder.functions import Count
 
+	from benchpress_scheduler.api.host import FUTURE_STATUSES
 	from benchpress_scheduler.engine.validation import utcnow
 
-	B, H = frappe.qb.DocType("Scheduler Booking"), frappe.qb.DocType("Scheduler Booking Host")
-	rows = (
-		frappe.qb.from_(H)
-		.join(B)
-		.on((H.parent == B.name) & (H.parenttype == "Scheduler Booking"))
-		.select(H.host, Count(B.name).distinct())
-		.where(H.host.isin(list(host_names)))
-		.where(B.status.isin(["Pending", "Confirmed"]))
-		.where(B.end_utc > utcnow())
-		.groupby(H.host)
-		.run()
-	)
-	return {host: int(n) for host, n in rows}
+	filters = reads.Filters(statuses=FUTURE_STATUSES, ended_after=utcnow())
+	wanted = tuple(host_names)
+	hosts = wanted if len(wanted) <= reads.SHORT_LIST else None
+	rows = reads.aggregate_by_host(None, None, filters, lambda booking: [Count("*").as_("bookings")], hosts=hosts)
+	return {row.host: int(row.bookings) for row in rows if row.host in host_names}
 
 
 def _teams_of(host_names: list[str]) -> dict[str, list[str]]:
@@ -284,7 +206,7 @@ def list_hosts():
 		"Scheduler Host",
 		fields=["name", "user", "display_name", "slug", "timezone", "is_active"],
 		order_by="display_name asc",
-		limit=1000,
+		limit=reads.LIST_CAP,
 	)
 	teams = _teams_of([r.name for r in rows])
 	upcoming = upcoming_by_host([r.name for r in rows])
@@ -310,7 +232,7 @@ def invite_host(email: str, full_name: str, timezone: str):
 	`ignore_permissions` on the User insert: an admin is not a System Manager (plan §8.2). The role list is
 	fixed here, no argument can add another role."""
 	require_role(ADMIN_ROLE)
-	err = _Errors()
+	err = v.FieldErrors()
 	address = str(email or "").strip().lower()
 	if not address or len(address) > 140 or not validate_email_address(address, throw=False):
 		err.fields["email"] = frappe._("Enter a valid email address.")
@@ -610,7 +532,7 @@ def get_assignment_rule_options():
 		filters={"kind": "Round robin"},
 		fields=["name", "title", "team", "is_active", "assignment_method"],
 		order_by="title asc",
-		limit=1000,
+		limit=reads.LIST_CAP,
 	)
 	names = [e.name for e in events] or ["~"]
 	teams = dict(

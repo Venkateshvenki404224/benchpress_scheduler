@@ -557,7 +557,8 @@ class TestMeet(GoogleCase):
 		self.addCleanup(self.drop_late_jobs)
 
 		def fake_sendmail(**kw):
-			self.sent.append(kw)
+			# the HTML part Frappe renders from template and args
+			self.sent.append({**kw, "message": mail.render(kw["template"].removeprefix(mail.TEMPLATE_PREFIX), kw["args"])})
 			return frappe._dict(name=f"EQ-{len(self.sent)}")
 
 		patcher = mock.patch.object(frappe, "sendmail", side_effect=fake_sendmail)

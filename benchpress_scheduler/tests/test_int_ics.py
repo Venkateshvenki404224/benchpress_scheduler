@@ -8,7 +8,7 @@ line, continuation lines start with one space, no bare CR or LF anywhere.
 
 import re
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import vobject
 
@@ -127,3 +127,39 @@ class TestIcs(unittest.TestCase):
 	def test_unknown_method(self):
 		with self.assertRaises(ValueError):
 			base(method="REPLY")
+
+	def test_a_short_line_of_multibyte_characters_is_folded_at_75_octets(self):
+		# 60 characters but 120 octets: vobject alone measures characters and would leave it on one line
+		text = base(summary="é" * 60)
+		strict(self, text)
+		self.assertEqual(vobject.readOne(text).vevent.summary.value, "é" * 60)
+
+	def test_names_with_separators_or_quotes_stay_one_parameter(self):
+		text = base(organizer_name='Host: "One", Ltd; Inc', attendee_name="Eve\\Smith")
+		ev = parse(self, text).vevent
+		self.assertEqual(ev.organizer.params["CN"], ["Host: 'One', Ltd; Inc"])
+		self.assertEqual(ev.attendee.params["CN"], ["EveSmith"])
+		self.assertEqual(ev.organizer.value, "mailto:demo.host1@example.com")
+
+	def test_attendee_answers_and_cancel_flags(self):
+		request = parse(self, base()).vevent.attendee.params
+		self.assertEqual(
+			{key: request[key] for key in ("CUTYPE", "ROLE", "PARTSTAT", "RSVP")},
+			{"CUTYPE": ["INDIVIDUAL"], "ROLE": ["REQ-PARTICIPANT"], "PARTSTAT": ["NEEDS-ACTION"], "RSVP": ["TRUE"]},
+		)
+		cancel = parse(self, base(method="CANCEL", sequence=1)).vevent
+		self.assertEqual((cancel.attendee.params["PARTSTAT"], cancel.attendee.params["RSVP"]), (["DECLINED"], ["FALSE"]))
+		self.assertEqual(cancel.transp.value, "TRANSPARENT")
+		self.assertEqual(parse(self, base()).vevent.transp.value, "OPAQUE")
+
+	def test_utc_times_need_no_vtimezone_and_aware_input_is_converted(self):
+		from datetime import timezone
+
+		ist = timezone(timedelta(hours=5, minutes=30))
+		text = base(start=datetime(2030, 1, 7, 14, 30, tzinfo=ist), end="2030-01-07T09:30:00Z")
+		self.assertIn("DTSTART:20300107T090000Z\r\n", text)
+		self.assertIn("DTEND:20300107T093000Z\r\n", text)
+		self.assertIn("DTSTAMP:20291201T120000Z\r\n", text)
+		self.assertNotIn("VTIMEZONE", text)
+		self.assertIn("PRODID:-//Benchpress//Benchpress Scheduler//EN\r\n", text)
+		self.assertIn("CALSCALE:GREGORIAN\r\n", text)

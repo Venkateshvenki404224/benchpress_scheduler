@@ -229,7 +229,7 @@ def run_job(job) -> dict | None:
 	if not secret:
 		raise ProviderError("no_secret", False, "The subscription has no signing secret. Rotate it.")
 
-	delivery_id = _as_dict(job.payload).get("delivery_id") or "evt_" + frappe.generate_hash(length=20)
+	delivery_id = frappe.parse_json(job.payload or "{}").get("delivery_id") or "evt_" + frappe.generate_hash(length=20)
 	booking = frappe.get_doc("Scheduler Booking", job.booking)
 	body = encode(build_payload(booking, event, delivery_id, job.creation))
 	first = (job.attempts or 1) <= 1

@@ -62,11 +62,14 @@ def queue_check() -> None:
 def _claim(name: str, now) -> bool:
 	"""Mark the connection as mailed with a conditional UPDATE: two runs can never both mail the host."""
 	frappe.db.commit()  # nosemgrep: a fresh snapshot before the write
-	frappe.db.sql(
-		"update `tabScheduler Connection` set reauth_notified_at_utc = %s"
-		" where name = %s and reauth_notified_at_utc is null and status in %s",
-		(now, name, BROKEN),
-	)
+	connection = frappe.qb.DocType(CONNECTION)
+	(
+		frappe.qb.update(connection)
+		.set(connection.reauth_notified_at_utc, now)
+		.where(connection.name == name)
+		.where(connection.reauth_notified_at_utc.isnull())
+		.where(connection.status.isin(BROKEN))
+	).run()
 	return bool(frappe.db._cursor.rowcount)
 
 
@@ -87,8 +90,16 @@ def _mail_host(name: str, now) -> bool:
 	except ProviderError:
 		frappe.db.rollback()  # email is not set up: try again on a later run
 		return False
-	mail._lang()
-	subject = f"Connect your {conn.provider} account again"
+	with mail.mail_language():
+		send_reconnect_mail(name, conn.provider, host.display_name, address, sender)
+	frappe.db.commit()  # nosemgrep: the mark and the queued mail land together
+	return True
+
+
+def send_reconnect_mail(connection_name: str, provider: str, host_name: str, address: str, sender: str) -> None:
+	from benchpress_scheduler.notify import mail
+
+	subject = f"Connect your {provider} account again"
 	ctx = {
 		"audience": "host",
 		"kind": KIND,
@@ -97,28 +108,23 @@ def _mail_host(name: str, now) -> bool:
 		# a mail to the host alone: no "Powered by" line (ux spec §8.2 E-06)
 		"brand": {**mail._brand(mail._settings()), "show_powered_by": False},
 		"subject": subject,
-		"host_name": mail.clean_text(host.display_name, 100),
-		"provider": conn.provider,
+		"host_name": mail.clean_text(host_name, 100),
+		"provider": provider,
 		"integrations_url": get_url("/scheduler/integrations"),
 	}
-	html = mail.render(KIND, ctx)
 	frappe.sendmail(
 		recipients=[address],
 		sender=sender,
 		subject=subject,
-		message=html,
-		content=html,
 		template=mail.template_name(KIND),
 		args=ctx,
 		reference_doctype=CONNECTION,
-		reference_name=name,
+		reference_name=connection_name,
 		add_unsubscribe_link=0,
 		wrapper=mail.WRAPPER,
 		add_css=False,
-		now=True,  # sent right after the commit below, not at Frappe's next queue flush
+		now=True,  # sent right after the caller's commit, not at Frappe's next queue flush
 	)
-	frappe.db.commit()  # nosemgrep: the mark and the queued mail land together
-	return True
 
 
 def restored(name: str, now=None) -> list[str]:

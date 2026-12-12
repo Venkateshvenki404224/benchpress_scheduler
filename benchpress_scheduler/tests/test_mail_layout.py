@@ -18,7 +18,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from jinja2 import DebugUndefined, Environment, FileSystemLoader
 
-from benchpress_scheduler.notify import mail, redact, tokens
+from benchpress_scheduler.notify import mail, tokens
 from benchpress_scheduler.notify.brand import mail_brand
 from benchpress_scheduler.tests import test_int_google as g
 from benchpress_scheduler.tests import test_int_mail as m
@@ -372,28 +372,29 @@ class TestBookingMailPipeline(m.MailCase):
 		spy.stop()
 		return [c.kwargs for c in calls.call_args_list]
 
-	def test_sendmail_gets_content_template_and_the_same_args(self):
+	def test_sendmail_renders_the_template_once_from_args(self):
 		from frappe.utils.jinja import get_email_from_template
 
 		self.default_account()
-		doc = self.booking(invitee_email="t21.invitee@example.com")
+		address = "t21.invitee@example.com"
+		doc = self.booking(invitee_email=address)
 		calls = self.run_with_spy(doc, "created", m.TOKEN)
 		self.assertEqual(len(calls), 2)
 		for kw in calls:
 			self.assertEqual(kw["template"], "bp_scheduler_confirmation")
-			self.assertEqual(kw["message"], kw["content"])
-			self.assertEqual(mail.render("confirmation", kw["args"]), kw["content"])  # args is the HTML's own context
-			html, text = get_email_from_template(kw["template"], kw["args"])  # Frappe's second render raises nothing
-			self.assertEqual(html, kw["content"])
+			html, text = get_email_from_template(kw["template"], kw["args"])
+			self.assertEqual(mail.render("confirmation", kw["args"]), html)
 			self.assertTrue(text and "{{" not in text)
-			# every other argument as before
 			self.assertEqual(
 				set(kw),
-				{"recipients", "sender", "reply_to", "subject", "message", "content", "template", "args", "attachments",
-				 "reference_doctype", "reference_name", "add_unsubscribe_link", "wrapper", "add_css", "delayed"},
+				{"recipients", "sender", "reply_to", "subject", "template", "args", "attachments", "reference_doctype",
+				 "reference_name", "add_unsubscribe_link", "wrapper", "add_css", "delayed", "redact_message_after_send"},
 			)
 			self.assertEqual((kw["reference_doctype"], kw["reference_name"]), ("Scheduler Booking", doc.name))
 			self.assertEqual((kw["add_unsubscribe_link"], kw["wrapper"], kw["add_css"], kw["delayed"]), (0, mail.WRAPPER, False, True))
+			# only the mail that carries the manage link is redacted once sent
+			self.assertEqual(kw["redact_message_after_send"], kw["recipients"] == [address])
+		self.assertTrue(all(row.html for row in self.queued(doc)))
 
 	def test_the_queued_mail_is_multipart_alternative_with_the_written_twin(self):
 		self.default_account()
@@ -424,7 +425,7 @@ class TestBookingMailPipeline(m.MailCase):
 			self.assertNotIn("/book/r", host.html + host.text + host.ics)
 			self.assertNotIn(m.TOKEN, host.msg.as_string())
 
-	def test_redaction_strips_the_manage_link_from_both_parts(self):
+	def test_sending_drops_the_stored_manage_link_from_both_parts(self):
 		import secrets
 
 		self.default_account()
@@ -432,17 +433,15 @@ class TestBookingMailPipeline(m.MailCase):
 		address = "t21.redact@example.com"
 		doc = self.booking(invitee_email=address)
 		self.send(doc, "created", token)
-		raw = frappe.db.get_value("Email Queue", [r for r in self.queued(doc) if address in r.to][0].q.name, "message")
-		before = email.message_from_string(raw)
-		self.assertIn("/book/r#" + token, self.part(before, "text/html"))
-		self.assertIn("/book/r#" + token, self.part(before, "text/plain"))
-		after = email.message_from_string(redact.redact_message(raw))
-		for ctype in ("text/html", "text/plain"):
-			body = self.part(after, ctype)
-			self.assertTrue(body)
-			self.assertNotIn("/book/r#", body, ctype)
-			self.assertNotIn(token, body, ctype)
-		self.assertIn("To change it, open your booking page: ", self.part(after, "text/plain"))
+		row = self.by_to(self.queued(doc), address)
+		self.assertIn("/book/r#" + token, row.html)
+		self.assertIn("/book/r#" + token, row.text)
+		row.q.send()  # under tests Frappe marks it Sent without a mail server
+		after = frappe.db.get_value("Email Queue", row.q.name, ["status", "message"], as_dict=True)
+		self.assertEqual(after.status, "Sent")
+		self.assertNotIn(token, after.message)
+		self.assertNotIn("/book/r", after.message)
+		self.assertEqual(m.decoded(email.message_from_string(after.message), "Subject"), row.subject)  # the headers stay
 
 	def test_pending_and_moved_and_cancelled_twins(self):
 		self.default_account()
@@ -491,14 +490,12 @@ class TestReconnectMailCall(g.GoogleCase):
 			self.assertEqual(connection.check_connections()["mailed"], 1)
 		kw = spy.call_args.kwargs
 		self.assertEqual(kw["template"], "bp_scheduler_calendar_reconnect")
-		self.assertEqual(kw["message"], kw["content"])
-		self.assertEqual(mail.render("calendar_reconnect", kw["args"]), kw["content"])
 		html, text = get_email_from_template(kw["template"], kw["args"])
-		self.assertEqual(html, kw["content"])
+		self.assertEqual(mail.render("calendar_reconnect", kw["args"]), html)
 		self.assertTrue(text.startswith("Connect your Google calendar again"))
 		self.assertEqual(
 			set(kw),
-			{"recipients", "sender", "subject", "message", "content", "template", "args", "reference_doctype", "reference_name",
+			{"recipients", "sender", "subject", "template", "args", "reference_doctype", "reference_name",
 			 "add_unsubscribe_link", "wrapper", "add_css", "now"},
 		)
 		self.assertEqual(kw["subject"], "Connect your Google account again")

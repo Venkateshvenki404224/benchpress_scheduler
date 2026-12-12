@@ -35,10 +35,14 @@ it: every booking is made in a fresh transaction after the host lock is taken, a
 - **Activity log** (host app, Integrations, Activity log). One row per effect of a booking: each email, calendar
   write, meeting link, CRM record and webhook. Statuses: Queued, Running, Sending (email handed to the mail server),
   Sent, Skipped (with the reason, for example "not connected"), Retrying, Failed, Dead (gave up). An admin can retry
-  a Failed, Dead or Skipped row. Rows older than **Log retention** (Scheduler Settings, 90 days) are removed daily.
+  a Failed, Dead or Skipped row. Finished rows (Sent, Skipped, Failed, Dead) are removed daily by Frappe's Log Settings
+  clean-up after **Keep the activity log for** (Settings › Workspace, 7 days by default; saving it there sets the
+  Scheduler Job row of Desk › Log Settings). Rows still Queued, Running, Sending or Retrying are never removed by it.
+  Do not run `bench clear-log-table --doctype "Scheduler Job"`: it keeps only recent rows by creation date and so also
+  deletes old jobs that have not finished yet.
 - **Error Log** (Desk, System Managers). The app writes errors with secrets removed. Titles to look for:
   "Scheduler job failed" and "Scheduler job runner failed" (a booking effect), "Scheduler: sweep failed",
-  "Scheduler: 5-minute task step ... failed", "Scheduler: purge failed" (the scheduled tasks), "Scheduler: a booking
+  "Scheduler: 5-minute task step ... failed", "Scheduler: removing expired hand-off tokens failed" (the scheduled tasks), "Scheduler: a booking
   could not be expired or completed", "Scheduler: reminder failed", "Scheduler: external busy lookup failed" (a
   calendar provider did not answer), "Google OAuth callback failed", "Zoho OAuth callback failed", and "Guest API
   failure" (an unexpected error on a public call; the guest saw a plain message). With developer mode off, Frappe
@@ -150,9 +154,11 @@ stay, without those roles. Take a backup first if you may want the data back.
 - **Secrets.** Client secrets, tokens and webhook secrets are kept in Password fields. Do not put them in site config
   files or commit them.
 - **Manage links in stored mail.** The invitee's mail carries the secret reschedule and cancel link. Frappe keeps a
-  copy of every queued mail in Email Queue for weeks; the app removes the token from that copy of a booking mail
-  within 5 minutes of it being sent (the scheduler must be enabled). A mail that failed keeps its link for 3 days, so
-  a System Manager can still retry it from Desk, then loses it too. Mails not sent yet keep the link until they go out.
+  copy of every queued mail in Email Queue for weeks; Frappe replaces the body of that copy with a placeholder the
+  moment the mail is sent (`redact_message_after_send`), and a 5-minute task catches any it missed (the scheduler must
+  be enabled). A mail that failed keeps its link for 3 days, so a System Manager can still retry it from Desk; then the
+  queue row is deleted, and Retry in the Activity log writes a fresh mail. Mails not sent yet keep the link until they
+  go out.
 - **Reports are cached for a minute.** A report result is kept for 60 seconds per user and set of filters, and
   dropped the moment any booking, event type, host or team is saved, so a change shows at once. Only the passing of
   time (a meeting that ended a few seconds ago) can be up to a minute behind.

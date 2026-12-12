@@ -331,7 +331,8 @@ class TestRunner(JobCase):
 
 	def test_a_handler_without_an_installation_fails_honestly(self):
 		name = self.make_job(kind="webhook", provider="Webhook")
-		with mock.patch.dict(runner.HANDLERS, {("webhook", None): "benchpress_scheduler.nothing_here:run_job"}):
+		with mock.patch.dict(runner.HANDLERS):
+			del runner.HANDLERS[("webhook", None)]
 			runner.run_job(name)
 		self.assertEqual(job_status(name), "Failed")
 		self.assertIn("not available", frappe.db.get_value("Scheduler Job", name, "reason"))
@@ -517,7 +518,9 @@ class TestSweep(JobCase):
 		tasks.sweep()
 		self.assertEqual(job_status(name), "Running")
 
-	def test_purge_removes_old_finished_jobs_and_expired_failed_tokens(self):
+	def test_old_finished_jobs_go_and_expired_failed_tokens_are_dropped(self):
+		from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_job.scheduler_job import SchedulerJob
+
 		old = self.make_job(status="Sent")
 		fresh = self.make_job(status="Sent")
 		frappe.db.set_value("Scheduler Job", old, "modified", now() - timedelta(days=400), update_modified=False)
@@ -525,7 +528,8 @@ class TestSweep(JobCase):
 		frappe.db.set_value("Scheduler Booking", self.booking.name, "token_expires_utc", now() - timedelta(days=1), update_modified=False)
 		frappe.db.commit()  # nosemgrep
 		try:
-			tasks.purge()
+			SchedulerJob.clear_old_logs(7)
+			self.assertGreaterEqual(tasks.remove_expired_handoffs(), 1)
 		finally:
 			frappe.db.set_value("Scheduler Booking", self.booking.name, "token_expires_utc", None, update_modified=False)
 			frappe.db.commit()  # nosemgrep

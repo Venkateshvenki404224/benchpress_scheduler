@@ -150,7 +150,7 @@ class TestApiContract(IntegrationTestCase):
 
 	def test_no_undocumented_whitelisted_method_in_api_modules(self):
 		documented = {(m, n) for m, n, *_ in SPEC}
-		for module in ("public", "host", "account", "admin", "integrations", "oauth", "system"):
+		for module in ("public", "host", "account", "admin", "integrations", "oauth"):
 			mod = importlib.import_module(f"benchpress_scheduler.api.{module}")
 			for name, obj in vars(mod).items():
 				if inspect.isfunction(obj) and obj in frappe.whitelisted and getattr(obj, "__module__", "") == mod.__name__:
@@ -180,7 +180,7 @@ class TestApiContract(IntegrationTestCase):
 
 	# -- roles -----------------------------------------------------------------------------------------
 	def test_role_check_is_the_first_statement(self):
-		for module in ("host", "account", "admin", "integrations", "oauth", "system"):
+		for module in ("host", "account", "admin", "integrations", "oauth"):
 			tree = ast.parse((API_DIR / f"{module}.py").read_text())
 			documented = {n for m, n, *_ in SPEC if m == module}
 			seen = set()

@@ -26,9 +26,8 @@ def _run():
 	from benchpress_scheduler.notify.account_mail import sync_app_name
 
 	sync_app_name()  # Frappe's account email subjects read Website Settings app_name ("Frappe" on a new site)
-	# sync_host_starts() runs only from patches/booking_indexes.py (P7, scale test): on every migrate it scanned and
-	# locked every booking host row; the booking document keeps the column right on every save.
-	ensure_indexes()
+	# sync_host_starts() runs only from patches/booking_indexes.py: as an UPDATE it locks every booking host row. The
+	# composite indexes come from each DocType's on_doctype_update and the patches, not from every migrate.
 	frappe.db.commit()  # nosemgrep: install hook must persist before migrate continues
 
 
@@ -112,23 +111,29 @@ OLD_DEFAULTS = {
 }
 _LOGO_FIELDS = ("logo", "logo_dark", "favicon")
 
-# Search indexes of plan §2.5 that Frappe cannot express in the DocType JSON (composite).
-# Single-column ones are `search_index` on the field. Tables that do not exist yet (sdev's
-# Scheduler Job arrives with T-11) are skipped and picked up by the next migrate.
+# Search indexes of plan §2.5 that Frappe cannot express in the DocType JSON (composite). Single-column ones are
+# `search_index` on the field. Applied by each DocType's `on_doctype_update` (add_indexes_of) and by the patches.
 COMPOSITE_INDEXES = (
 	("Scheduler Booking", ["event_type", "start_utc"]),
 	("Scheduler Booking", ["event_type", "created_at_utc"]),
 	("Scheduler Job", ["status", "next_try_at_utc"]),
 	("Scheduler Job", ["status", "modified"]),  # R-11: the daily purge
-	("Scheduler Job", ["modified", "name"]),  # P3 (scale test): the Activity log, newest first
+	("Scheduler Job", ["modified", "name"]),  # the Activity log, newest first
 	("Scheduler Booking Reminder", ["sent_at_utc", "due_at_utc"]),  # R-11: the 5-minute reminder scan
-	# P-01, P-02: the Bookings tabs and their counts, the dashboard counts, the 5-minute expiry and completion scans
+	# the 5-minute expiry and completion scans
 	("Scheduler Booking", ["status", "end_utc"]),
-	("Scheduler Booking", ["status", "start_utc"]),
 	("Scheduler Booking", ["status", "expires_at_utc"]),
-	("Scheduler Booking", ["event_type", "invitee_email"]),  # P-07: one invitee's bookings of an event type
-	("Scheduler Booking Host", ["host", "booking_start_utc"]),  # P-05: a host's bookings in a window
+	# within one status, the Bookings list order; and every column the dashboard counts and the reports read, so
+	# those scans never leave the index (api/booking_reads.py). Replaces (status, start_utc).
+	("Scheduler Booking", ["status", "start_utc", "end_utc", "no_show", "event_type"]),
+	("Scheduler Booking", ["event_type", "invitee_email"]),  # one invitee's bookings of an event type
+	("Scheduler Booking Host", ["host", "booking_start_utc"]),  # a host's bookings in a window
+	("Scheduler Booking Host", ["parent", "host"]),  # the per-host report reaches a booking's hosts from the index
 )
+# Indexes a later one replaced (dropped by patches/scale_read_indexes.py once the replacement exists). The single
+# `status` and `start_utc` indexes go with their `search_index` flag (Frappe drops those on the model sync).
+REPLACED_INDEXES = (("Scheduler Booking", "status_start_utc_index", "status_start_utc_end_utc_no_show_event_type_index"),)
+
 
 # The workspace time zone of a new site whose System Settings has no zone yet (the setup wizard never ran).
 FALLBACK_ZONE = "Asia/Kolkata"
@@ -137,7 +142,8 @@ BLANK_IS_MISSING = {"default_timezone"}
 
 
 def _single_has(doctype: str, field: str) -> bool:
-	rows = frappe.db.sql("select value from `tabSingles` where doctype=%s and field=%s limit 1", (doctype, field))
+	S = frappe.qb.DocType("Singles")
+	rows = frappe.qb.from_(S).select(S.value).where(S.doctype == doctype).where(S.field == field).limit(1).run()
 	if not rows:
 		return False
 	return field not in BLANK_IS_MISSING or rows[0][0] not in (None, "")
@@ -203,27 +209,53 @@ def move_untouched_default_accent() -> bool:
 	return True
 
 
-def ensure_indexes():
-	"""Add the composite indexes that are missing. Safe to run any number of times: `add_index` skips an index
-	that exists, and a column that is not there yet (before the model sync) is left for the next run."""
-	for doctype, fields in COMPOSITE_INDEXES:
-		if frappe.db.table_exists(doctype) and all(frappe.db.has_column(doctype, f) for f in fields):
+def add_indexes_of(doctype: str) -> None:
+	"""Add the composite indexes of one DocType that are missing (its controller's `on_doctype_update`). `add_index`
+	skips an index that exists; a column that is not there yet is left for the next run."""
+	if not frappe.db.table_exists(doctype):
+		return
+	for dt, fields in COMPOSITE_INDEXES:
+		if dt == doctype and all(frappe.db.has_column(doctype, f) for f in fields):
 			frappe.db.add_index(doctype, fields)
 
 
+def ensure_indexes():
+	"""Every composite index of every DocType (the patches, for sites that exist). Safe to run any number of times."""
+	for doctype in dict.fromkeys(dt for dt, _f in COMPOSITE_INDEXES):
+		add_indexes_of(doctype)
+
+
+def drop_replaced_indexes() -> list[str]:
+	"""Drop an index another one replaced, once the replacement exists. Returns what it dropped."""
+	dropped = []
+	for doctype, old, new in REPLACED_INDEXES:
+		table = f"tab{doctype}"
+		if not (frappe.db.table_exists(doctype) and frappe.db.has_index(table, new) and frappe.db.has_index(table, old)):
+			continue
+		if frappe.db.db_type == "mariadb":
+			frappe.db.sql_ddl(f"alter table `{table}` drop index `{old}`")
+		else:
+			frappe.db.sql_ddl(f'drop index if exists "{old}"')
+		dropped.append(old)
+	return dropped
+
+
 def sync_host_starts() -> None:
-	"""Every host row of a booking carries the booking's start (P-05; the slot engine reads a host's bookings in a
+	"""Every host row of a booking carries the booking's start (the slot engine reads a host's bookings in a
 	window through the (host, start) index). The booking document writes it on every save. This fills the rows
 	that have none (written before the column existed) and corrects any that differ, in one statement that
-	touches only those rows, so it is cheap to run on every migrate."""
+	touches only those rows. Runs from the patch only."""
 	if not frappe.db.table_exists("Scheduler Booking Host") or not frappe.db.has_column("Scheduler Booking Host", "booking_start_utc"):
 		return
-	frappe.db.sql(
-		"""update `tabScheduler Booking Host` h
-		join `tabScheduler Booking` b on b.name = h.parent
-		set h.booking_start_utc = b.start_utc
-		where h.parenttype = 'Scheduler Booking' and (h.booking_start_utc is null or h.booking_start_utc != b.start_utc)"""
-	)
+	H, B = frappe.qb.DocType("Scheduler Booking Host"), frappe.qb.DocType("Scheduler Booking")
+	(
+		frappe.qb.update(H)
+		.join(B)
+		.on(B.name == H.parent)
+		.set(H.booking_start_utc, B.start_utc)
+		.where(H.parenttype == "Scheduler Booking")
+		.where(H.booking_start_utc.isnull() | (H.booking_start_utc != B.start_utc))
+	).run()
 
 
 def after_uninstall():

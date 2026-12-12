@@ -110,9 +110,9 @@ jobs:
           bench set-config -g redis_cache redis://127.0.0.1:13000
           bench set-config -g redis_queue redis://127.0.0.1:11000
           bench set-config -g redis_socketio redis://127.0.0.1:11000
-          bench get-app --skip-assets benchpress_scheduler "$GITHUB_WORKSPACE/benchpress_scheduler"
-          # the built frontend is not in git: the same step `bench build` runs (package.json at the app root)
-          (cd apps/benchpress_scheduler && yarn build)
+          # get-app runs `bench build --app benchpress_scheduler`, as on a real install: it writes sites/assets/assets.json,
+          # which pages and mail rendering read, and builds the frontend through the app's package.json
+          bench get-app benchpress_scheduler "$GITHUB_WORKSPACE/benchpress_scheduler"
           bench setup requirements --dev
           bench new-site test_site --db-host 127.0.0.1 --db-port 3306 --db-root-password root \
             --admin-password admin --mariadb-user-host-login-scope='%'

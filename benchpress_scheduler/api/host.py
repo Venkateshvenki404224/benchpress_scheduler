@@ -9,15 +9,17 @@ import re
 from datetime import date, datetime, timedelta
 
 import frappe
+from frappe.query_builder.functions import Count
 from frappe.utils import get_time
 
+from benchpress_scheduler.api import booking_reads as reads
 from benchpress_scheduler.api._common import email_ready, invalid, is_admin, require_role, sched_error
 from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine import slots as slots_engine
 from benchpress_scheduler.engine import tz as _tz
 from benchpress_scheduler.engine.validation import RESERVED_SLUGS, check_slug, plural, utcnow
 from benchpress_scheduler.jobs import outbox
-from benchpress_scheduler.permissions import _my_teams
+from benchpress_scheduler.permissions import _my_teams, booking_reach
 
 
 # get_dashboard lives with the booking section below (T-17)
@@ -46,6 +48,7 @@ EVENT_LIST_FIELDS = [
 HOUR_SCALARS = ("title", "timezone", "is_default")
 FUTURE_STATUSES = ("Pending", "Confirmed")
 MAX_PAYLOAD_ROWS = 300
+LIST_CAP = reads.LIST_CAP
 
 
 def _my_host() -> str | None:
@@ -341,7 +344,7 @@ def list_event_types(scope: str = "mine"):
 		filters=filters,
 		fields=EVENT_LIST_FIELDS,
 		order_by="title asc",
-		limit=500,
+		limit=LIST_CAP,
 	)
 	labels = _owner_labels(rows)
 	upcoming = upcoming_by_event([r.name for r in rows])
@@ -352,19 +355,11 @@ def upcoming_by_event(names: list[str]) -> dict[str, int]:
 	"""Pending or confirmed bookings that have not ended, per event type (R-08)."""
 	if not names:
 		return {}
-	from frappe.query_builder.functions import Count
-
-	B = frappe.qb.DocType(BOOKING)
-	rows = (
-		frappe.qb.from_(B)
-		.select(B.event_type, Count(B.name))
-		.where(B.event_type.isin(list(names)))
-		.where(B.status.isin(list(FUTURE_STATUSES)))
-		.where(B.end_utc > utcnow())
-		.groupby(B.event_type)
-		.run()
+	filters = reads.Filters(statuses=FUTURE_STATUSES, ended_after=utcnow(), event_types=tuple(names))
+	rows = reads.aggregate(
+		None, None, filters, lambda booking: [Count("*").as_("bookings")], group=lambda booking: [booking.event_type]
 	)
-	return {name: int(n) for name, n in rows}
+	return {row.event_type: int(row.bookings) for row in rows}
 
 
 def _event_full(doc) -> dict:
@@ -529,7 +524,7 @@ def list_hosts_for_picker():
 		filters={"is_active": 1},
 		fields=["name", "display_name", "photo"],
 		order_by="display_name asc",
-		limit=500,
+		limit=LIST_CAP,
 	)
 	return [{"name": r.name, "display_name": r.display_name, "photo": r.photo or ""} for r in rows]
 
@@ -560,46 +555,62 @@ def _local_day(value, label: str):
 		invalid(frappe._("{0} must look like 2026-12-31.").format(frappe._(label)), [label])
 
 
-def _tab_filters(tab: str, now) -> tuple[list, str]:
-	"""(filters, order_by) of a tab. All of them are SQL conditions (no Python-side filtering)."""
+def _tab_filters(tab: str, now, **conditions) -> reads.Filters:
+	"""What a tab lists. Upcoming and Pending run oldest first, Past and Cancelled newest first (NEWEST_FIRST)."""
 	if tab == "upcoming":
-		return [[BOOKING, "status", "=", "Confirmed"], [BOOKING, "end_utc", ">", now]], "start_utc asc"
+		return reads.Filters(statuses=("Confirmed",), ended_after=now, **conditions)
 	if tab == "pending":
-		return [[BOOKING, "status", "=", "Pending"]], "start_utc asc"
+		return reads.Filters(statuses=("Pending",), **conditions)
 	if tab == "past":
-		return [[BOOKING, "status", "in", list(PAST_STATUSES)], [BOOKING, "end_utc", "<=", now]], "start_utc desc"
-	return [[BOOKING, "status", "in", list(CLOSED_STATUSES)]], "start_utc desc"
+		return reads.Filters(statuses=PAST_STATUSES, ended_by=now, **conditions)
+	return reads.Filters(statuses=CLOSED_STATUSES, **conditions)
 
 
-def _booking_filters(tab, event_type="", host="", day_from="", day_to="", search="", now=None):
+NEWEST_FIRST = {"upcoming": False, "pending": False, "past": True, "cancelled": True}
+
+
+def _booking_filters(tab, event_type="", host="", day_from="", day_to="", search="", now=None) -> tuple[reads.Filters, str]:
+	"""(filters, host) of a list request. The host filter is not a column condition: it picks the index the list
+	walks (reads.branches)."""
 	now = now or utcnow()
-	filters, order = _tab_filters(tab, now)
 	zone = _viewer_zone()
-	if event_type:
-		filters.append([BOOKING, "event_type", "=", str(event_type)[:140]])
-	if host:
-		filters.append(["Scheduler Booking Host", "host", "=", str(host)[:140]])
-	lo = hi = None
+	start_from = start_before = None
 	if day_from:
-		lo = _tz.day_bounds_utc(_local_day(day_from, "date_from"), zone)[0]
-		filters.append([BOOKING, "start_utc", ">=", lo])
+		start_from = _tz.day_bounds_utc(_local_day(day_from, "date_from"), zone)[0]
 	if day_to:
-		hi = _tz.day_bounds_utc(_local_day(day_to, "date_to"), zone)[1]
-		filters.append([BOOKING, "start_utc", "<", hi])
-	if lo and hi and lo >= hi:
+		start_before = _tz.day_bounds_utc(_local_day(day_to, "date_to"), zone)[1]
+	if start_from and start_before and start_from >= start_before:
 		invalid(frappe._("The end date is before the start date."), ["date_to"])
-	or_filters = []
 	term = " ".join(str(search or "").replace("%", " ").split())[:100]
-	if term:
-		or_filters = [[BOOKING, "invitee_name", "like", f"%{term}%"], [BOOKING, "invitee_email", "like", f"%{term}%"]]
-	return filters, or_filters, order
-
-
-def _count(filters, or_filters) -> int:
-	rows = frappe.get_list(
-		BOOKING, filters=filters, or_filters=or_filters or None, fields=[{"COUNT": "*", "as": "total"}], ignore_ifnull=True
+	filters = _tab_filters(
+		tab,
+		now,
+		start_from=start_from,
+		start_before=start_before,
+		event_type=str(event_type)[:140] if event_type else None,
+		search=term or None,
 	)
-	return int(rows[0]["total"]) if rows else 0
+	return filters, (str(host)[:140] if host else "")
+
+
+def booking_rows(names: list[str]) -> list:
+	"""The list fields of these bookings, in the order given."""
+	if not names:
+		return []
+	booking = frappe.qb.DocType(BOOKING)
+	found = {
+		row.name: row
+		for row in frappe.qb.from_(booking)
+		.select(*[booking[field] for field in ROW_FIELDS])
+		.where(booking.name.isin(names))
+		.run(as_dict=True)
+	}
+	return [found[name] for name in names if name in found]
+
+
+def bookings_page(reach, host, filters: reads.Filters, newest_first: bool, offset: int, length: int) -> list[dict]:
+	names = reads.page_names(reach, host, filters, newest_first=newest_first, offset=offset, length=length)
+	return _row_dicts(booking_rows(names))
 
 
 def _row_dicts(rows) -> list[dict]:
@@ -648,20 +659,6 @@ def _row_dicts(rows) -> list[dict]:
 	return out
 
 
-def _list(filters, or_filters, order, start=0, length=20) -> list[dict]:
-	rows = frappe.get_list(
-		BOOKING,
-		filters=filters,
-		or_filters=or_filters or None,
-		fields=ROW_FIELDS,
-		order_by=f"{order}, name asc",
-		offset=start,
-		limit=length,
-		ignore_ifnull=True,  # P5 (scale test): start_utc and end_utc are mandatory; IFNULL stopped the index range
-	)
-	return _row_dicts(rows)
-
-
 @frappe.whitelist(methods=["GET"])
 def list_bookings(
 	tab: str,
@@ -673,6 +670,9 @@ def list_bookings(
 	page: int = 1,
 	page_size: int = 20,
 ):
+	"""One page of a Bookings tab and the number of bookings in it. The number is capped like Frappe's list view
+	count: at reads.COUNT_CAP rows `total_capped` is true and the screen says "10,000+". Pages go that deep at
+	most; older bookings are found with the dates."""
 	require_role()
 	if tab not in TABS:
 		invalid(frappe._("Choose upcoming, pending, past or cancelled."), ["tab"])
@@ -682,11 +682,31 @@ def list_bookings(
 		invalid(frappe._("Page and page size must be whole numbers."), ["page"])
 	page = max(page, 1)
 	page_size = min(max(page_size, 1), MAX_PAGE)
-	filters, or_filters, order = _booking_filters(tab, event_type, host, date_from, date_to, search)
-	return {
-		"rows": _list(filters, or_filters, order, (page - 1) * page_size, page_size),
-		"total": _count(filters, or_filters),
-	}
+	offset = (page - 1) * page_size
+	if offset >= reads.MAX_OFFSET:
+		invalid(
+			frappe._("Only the first {0} bookings of a list can be paged through. Narrow the dates to see older ones.").format(
+				f"{reads.MAX_OFFSET:,}"
+			),
+			["page"],
+		)
+	filters, host = _booking_filters(tab, event_type, host, date_from, date_to, search)
+	reach = booking_reach()
+	newest_first = NEWEST_FIRST[tab]
+	if not filters.search:
+		total, capped = reads.count(reach, host, filters)
+		rows = bookings_page(reach, host, filters, newest_first, offset, page_size)
+		return {"rows": rows, "total": total, "total_capped": capped}
+	# a substring search cannot use an index, so both reads have a deadline
+	names = reads.within_time(
+		reads.SEARCH_SECONDS, reads.page_names, reach, host, filters, newest_first=newest_first, offset=offset, length=page_size
+	)
+	if names is None:
+		invalid(frappe._("This search took too long. Narrow the dates, or search for more of the name or email."), ["search"])
+	counted = reads.within_time(reads.COUNT_SECONDS, reads.count, reach, host, filters)
+	if counted is None:  # at least the rows found, and one more page when this one is full
+		counted = (offset + len(names) + (1 if len(names) == page_size else 0), True)
+	return {"rows": _row_dicts(booking_rows(names)), "total": counted[0], "total_capped": counted[1]}
 
 
 def _load_booking(uid: str):
@@ -876,21 +896,24 @@ def _checklist(host) -> list[dict]:
 	]
 
 
-def period_counts(now=None) -> dict:
+def period_counts(reach, now=None) -> dict:
 	"""`counts` of the dashboard. d7 and d30 are the meetings held in the last 7 and 30 local days, today
 	included: the same rule and number as the "Meetings held" tile of Reports for those days (Confirmed or
-	Completed, already ended, not marked as a no-show; reports.HELD_SQL)."""
+	Completed, already ended, not marked as a no-show). Exact counts over a bounded window."""
 	now = now or utcnow()
 	zone = _viewer_zone()
 	today = _tz.local_date(now, zone)
-	out = {}
+	counts = {}
 	for key, days in (("d7", 7), ("d30", 30)):
-		filters, or_filters, _o = _booking_filters(
-			"past", day_from=(today - timedelta(days=days - 1)).isoformat(), day_to=today.isoformat(), now=now
+		filters = reads.Filters(
+			statuses=("Confirmed", "Completed"),
+			start_from=_tz.day_bounds_utc(today - timedelta(days=days - 1), zone)[0],
+			start_before=_tz.day_bounds_utc(today, zone)[1],
+			ended_by=now,
+			not_no_show=True,
 		)
-		filters += [[BOOKING, "status", "in", ["Confirmed", "Completed"]], [BOOKING, "no_show", "!=", 1]]
-		out[key] = _count(filters, or_filters)
-	return out
+		counts[key] = reads.count(reach, None, filters, cap=None)[0]
+	return counts
 
 
 @frappe.whitelist(methods=["GET"])
@@ -900,9 +923,10 @@ def get_dashboard():
 	zone = _viewer_zone()
 	day_start, day_end = _tz.day_bounds_utc(_tz.local_date(now, zone), zone)
 	host = _my_host()
-	up, _o, order = _booking_filters("upcoming", now=now)
-	today = up + [[BOOKING, "start_utc", ">=", day_start], [BOOKING, "start_utc", "<", day_end]]
-	pending, _o, porder = _booking_filters("pending", now=now)
+	reach = booking_reach()
+	upcoming = _tab_filters("upcoming", now)
+	today = _tab_filters("upcoming", now, start_from=day_start, start_before=day_end)
+	pending = _tab_filters("pending", now)
 	events = frappe.get_list(
 		"Scheduler Event Type",
 		filters={"is_active": 1},
@@ -912,10 +936,10 @@ def get_dashboard():
 	)
 	return {
 		"checklist": _checklist(host),
-		"today": _list(today, None, order, 0, 50),
-		"upcoming": _list(up, None, order, 0, 10),
-		"pending": _list(pending, None, porder, 0, 20),
-		"counts": period_counts(now),
+		"today": bookings_page(reach, None, today, False, 0, 50),
+		"upcoming": bookings_page(reach, None, upcoming, False, 0, 10),
+		"pending": bookings_page(reach, None, pending, False, 0, 20),
+		"counts": period_counts(reach, now),
 		"event_types": [
 			{"name": e.name, "title": e.title, "color": e.color or "", "url": f"/book/{e.route_key}"} for e in events
 		],
@@ -968,17 +992,26 @@ def list_teams():
 		"Scheduler Team",
 		fields=["name", "title", "slug", "is_active"],
 		order_by="title asc",
-		limit=500,
+		limit=LIST_CAP,
 	)
 	managed = _managed_teams(_my_host())
 	admin = is_admin()
+	member = frappe.qb.DocType("Scheduler Team Member")
+	sizes = dict(
+		frappe.qb.from_(member)
+		.select(member.parent, Count("*"))
+		.where(member.parenttype == "Scheduler Team")
+		.where(member.parent.isin([team.name for team in teams] or [""]))
+		.groupby(member.parent)
+		.run()
+	)
 	return [
 		{
 			"name": t.name,
 			"title": t.title,
 			"slug": t.slug,
 			"is_active": 1 if t.is_active else 0,
-			"member_count": frappe.db.count("Scheduler Team Member", {"parent": t.name, "parenttype": "Scheduler Team"}),
+			"member_count": int(sizes.get(t.name, 0)),
 			"can_manage": bool(admin or t.name in managed),
 		}
 		for t in teams

@@ -51,6 +51,8 @@ const page = ref(1)
 
 const rows = ref<BookingRow[]>([])
 const total = ref(0)
+// The server counts at most 10,000 bookings of a list (like Frappe's list view, "1,000+"); more shows as "10,000+".
+const capped = ref(false)
 const loading = ref(true)
 const loaded = ref(false)
 const error = ref<any>(null)
@@ -101,7 +103,9 @@ const empty = computed(() => EMPTY[tab.value] || EMPTY.upcoming)
 // with more than one page the meetings are those on this page.
 const meetings = computed(() => groupBySlot(rows.value as never[]).length)
 const totalText = computed(() => {
-  const bookings = plural(total.value, '{0} booking', '{0} bookings')
+  const bookings = capped.value
+    ? __('{0}+ bookings', [total.value.toLocaleString()])
+    : plural(total.value, '{0} booking', '{0} bookings')
   if (meetings.value === rows.value.length) return bookings
   const shown = plural(meetings.value, '{0} meeting', '{0} meetings')
   return total.value > rows.value.length ? __('{0} on this page, {1} in all', [shown, bookings]) : __('{0}, {1}', [shown, bookings])
@@ -113,7 +117,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    const r = await api.get<{ rows: BookingRow[]; total: number }>('host.list_bookings', {
+    const r = await api.get<{ rows: BookingRow[]; total: number; total_capped?: boolean }>('host.list_bookings', {
       tab: tab.value,
       event_type: eventType.value,
       host: host.value,
@@ -126,12 +130,14 @@ async function load() {
     if (mine !== seq) return
     rows.value = Array.isArray(r?.rows) ? r.rows : []
     total.value = Number(r?.total || 0)
+    capped.value = Boolean(r?.total_capped)
     loaded.value = true
   } catch (e) {
     if (mine !== seq) return
     error.value = e
     rows.value = []
     total.value = 0
+    capped.value = false
   } finally {
     if (mine === seq) loading.value = false
   }

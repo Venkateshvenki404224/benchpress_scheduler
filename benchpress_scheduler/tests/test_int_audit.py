@@ -9,7 +9,6 @@ from datetime import timedelta
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from benchpress_scheduler.jobs import tasks
 from benchpress_scheduler.tests.test_int_jobs import JobCase, now
 
 CLIENT_SECRET_1 = "FAKE-zoho-client-secret-AAA111"
@@ -80,32 +79,70 @@ class TestTrackChanges(IntegrationTestCase):
 
 
 class TestDailyPurge(JobCase):
-	def test_purge_deletes_only_rows_older_than_retention(self):
-		days = int(frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 7)
-		old = self.make_job(status="Sent")
-		edge_new = self.make_job(status="Dead")
-		fresh = self.make_job(status="Failed")
-		queued_old = self.make_job(status="Queued")
-		frappe.db.set_value("Scheduler Job", old, "modified", now() - timedelta(days=days + 1), update_modified=False)
-		frappe.db.set_value("Scheduler Job", queued_old, "modified", now() - timedelta(days=days + 5), update_modified=False)
-		frappe.db.set_value("Scheduler Job", edge_new, "modified", now() - timedelta(days=days - 1), update_modified=False)
-		frappe.db.commit()  # nosemgrep
-		tasks.purge()
-		self.assertFalse(frappe.db.exists("Scheduler Job", old))
-		self.assertTrue(frappe.db.exists("Scheduler Job", edge_new))
-		self.assertTrue(frappe.db.exists("Scheduler Job", fresh))
-		# unfinished work is never purged, however old
-		self.assertTrue(frappe.db.exists("Scheduler Job", queued_old))
+	"""Old finished jobs are removed by Frappe's Log Settings clean-up (findings 1.10), with the retention of
+	Settings > Workspace "Keep the activity log for"."""
 
-	def test_retention_setting_is_honoured(self):
-		old_val = frappe.db.get_single_value("Scheduler Settings", "log_retention_days")
-		self.addCleanup(lambda: (frappe.db.set_single_value("Scheduler Settings", "log_retention_days", old_val), frappe.db.commit()))  # nosemgrep
-		frappe.db.set_single_value("Scheduler Settings", "log_retention_days", 7)
-		a = self.make_job(status="Sent")
-		b = self.make_job(status="Sent")
-		frappe.db.set_value("Scheduler Job", a, "modified", now() - timedelta(days=8), update_modified=False)
-		frappe.db.set_value("Scheduler Job", b, "modified", now() - timedelta(days=6), update_modified=False)
+	def clear_scheduler_jobs(self):
+		"""Frappe's own call path (LogSettings.clear_logs), limited to the Scheduler Job row so no other log is cleared."""
+		log_settings = frappe.get_single("Log Settings")
+		log_settings.logs_to_clear = [row for row in log_settings.logs_to_clear if row.ref_doctype == "Scheduler Job"]
+		self.assertEqual(len(log_settings.logs_to_clear), 1)
+		log_settings.clear_logs()
+
+	def set_retention(self, days):
+		settings = frappe.get_single("Scheduler Settings")
+		settings.log_retention_days = days
+		settings.save(ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep
-		tasks.purge()
-		self.assertFalse(frappe.db.exists("Scheduler Job", a))
-		self.assertTrue(frappe.db.exists("Scheduler Job", b))
+
+	def retention_in_log_settings(self):
+		return frappe.db.get_value("Logs To Clear", {"parent": "Log Settings", "ref_doctype": "Scheduler Job"}, "days")
+
+	def test_scheduler_job_is_a_log_settings_type_with_a_seven_day_default(self):
+		from frappe.core.doctype.log_settings.log_settings import _supports_log_clearing
+
+		self.assertTrue(_supports_log_clearing("Scheduler Job"))
+		self.assertEqual(frappe.get_hooks("default_log_clearing_doctypes")["Scheduler Job"][-1], 7)
+
+	def test_the_workspace_setting_drives_log_settings(self):
+		old = frappe.db.get_single_value("Scheduler Settings", "log_retention_days")
+		self.addCleanup(self.set_retention, old or 7)
+		self.set_retention(30)
+		self.assertEqual(self.retention_in_log_settings(), 30)
+		self.set_retention(7)
+		self.assertEqual(self.retention_in_log_settings(), 7)
+
+	def test_a_value_changed_in_desk_survives_a_workspace_save(self):
+		from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_job.scheduler_job import set_log_retention
+
+		old = frappe.db.get_single_value("Scheduler Settings", "log_retention_days") or 7
+		self.addCleanup(lambda: (set_log_retention(old), frappe.db.commit()))  # nosemgrep
+		self.addCleanup(self.set_retention, old)
+		self.set_retention(7)
+		log_settings = frappe.get_single("Log Settings")  # a System Manager in Desk Log Settings
+		log_settings.register_doctype("Scheduler Job", 30)
+		log_settings.save(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep
+		settings = frappe.get_single("Scheduler Settings")  # Settings > Workspace saves, retention untouched
+		settings.save(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep
+		self.assertEqual(self.retention_in_log_settings(), 30)
+
+	def test_only_finished_jobs_older_than_the_retention_go(self):
+		old_value = frappe.db.get_single_value("Scheduler Settings", "log_retention_days")
+		self.addCleanup(self.set_retention, old_value or 7)
+		self.set_retention(7)
+		old = {status: self.make_job(status=status) for status in ("Sent", "Skipped", "Dead", "Failed")}
+		unfinished = {status: self.make_job(status=status) for status in ("Queued", "Running", "Sending", "Retrying")}
+		young = self.make_job(status="Sent")
+		for name in [*old.values(), *unfinished.values()]:
+			frappe.db.set_value("Scheduler Job", name, "modified", now() - timedelta(days=8), update_modified=False)
+		frappe.db.set_value("Scheduler Job", young, "modified", now() - timedelta(days=6), update_modified=False)
+		frappe.db.commit()  # nosemgrep
+		self.clear_scheduler_jobs()
+		for status, name in old.items():
+			self.assertFalse(frappe.db.exists("Scheduler Job", name), status)
+		# unfinished work is never removed, however old
+		for status, name in unfinished.items():
+			self.assertTrue(frappe.db.exists("Scheduler Job", name), status)
+		self.assertTrue(frappe.db.exists("Scheduler Job", young))

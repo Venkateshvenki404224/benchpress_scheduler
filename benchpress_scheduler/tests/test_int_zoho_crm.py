@@ -1,4 +1,4 @@
-"""T-20: Zoho CRM. Lead or Contact upsert, Event create/update/cancel, field checks, 207 and 429.
+"""T-20: Zoho CRM. Lead or Contact insert (existing records are only linked), Event create/update/cancel, field checks, 207 and 429.
 
 Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_int_zoho_crm
 
@@ -36,11 +36,12 @@ class CrmCase(ZohoCase):
 
 	def mock_no_contact(self):
 		responses.add(responses.GET, f"{CRM}/Contacts/search", status=204)
+		responses.add(responses.GET, f"{CRM}/Leads/search", status=204)
 
 	def mock_create_path(self, events="fields_events"):
 		self.mock_metadata(events)
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Leads/upsert", json=fx("leads_upsert_insert"))
+		responses.add(responses.POST, f"{CRM}/Leads", json=fx("leads_insert"))
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
 
 	def run_crm(self, action="created"):
@@ -60,14 +61,15 @@ class CrmCase(ZohoCase):
 
 class TestCreate(CrmCase):
 	@responses.activate
-	def test_lead_upsert_uses_email_duplicate_check_and_ids_are_stored(self):
+	def test_a_new_lead_is_inserted_and_ids_are_stored(self):
 		self.mock_create_path()
 		_, job = self.run_crm()
 		self.assertEqual((job.status, job.response_code), ("Sent", 201), job)
-		upsert = body_of(self.calls_to("POST", "/Leads/upsert")[0])
-		self.assertEqual(upsert["duplicate_check_fields"], ["Email"])
-		self.assertEqual(upsert["trigger"], [])
-		lead = upsert["data"][0]
+		insert = body_of(self.calls_to("POST", "/Leads")[0])
+		self.assertNotIn("duplicate_check_fields", insert)
+		self.assertEqual(insert["trigger"], [])
+		self.assertEqual(parse_email(self.calls_to("GET", "/Leads/search")[0]), "demo.invitee@example.com")
+		lead = insert["data"][0]
 		self.assertEqual((lead["First_Name"], lead["Last_Name"]), ("Demo", "Invitee"))
 		self.assertEqual(lead["Email"], "demo.invitee@example.com")
 		self.assertEqual(lead["Lead_Source"], "Benchpress Scheduler")
@@ -85,8 +87,8 @@ class TestCreate(CrmCase):
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Sent", job)
-		self.assertEqual(self.calls_to("POST", "/Leads/upsert"), [])
-		self.assertEqual(self.calls_to("POST", "/Contacts/upsert"), [])
+		self.assertEqual(self.calls_to("POST", "/Leads"), [])
+		self.assertEqual(self.calls_to("POST", "/Contacts"), [])
 		self.assertEqual(parse_email(self.calls_to("GET", "/Contacts/search")[0]), "demo.invitee@example.com")
 		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
 		self.assertEqual(event["Who_Id"], {"id": "5000000000222"})
@@ -94,19 +96,74 @@ class TestCreate(CrmCase):
 		self.assertEqual(self.external(), {"zoho_contact_id": "5000000000222", "zoho_event_id": "5000000000444"})
 
 	@responses.activate
-	def test_contact_record_type_upserts_a_contact(self):
+	def test_contact_record_type_inserts_a_contact(self):
 		frappe.db.set_single_value("Scheduler Integration Settings", "crm_record_type", "Contact")
 		frappe.db.commit()  # nosemgrep
 		self.mock_metadata()
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Contacts/upsert", json=fx("contacts_upsert_insert"))
+		responses.add(responses.POST, f"{CRM}/Contacts", json=fx("contacts_insert"))
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Sent", job)
-		upsert = body_of(self.calls_to("POST", "/Contacts/upsert")[0])
-		self.assertEqual(upsert["duplicate_check_fields"], ["Email"])
-		self.assertNotIn("Lead_Source", upsert["data"][0])
+		insert = body_of(self.calls_to("POST", "/Contacts")[0])
+		self.assertNotIn("duplicate_check_fields", insert)
+		self.assertNotIn("Lead_Source", insert["data"][0])
+		self.assertEqual(self.calls_to("GET", "/Leads/search"), [])
 		self.assertEqual(self.external()["zoho_contact_id"], "5000000000333")
+
+	@responses.activate
+	def test_an_existing_lead_is_linked_to_the_event_and_never_written(self):
+		self.mock_metadata()
+		responses.add(responses.GET, f"{CRM}/Contacts/search", status=204)
+		responses.add(responses.GET, f"{CRM}/Leads/search", json=fx("leads_search_found"))
+		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
+		frappe.db.set_value("Scheduler Booking", self.booking.name, "answers", json.dumps({"company": "Typed Co", "phone": "999"}))
+		_, job = self.run_crm()
+		self.assertEqual(job.status, "Sent", job)
+		self.assertEqual(self.calls_to("POST", "/Leads"), [])
+		self.assertEqual([c for c in responses.calls if c.request.method == "PUT"], [])
+		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
+		self.assertEqual(event["Participants"], [{"type": "lead", "participant": "5000000000777"}])
+		self.assertEqual(self.external()["zoho_lead_id"], "5000000000777")
+
+	@responses.activate
+	def test_a_duplicate_on_insert_links_the_record_zoho_names(self):
+		self.mock_metadata()
+		self.mock_no_contact()
+		responses.add(responses.POST, f"{CRM}/Leads", json=fx("leads_insert_duplicate"), status=400)
+		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
+		_, job = self.run_crm()
+		self.assertEqual(job.status, "Sent", job)
+		self.assertEqual(len(self.calls_to("POST", "/Leads")), 1)
+		self.assertEqual([c for c in responses.calls if c.request.method == "PUT"], [])
+		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
+		self.assertEqual(event["Participants"], [{"type": "lead", "participant": "5000000000888"}])
+		self.assertEqual(self.external()["zoho_lead_id"], "5000000000888")
+
+	@responses.activate
+	def test_no_request_is_an_upsert_or_a_person_update(self):
+		self.mock_create_path()
+		self.run_crm()
+		for call in responses.calls:
+			self.assertNotIn("/upsert", call.request.url)
+			self.assertNotEqual(call.request.method, "PUT")
+		self.assertNotIn("duplicate_check_fields", body_of(self.calls_to("POST", "/Leads")[0]))
+
+	def test_crm_scopes_hold_no_update_of_leads_or_contacts(self):
+		from benchpress_scheduler.integrations import zoho_oauth
+
+		self.assertNotIn("ZohoCRM.modules.leads.UPDATE", zoho_oauth.CRM_SCOPES)
+		self.assertNotIn("ZohoCRM.modules.contacts.UPDATE", zoho_oauth.CRM_SCOPES)
+		self.assertIn("ZohoCRM.modules.leads.READ", zoho_oauth.CRM_SCOPES)
+
+	def test_the_event_description_says_the_details_are_unverified(self):
+		class B:
+			invitee_name, invitee_email, answers = "A B", "a@b.co", "{}"
+
+			def get(self, key):
+				return getattr(self, key, None)
+
+		self.assertIn("email not verified", zoho_crm._event_description(B(), "Demo"))
 
 	@responses.activate
 	def test_workflow_trigger_setting_is_passed_on(self):
@@ -114,7 +171,7 @@ class TestCreate(CrmCase):
 		frappe.db.commit()  # nosemgrep
 		self.mock_create_path()
 		self.run_crm()
-		self.assertEqual(body_of(self.calls_to("POST", "/Leads/upsert")[0])["trigger"], ["workflow"])
+		self.assertEqual(body_of(self.calls_to("POST", "/Leads")[0])["trigger"], ["workflow"])
 		self.assertEqual(body_of(self.calls_to("POST", "/Events")[0])["trigger"], ["workflow"])
 
 	def test_last_name_is_always_set(self):
@@ -129,7 +186,7 @@ class TestCreate(CrmCase):
 		frappe.db.set_value("Scheduler Booking", self.booking.name, "answers", json.dumps({"phone": "+91 90000 00000", "company_name": "Demo Co"}))
 		self.mock_create_path()
 		self.run_crm()
-		lead = body_of(self.calls_to("POST", "/Leads/upsert")[0])["data"][0]
+		lead = body_of(self.calls_to("POST", "/Leads")[0])["data"][0]
 		self.assertEqual((lead["Phone"], lead["Company"]), ("+91 90000 00000", "Demo Co"))
 		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
 		self.assertIn("Demo Co", event["Description"])
@@ -147,7 +204,7 @@ class TestCreate(CrmCase):
 	def test_a_retry_after_a_failed_event_keeps_the_lead(self):
 		self.mock_metadata()
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Leads/upsert", json=fx("leads_upsert_insert"))
+		responses.add(responses.POST, f"{CRM}/Leads", json=fx("leads_insert"))
 		responses.add(responses.POST, f"{CRM}/Events", status=500, body="down")
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Retrying")
@@ -156,7 +213,7 @@ class TestCreate(CrmCase):
 		name = frappe.get_all("Scheduler Job", filters={"booking": self.booking.name, "kind": "crm"}, pluck="name")[0]
 		self.assertEqual(runner.run_job(name, force=True), "ran")
 		self.assertEqual(frappe.db.get_value("Scheduler Job", name, "status"), "Sent")
-		self.assertEqual(len(self.calls_to("POST", "/Leads/upsert")), 1)  # not upserted again
+		self.assertEqual(len(self.calls_to("POST", "/Leads")), 1)  # not inserted again
 		self.assertEqual(self.external()["zoho_event_id"], "5000000000444")
 
 	def test_not_connected_is_skipped_honestly(self):
@@ -251,7 +308,7 @@ class TestFailures(CrmCase):
 	def test_a_207_is_failed_with_the_records_message(self):
 		self.mock_metadata()
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Leads/upsert", json=fx("leads_upsert_207"), status=207)
+		responses.add(responses.POST, f"{CRM}/Leads", json=fx("leads_insert_207"), status=207)
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Failed")
 		self.assertIn("INVALID_DATA", job.reason)
@@ -264,7 +321,7 @@ class TestFailures(CrmCase):
 	def test_a_207_on_the_event_is_failed_too(self):
 		self.mock_metadata()
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Leads/upsert", json=fx("leads_upsert_insert"))
+		responses.add(responses.POST, f"{CRM}/Leads", json=fx("leads_insert"))
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_207"), status=207)
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Failed")
@@ -274,7 +331,7 @@ class TestFailures(CrmCase):
 	def test_a_400_with_a_record_message_is_failed(self):
 		self.mock_metadata()
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Leads/upsert", json=fx("leads_upsert_207"), status=400)
+		responses.add(responses.POST, f"{CRM}/Leads", json=fx("leads_insert_207"), status=400)
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Failed")
 		self.assertIn("INVALID_DATA", job.reason)
@@ -355,7 +412,7 @@ class TestContactAndAccount(CrmCase):
 
 	def mock_tail(self):
 		self.mock_no_contact()
-		responses.add(responses.POST, f"{CRM}/Contacts/upsert", json=fx("contacts_upsert_insert"))
+		responses.add(responses.POST, f"{CRM}/Contacts", json=fx("contacts_insert"))
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
 
 	@responses.activate
@@ -368,8 +425,8 @@ class TestContactAndAccount(CrmCase):
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Sent", job)
 		self.assertEqual(body_of(self.calls_to("POST", "/Accounts")[0])["data"], [{"Account_Name": "Demo Co"}])
-		contact = body_of(self.calls_to("POST", "/Contacts/upsert")[0])
-		self.assertEqual(contact["duplicate_check_fields"], ["Email"])
+		contact = body_of(self.calls_to("POST", "/Contacts")[0])
+		self.assertNotIn("duplicate_check_fields", contact)
 		self.assertEqual(contact["data"][0]["Account_Name"], {"id": "5000000000666"})
 		self.assertEqual(self.external(), {"zoho_account_id": "5000000000666", "zoho_contact_id": "5000000000333", "zoho_event_id": "5000000000444"})
 
@@ -382,7 +439,7 @@ class TestContactAndAccount(CrmCase):
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Sent", job)
 		self.assertEqual(self.calls_to("POST", "/Accounts"), [])
-		self.assertEqual(body_of(self.calls_to("POST", "/Contacts/upsert")[0])["data"][0]["Account_Name"], {"id": "5000000000555"})
+		self.assertEqual(body_of(self.calls_to("POST", "/Contacts")[0])["data"][0]["Account_Name"], {"id": "5000000000555"})
 		crit = parse_qs(urlsplit(self.calls_to("GET", "/Accounts/search")[0].request.url).query)["criteria"][0]
 		self.assertEqual(crit, "(Account_Name:equals:Demo Co)")
 
@@ -416,37 +473,52 @@ class TestContactAndAccount(CrmCase):
 		self.assertEqual(job.status, "Sent", job)
 		self.assertEqual(self.calls_to("GET", "/Accounts/search"), [])
 		self.assertEqual(self.calls_to("POST", "/Accounts"), [])
-		self.assertNotIn("Account_Name", body_of(self.calls_to("POST", "/Contacts/upsert")[0])["data"][0])
+		self.assertNotIn("Account_Name", body_of(self.calls_to("POST", "/Contacts")[0])["data"][0])
 		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
 		self.assertNotIn("What_Id", event)
 		self.assertNotIn("$se_module", event)
 		self.assertNotIn("zoho_account_id", self.external())
 
 	@responses.activate
-	def test_an_existing_contact_is_reused_and_linked_when_it_has_no_account(self):
+	def test_an_existing_contact_is_linked_to_the_event_and_never_written(self):
 		self.set_answers({"company": "Demo Co"})
 		self.mock_ca_metadata()
 		self.mock_account_search(True)
 		responses.add(responses.GET, f"{CRM}/Contacts/search", json=fx("contacts_search_found_no_account"))
-		responses.add(responses.PUT, f"{CRM}/Contacts/5000000000222", json=fx("events_update"))
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
 		_, job = self.run_crm()
 		self.assertEqual(job.status, "Sent", job)
-		self.assertEqual(self.calls_to("POST", "/Contacts/upsert"), [])
-		self.assertEqual(body_of(self.calls_to("PUT", "/Contacts/5000000000222")[0])["data"][0], {"Account_Name": {"id": "5000000000555"}})
+		self.assertEqual(self.calls_to("POST", "/Contacts"), [])
+		self.assertEqual([c for c in responses.calls if c.request.method == "PUT"], [])
+		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
+		self.assertEqual(event["Who_Id"], {"id": "5000000000222"})
+		self.assertNotIn("What_Id", event)
 		self.assertEqual(self.external()["zoho_contact_id"], "5000000000222")
 
 	@responses.activate
-	def test_an_existing_contact_that_has_an_account_is_left_alone(self):
+	def test_no_account_is_created_for_an_existing_contact(self):
+		self.set_answers({"company": "Typed Co"})
+		self.mock_ca_metadata()
+		responses.add(responses.GET, f"{CRM}/Contacts/search", json=fx("contacts_search_found_no_account"))
+		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
+		self.run_crm()
+		self.assertEqual(self.calls_to("GET", "/Accounts/search"), [])
+		self.assertEqual(self.calls_to("POST", "/Accounts"), [])
+		self.assertNotIn("zoho_account_id", self.external())
+
+	@responses.activate
+	def test_an_existing_contact_with_an_account_keeps_it_on_the_event(self):
 		self.set_answers({"company": "Demo Co"})
 		self.mock_ca_metadata()
-		self.mock_account_search(True)
 		found = fx("contacts_search_found_no_account")
 		found["data"][0]["Account_Name"] = {"name": "Other Co", "id": "5000000000999"}
 		responses.add(responses.GET, f"{CRM}/Contacts/search", json=found)
 		responses.add(responses.POST, f"{CRM}/Events", json=fx("events_insert"), status=201)
 		self.run_crm()
-		self.assertEqual(self.calls_to("PUT", "/Contacts/5000000000222"), [])
+		event = body_of(self.calls_to("POST", "/Events")[0])["data"][0]
+		self.assertEqual(event["What_Id"], {"id": "5000000000999"})
+		self.assertEqual(event["$se_module"], "Accounts")
+		self.assertEqual([c for c in responses.calls if c.request.method == "PUT"], [])
 
 	@responses.activate
 	def test_the_event_has_what_id_and_se_module(self):

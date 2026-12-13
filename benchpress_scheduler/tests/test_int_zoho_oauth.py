@@ -221,9 +221,9 @@ class TestBeginOauth(ZohoCase):
 			sorted(
 				[
 					"ZohoCRM.modules.accounts.CREATE", "ZohoCRM.modules.accounts.READ",
-					"ZohoCRM.modules.contacts.CREATE", "ZohoCRM.modules.contacts.READ", "ZohoCRM.modules.contacts.UPDATE",
+					"ZohoCRM.modules.contacts.CREATE", "ZohoCRM.modules.contacts.READ",
 					"ZohoCRM.modules.events.CREATE", "ZohoCRM.modules.events.UPDATE",
-					"ZohoCRM.modules.leads.CREATE", "ZohoCRM.modules.leads.UPDATE",
+					"ZohoCRM.modules.leads.CREATE", "ZohoCRM.modules.leads.READ",
 				]
 			),
 		)

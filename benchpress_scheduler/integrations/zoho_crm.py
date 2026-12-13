@@ -2,14 +2,16 @@
 
 Run by the job runner as the ``crm`` / ``Zoho`` handler (``run_job``).
 
-* created: look for a Contact with the invitee's email. A Contact means no Lead. Otherwise upsert a Lead (or a
-  Contact, by setting) with ``duplicate_check_fields ["Email"]``. ``Last_Name`` is always set. Then create the
-  Event. Each record id is written to the booking (``external``) and committed at once, so a retry after a
+* created: look for a Contact with the invitee's email, then (Lead mode) for a Lead. A record that exists is
+  only linked to the new Event and is never written: the booker's email is not verified, so nothing typed by a
+  booker may change an existing record. Otherwise insert a Lead (or a Contact, by setting). If Zoho answers
+  ``DUPLICATE_DATA`` the record it names is linked instead. ``Last_Name`` is always set. Then create the Event. Each record id is written to the booking (``external``) and committed at once, so a retry after a
   failure in a later step does not start over.
-* Mode "Contact and Account": the Account is found by exact name (Search Records, criteria ``equals`` behaves like
-  "contains" in Zoho, so rows are filtered to an exact, case-insensitive match here) or created; the Contact is
-  upserted by Email with ``Account_Name: {"id": ...}``. The name is the booking's company answer, else the email
-  domain unless it is a free-mail domain (then there is no Account). The Event gets ``What_Id`` and
+* Mode "Contact and Account": only when a new Contact is about to be created, the Account is found by exact name
+  (Search Records, criteria ``equals`` behaves like "contains" in Zoho, so rows are filtered to an exact,
+  case-insensitive match here) or created; the Contact is inserted with ``Account_Name: {"id": ...}``. The name is
+  the booking's company answer, else the email domain unless it is a free-mail domain (then there is no Account).
+  An existing Contact keeps its own Account (or none); the Event's ``What_Id`` is that Account, with
   ``$se_module: "Accounts"``. Sources and unconfirmed points: app/docs/INTEGRATIONS.md.
 * rescheduled: update the Event (create it when none was ever made).
 * cancelled: "Mark cancelled" prefixes the Event title and adds a note; "Do nothing" skips. A booking that never
@@ -34,6 +36,7 @@ from benchpress_scheduler.integrations.base import ProviderError, redact_text
 SETTINGS = "Scheduler Integration Settings"
 FIELDS_TTL_SECONDS = 3600
 CANCELLED_PREFIX = "Cancelled: "
+DUPLICATE = "DUPLICATE_DATA"
 
 EVENT_FIELDS = {
 	"title": "Event_Title",
@@ -95,9 +98,9 @@ def _trigger(settings: dict) -> list:
 	return ["workflow"] if settings["trigger"] else []
 
 
-def _results(response) -> list[dict]:
+def _results(response, accept: tuple[str, ...] = ()) -> list[dict]:
 	"""Per-record results. Raises ``ProviderError`` with the record's own message for a 207 or any record
-	whose code is not SUCCESS."""
+	whose code is not SUCCESS or one of ``accept``."""
 	try:
 		body = response.json()
 	except ValueError:
@@ -109,7 +112,7 @@ def _results(response) -> list[dict]:
 		if not isinstance(row, dict):
 			continue
 		code = str(row.get("code") or "").upper()
-		if code and code != "SUCCESS":
+		if code and code != "SUCCESS" and code not in accept:
 			details = row.get("details") if isinstance(row.get("details"), dict) else {}
 			extra = f" (field {details['api_name']})" if details.get("api_name") else ""
 			raise ProviderError("record_failed", False, f"Zoho refused the record: {code}: {row.get('message') or ''}{extra}".strip())
@@ -122,6 +125,17 @@ def _record_id(row: dict) -> str:
 	if not record_id:
 		raise ProviderError("bad_response", False, "Zoho answered without a record id.")
 	return record_id
+
+
+def _person_id(row: dict) -> str:
+	"""The id of a created person, or of the existing one Zoho names in a ``DUPLICATE_DATA`` answer."""
+	if str(row.get("code") or "").upper() != DUPLICATE:
+		return _record_id(row)
+	details = row.get("details") if isinstance(row.get("details"), dict) else {}
+	for holder in (details, details.get("duplicate_record"), details.get("module")):
+		if isinstance(holder, dict) and holder.get("id"):
+			return str(holder["id"])
+	raise ProviderError("bad_response", False, "Zoho named a duplicate record without its id.")
 
 
 # --------------------------------------------------------------------------- adapter
@@ -157,11 +171,11 @@ class ZohoCrm:
 	# records ------------------------------------------------------------------
 	def find_contact(self, email: str) -> str:
 		"""The id of the Contact with this email, or ''. Zoho answers 204 when there is none."""
-		return str(self.find_contact_row(email).get("id") or "")
+		return str(self.find_row("Contacts", email).get("id") or "")
 
-	def find_contact_row(self, email: str) -> dict:
-		"""The Contact row with this email (``{}`` when none). Zoho answers 204 when there is none."""
-		response = zoho_oauth.call(self.conn, "GET", "/Contacts/search", params={"email": email})
+	def find_row(self, module: str, email: str) -> dict:
+		"""The ``module`` row with this email (``{}`` when none). Zoho answers 204 when there is none."""
+		response = zoho_oauth.call(self.conn, "GET", f"/{module}/search", params={"email": email})
 		if response.status_code == 204:
 			return {}
 		rows = (response.json() or {}).get("data") or []
@@ -178,12 +192,11 @@ class ZohoCrm:
 				return str(row["id"])
 		return ""
 
-	def upsert(self, module: str, records: list, duplicate_fields: list, trigger: list | None = None) -> list:
-		body = {"data": records, "duplicate_check_fields": duplicate_fields, "trigger": trigger or []}
-		return _results(zoho_oauth.call(self.conn, "POST", f"/{module}/upsert", json_body=body))
-
-	def insert(self, module: str, records: list, trigger: list | None = None) -> list:
-		return _results(zoho_oauth.call(self.conn, "POST", f"/{module}", json_body={"data": records, "trigger": trigger or []}))
+	def insert(self, module: str, records: list, trigger: list | None = None, accept: tuple[str, ...] = ()) -> list:
+		response = zoho_oauth.call(
+			self.conn, "POST", f"/{module}", json_body={"data": records, "trigger": trigger or []}, accept_codes=accept
+		)
+		return _results(response, accept)
 
 	def update(self, module: str, record_id: str, record: dict, trigger: list | None = None) -> list:
 		return _results(
@@ -226,7 +239,10 @@ def account_name_for(booking) -> str:
 
 
 def _event_description(booking, title: str, extra: str = "") -> str:
-	lines = [f"Booked with Benchpress Scheduler: {title}", f"Invitee: {booking.invitee_name} ({booking.invitee_email})"]
+	lines = [
+		f"Booked with Benchpress Scheduler: {title}",
+		f"Invitee: {booking.invitee_name} ({booking.invitee_email}). Typed by the booker, email not verified.",
+	]
 	if booking.get("invitee_timezone"):
 		lines.append(f"Invitee time zone: {booking.invitee_timezone}")
 	if booking.get("join_url"):
@@ -299,25 +315,33 @@ def _ensure_person(zoho: ZohoCrm, booking, settings: dict) -> dict:
 	if ext.get("zoho_lead_id"):
 		return {"lead": ext["zoho_lead_id"]}
 	email = (booking.invitee_email or "").strip().lower()
-	account_id = _ensure_account(zoho, booking, ext) if with_account else ""
-	row = zoho.find_contact_row(email)
+	row = zoho.find_row("Contacts", email)
 	if row:
-		contact = str(row["id"])
-		if account_id and not row.get("Account_Name"):
-			zoho.require_fields("Contacts", ["Account_Name"])
-			zoho.update("Contacts", contact, {"Account_Name": {"id": account_id}}, _trigger(settings))
-		_store(booking, "zoho_contact_id", contact)
-		return {"contact": contact, **({"account": account_id} if account_id else {})}
+		return _link_contact(booking, row["id"], _account_id(row))
+	if settings["record_type"] == "Lead":
+		row = zoho.find_row("Leads", email)
+		if row:
+			_store(booking, "zoho_lead_id", str(row["id"]))
+			return {"lead": str(row["id"])}
 	module = "Leads" if settings["record_type"] == "Lead" else "Contacts"
+	account_id = _ensure_account(zoho, booking, ext) if settings["record_type"] == "Contact and Account" else ""
 	record = _person_record(booking, settings, module, account_id)
 	zoho.require_fields(module, list(record))
-	row = zoho.upsert(module, [record], ["Email"], _trigger(settings))[0]
-	record_id = _record_id(row)
+	record_id = _person_id(zoho.insert(module, [record], _trigger(settings), (DUPLICATE,))[0])
 	if module == "Contacts":
-		_store(booking, "zoho_contact_id", record_id)
-		return {"contact": record_id, **({"account": account_id} if account_id else {})}
+		return _link_contact(booking, record_id, account_id)
 	_store(booking, "zoho_lead_id", record_id)
 	return {"lead": record_id}
+
+
+def _account_id(row: dict) -> str:
+	account = row.get("Account_Name")
+	return str(account["id"]) if isinstance(account, dict) and account.get("id") else ""
+
+
+def _link_contact(booking, contact_id, account_id: str) -> dict:
+	_store(booking, "zoho_contact_id", str(contact_id))
+	return {"contact": str(contact_id), **({"account": account_id} if account_id else {})}
 
 
 # --------------------------------------------------------------------------- the job

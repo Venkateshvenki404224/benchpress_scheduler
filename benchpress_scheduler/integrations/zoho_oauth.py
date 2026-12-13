@@ -36,11 +36,10 @@ DCS = ("com", "in", "eu")  # offered in the settings (plan 2.2)
 # SEC-10: each module gets only the operations the code uses, where Zoho documents that narrower scope; no CRM scope
 # allows DELETE. Sources and the scopes kept wide are listed in docs/INTEGRATIONS.md ("Why these scopes").
 CRM_SCOPES = (
-	"ZohoCRM.modules.leads.CREATE",  # upsert by Email (the upsert page lists ALL, WRITE or CREATE)
-	"ZohoCRM.modules.leads.UPDATE",  # upsert may update the Lead it finds
+	"ZohoCRM.modules.leads.CREATE",  # insert a new Lead
+	"ZohoCRM.modules.leads.READ",  # search by email before inserting: an existing Lead is linked, never written
 	"ZohoCRM.modules.contacts.READ",  # search by email
-	"ZohoCRM.modules.contacts.CREATE",  # upsert by Email
-	"ZohoCRM.modules.contacts.UPDATE",  # link an existing Contact to its Account
+	"ZohoCRM.modules.contacts.CREATE",  # insert a new Contact
 	"ZohoCRM.modules.accounts.READ",  # search by name
 	"ZohoCRM.modules.accounts.CREATE",  # insert
 	"ZohoSearch.securesearch.READ",
@@ -196,11 +195,22 @@ def _record_message(response) -> str:
 	return redact_text(": ".join(p for p in parts if p))[:300]
 
 
+def _record_code(response) -> str:
+	try:
+		body = response.json()
+	except ValueError:
+		return ""
+	rows = body.get("data") if isinstance(body, dict) else None
+	row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+	return str(row.get("code") or "").upper()
+
+
 def call(
-	connection_name: str, method: str, path: str, *, base: str = "crm", params: dict | None = None, json_body=None, headers: dict | None = None
+	connection_name: str, method: str, path: str, *, base: str = "crm", params: dict | None = None, json_body=None,
+	headers: dict | None = None, accept_codes: tuple[str, ...] = (),
 ):
 	"""One authorised Zoho call. Returns the response for 200/201/202/204/207 and for a 4xx that carries a
-	record message (the caller reads per-record results). Raises ``ProviderError`` for everything else:
+	record message (the caller reads per-record results), and for a 4xx whose record code is in ``accept_codes``. Raises ``ProviderError`` for everything else:
 	429 and 5xx are retryable; 401 after a refresh marks the connection ``Needs reauth``."""
 	conn = frappe.db.get_value(CONNECTION, connection_name, ["dc", "api_domain", "status"], as_dict=True)
 	if not conn:
@@ -216,6 +226,8 @@ def call(
 		return response
 	if status == 429 or status >= 500 or status == 408:
 		raise error_for_response(response, method.upper(), url)
+	if accept_codes and _record_code(response) in accept_codes:
+		return response
 	message = _record_message(response)
 	if message:
 		raise ProviderError("record_failed", False, message)

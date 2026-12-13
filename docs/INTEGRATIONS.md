@@ -76,8 +76,8 @@ location Google Meet and check the event and link, then connect Gmail and send a
 
 | Scope | Connection | Why |
 |-------|-----------|-----|
-| `ZohoCRM.modules.leads.CREATE`, `.UPDATE` | workspace | Save the booking as a Lead (upsert by Email). |
-| `ZohoCRM.modules.contacts.READ`, `.CREATE`, `.UPDATE` | workspace | Find the Contact for the invitee, create it (upsert), link it to its Account. |
+| `ZohoCRM.modules.leads.READ`, `.CREATE` | workspace | Find the Lead for the invitee by email, else insert one. `READ` is needed in mode `Lead` only; added 13 Dec 2026. |
+| `ZohoCRM.modules.contacts.READ`, `.CREATE` | workspace | Find the Contact for the invitee, else insert one. |
 | `ZohoCRM.modules.accounts.READ`, `.CREATE` | workspace | Find or create the Account (mode "Contact and Account"). Added 4 Dec 2026. |
 | `ZohoSearch.securesearch.READ` | workspace | Required by Search Records (without it Zoho answers OAUTH_SCOPE_MISMATCH 401). Added 4 Dec 2026. |
 | `ZohoCRM.modules.events.CREATE`, `.UPDATE` | workspace | Log the booking as a CRM Event and update it on reschedule or cancel. |
@@ -89,10 +89,11 @@ location Google Meet and check the event and link, then connect Gmail and send a
 | `ZohoCalendar.freebusy.READ` | host | Read busy time for slot availability. |
 | `ZohoMeeting.meeting.ALL` | host | Create and delete Zoho Meeting links. |
 
-**Why these scopes (7 Dec 2026).** No CRM scope allows DELETE or ALL: a stolen workspace token can add and edit CRM
-records but not delete them. Each narrower scope is the one Zoho documents for the call the app makes: Search Records
+**Why these scopes (7 Dec 2026).** No CRM scope allows DELETE or ALL: a stolen workspace token can add Leads, Contacts and Accounts and edit
+Events, but not delete anything and not edit a person or Account. Each narrower scope is the one Zoho documents for the call the app makes: Search Records
 lists `ZohoCRM.modules.{module}.READ`, Insert Records `CREATE`, Update Records `UPDATE`, and Upsert Records `ALL`,
-`WRITE` or `CREATE` (we ask for `CREATE` plus `UPDATE`, because an upsert can update the record it finds). Zoho
+`WRITE` or `CREATE`. The adapter never upserts and never updates a Lead, Contact or Account (13 Dec 2026): the booker's
+email is not verified, so it must not pick a record to change. `leads.UPDATE` and `contacts.UPDATE` are not requested. Zoho
 Calendar documents `calendar.READ` for listing calendars and `freebusy.READ` for busy time; the event calls use every
 operation, so `event.ALL` stays. `ZohoMeeting.meeting.ALL` stays because Zoho does not document which narrower scope
 its delete-session and `user.json` calls need. Gmail keeps `https://mail.google.com/`: mail goes out through Frappe's
@@ -100,6 +101,8 @@ Email Account over SMTP with XOAUTH2, and Google documents that IMAP, POP and SM
 (https://developers.google.com/workspace/gmail/imap/xoauth2-protocol); `gmail.send` covers only the Gmail API.
 Connections made before this change keep their wider grant until someone presses "Connect Zoho" again; do that once
 to narrow them. The narrower CRM and Calendar scopes are unconfirmed against a live Zoho account (see the list below).
+
+**Deploy step (13 Dec 2026): reconnect Zoho once.** The Lead search needs `ZohoCRM.modules.leads.READ`, which older connections do not hold. After the deploy an admin presses "Connect Zoho" on the workspace card, then retries the failed `crm` jobs (Jobs list, filter kind `crm`, status Failed). Until the reconnect, Zoho answers 401 twice, the workspace connection becomes `Needs reauth`, and CRM jobs fail with "Zoho needs to be connected again" without retrying; the reconnect mail says so. Only mode `Lead` needs the new scope; modes `Contact` and `Contact and Account` keep working on an old connection, which also keeps the old UPDATE scopes until the reconnect.
 
 **Existing workspace connections must be signed in again** (press "Connect Zoho" on the workspace card) to get the two scopes added on 4 Dec 2026; until then the Contact search and the Account calls fail with a scope error.
 
@@ -109,12 +112,12 @@ Saved through `integrations.save_crm_settings`; shown even before Zoho is linked
 
 | Setting | Choices | Effect |
 |---|---|---|
-| Save new bookings as | `Lead` (default), `Contact`, `Contact and Account` | Lead: upsert the Lead by Email. Contact: upsert the Contact by Email. Contact and Account: find the Account by exact name or create it, then upsert the Contact by Email with `Account_Name: {"id": ...}`. |
+| Save new bookings as | `Lead` (default), `Contact`, `Contact and Account` | Lead: find the Lead by email, else insert it. Contact: find the Contact by email, else insert it. Contact and Account: when a new Contact is needed, find the Account by exact name or create it, then insert the Contact with `Account_Name: {"id": ...}`. An existing Contact or Lead is only linked to the Event, never written. |
 | Lead source | text, up to 80 | `Lead_Source` on a new Lead. |
 | Run Zoho workflow rules | on or off | `trigger: ["workflow"]` on writes. |
 | When a booking is cancelled | Mark cancelled, Do nothing | Prefix the Event title with "Cancelled: " and add a note, or leave it. |
 
-In every mode an existing Contact with that email is reused, never duplicated; in "Contact and Account" mode it is linked to the Account when it has none. The Account name is the booking's company answer (question key `company`, `company_name`, `organisation` or `organization`; add a question labelled "Company" in the event type editor), else the email domain, unless the domain is free-mail (gmail.com, googlemail.com, outlook.com, hotmail.com, live.com, yahoo.com, icloud.com, me.com, aol.com, proton.me, protonmail.com, zoho.com, zohomail.com, gmx.com, yandex.com, rediffmail.com): then the Contact has no Account. The booking's `external` keeps `zoho_account_id`, `zoho_contact_id` or `zoho_lead_id`, and `zoho_event_id`. The Event gets `Who_Id` (contact) and, with an Account, `What_Id: {"id": ...}` plus `$se_module: "Accounts"`.
+In every mode an existing Contact with that email is reused, never duplicated, and never changed: a booking does not edit its name, phone, company or source, does not attach it to an Account, and creates no Account for it (decision 13 Dec 2026: the email is typed by the booker and not verified). In mode `Lead` an existing Lead is reused the same way. If the insert answers `DUPLICATE_DATA` (Email is unique in the org, or the search index lagged), the record Zoho names is linked and nothing is written. The Event description says the details were typed by the booker and the email is not verified. The Account name is the booking's company answer (question key `company`, `company_name`, `organisation` or `organization`; add a question labelled "Company" in the event type editor), else the email domain, unless the domain is free-mail (gmail.com, googlemail.com, outlook.com, hotmail.com, live.com, yahoo.com, icloud.com, me.com, aol.com, proton.me, protonmail.com, zoho.com, zohomail.com, gmx.com, yandex.com, rediffmail.com): then the Contact has no Account. The booking's `external` keeps `zoho_account_id`, `zoho_contact_id` or `zoho_lead_id`, and `zoho_event_id`. The Event gets `Who_Id` (contact) and, when the Contact has an Account of its own (or a new one was made), `What_Id: {"id": ...}` plus `$se_module: "Accounts"`.
 
 ### Zoho CRM: source docs
 
@@ -122,11 +125,12 @@ The adapter calls CRM API v7 (`/crm/v7`, set in `benchpress_scheduler/integratio
 
 | URL | Fact relied on |
 |---|---|
-| https://www.zoho.com/crm/developer/docs/api/v7/upsert-records.html | `POST /crm/v7/{module}/upsert`; body `data` (max 100), optional `duplicate_check_fields` (system-defined or unique fields only; listing `Email` checks Email first), `trigger` (`[]` skips workflows). Response `data[]` in input order with `code`, `status`, `message`, `action` (`insert` or `update`), `duplicate_field`, `details.id`. HTTP 207 for partial success. Scope `ZohoCRM.modules.{module}.{ALL, WRITE, CREATE}` or `ZohoCRM.modules.ALL`. |
 | https://www.zoho.com/crm/developer/docs/api/v7/search-records.html | `GET /{module}/search?email=` searches every email field; `?criteria=((api_name:operator:value)and(...))`, `,` `(` `)` in values escaped with a backslash then URL-encoded; `equals` behaves like "contains" (so we filter to an exact name ourselves); 204 No Content can also mean the search index has not caught up after a recent write; scopes `ZohoCRM.modules.{module}.{ALL, READ}` plus `ZohoSearch.securesearch.READ`. |
-| https://www.zoho.com/crm/developer/docs/api/v7/insert-records.html | Insert answer `{"data":[{"code":"SUCCESS","details":{"id":...},"message":"record added","status":"success"}]}`; lookup fields take `{"id": "<record id>"}`; Accounts: `Account_Name` mandatory (single line text); Contacts: `Last_Name` mandatory; Events: `Who_Id` `{id}`, `What_Id` `{id}` with `$se_module` (API name of the What_Id module, for example Accounts) required together with it, `Participants` `[{type: lead|contact|user|email, participant: id}]` (max 50). |
+| https://www.zoho.com/crm/developer/docs/api/v7/insert-records.html | Insert answer `{"data":[{"code":"SUCCESS","details":{"id":...},"message":"record added","status":"success"}]}`; duplicates are checked on every insert against unique fields, and a duplicate answers HTTP 400 `DUPLICATE_DATA` ("duplicate data"), where `details` names the field and a `module` object the api name and id of the existing record (prose only, no JSON sample on the page); lookup fields take `{"id": "<record id>"}`; Accounts: `Account_Name` mandatory (single line text); Contacts: `Last_Name` mandatory; Events: `Who_Id` `{id}`, `What_Id` `{id}` with `$se_module` (API name of the What_Id module, for example Accounts) required together with it, `Participants` `[{type: lead|contact|user|email, participant: id}]` (max 50). |
 
 Unconfirmed until a live check with a real Zoho account, where the docs are silent or unclear:
+
+- The exact nesting of the existing record's id in a `DUPLICATE_DATA` answer: the page gives no JSON sample. `_person_id` reads `details.id`, then `details.duplicate_record.id`, then `details.module.id`, and fails the job (writing nothing) if none holds an id. Confirm against a live account (the fixture `leads_insert_duplicate.json` uses `details.id`).
 
 - That Zoho accepts the per-operation CRM scopes (`READ`, `CREATE`, `UPDATE`) for these calls as its pages say. If a call answers `OAUTH_SCOPE_MISMATCH`, add that module's missing operation, not `ALL`.
 - The docs page for insert shows no `Account_Name` lookup example on Contacts; `{"id": ...}` follows the generic lookup rule. The adapter checks `Account_Name` exists in `settings/fields?module=Contacts` first.

@@ -180,15 +180,13 @@ class TestR03R04Crm(crm.CrmCase):
 		calls = []
 		counter = [0]
 
-		def insert(_self, module, records, trigger=None):
+		def insert(_self, module, records, trigger=None, accept=()):
 			calls.append(("insert", module))
+			if module != "Events":
+				return [{"details": {"id": "LEAD1"}}]
 			counter[0] += 1
 			time.sleep(delay)
 			return [{"details": {"id": f"EVT{counter[0]}"}}]
-
-		def upsert(_self, module, records, duplicate_fields, trigger=None):
-			calls.append(("upsert", module))
-			return [{"details": {"id": "LEAD1"}}]
 
 		def update(_self, module, record_id, record, trigger=None):
 			calls.append(("update", module, record_id))
@@ -196,10 +194,9 @@ class TestR03R04Crm(crm.CrmCase):
 
 		patches = [
 			mock.patch.object(zoho_crm.ZohoCrm, "insert", insert),
-			mock.patch.object(zoho_crm.ZohoCrm, "upsert", upsert),
 			mock.patch.object(zoho_crm.ZohoCrm, "update", update),
 			mock.patch.object(zoho_crm.ZohoCrm, "require_fields", lambda *a, **k: None),
-			mock.patch.object(zoho_crm.ZohoCrm, "find_contact_row", lambda *a, **k: None),
+			mock.patch.object(zoho_crm.ZohoCrm, "find_row", lambda *a, **k: {}),
 		]
 		for p in patches:
 			p.start()
@@ -227,7 +224,7 @@ class TestR03R04Crm(crm.CrmCase):
 		names = [self.make_job("crm", provider="Zoho", action=a) for a in ("created", "rescheduled")]
 		race(names)
 		rows = job_rows(names)
-		self.assertEqual([c for c in calls if c[0] == "insert"], [("insert", "Events")], (calls, rows))
+		self.assertEqual([c for c in calls if c[:2] == ("insert", "Events")], [("insert", "Events")], (calls, rows))
 		self.assertLessEqual({r.status for r in rows.values()}, {"Sent", "Skipped"}, rows)
 		self.assertIn("Sent", {r.status for r in rows.values()}, rows)
 		self.assertEqual(self.external()["zoho_event_id"], "EVT1")

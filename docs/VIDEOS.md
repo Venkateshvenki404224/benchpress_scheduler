@@ -27,3 +27,4 @@ No. A System Manager creates one Google client in the Google Cloud console **onc
 The videos are rendered with [Remotion](https://www.remotion.dev/) from screenshots of the demo site taken by a browser script while it does each task for real (so every screen in a video is a screen of this version of the app); typing is drawn letter by letter into the real field. The narration is recorded line by line with a local text-to-speech voice, and the captions use the same timing. The demo data is invented ([Demo data](DEMO-DATA.md)).
 
 When a screen in a video changes, the videos are captured and rendered again from that script; the captions and the poster are regenerated with them.
+

@@ -24,6 +24,14 @@
     Frontend unit tests: `yarn test` in `frontend`.
 
 5. Before you change a screen, a component or an email, read [UI standards](UI-STANDARDS.md): every rule with its source link, the check that enforces it, and how to add a component.
+6. Turn on the checks that run before each commit, once, in `apps/benchpress_scheduler`:
+
+    ```sh
+    pip install pre-commit
+    pre-commit install
+    ```
+
+    Each `git commit` then runs Ruff with the same rules as CI's Lint job, and fixes trailing spaces and missing newlines at the end of files ([`.pre-commit-config.yaml`](../.pre-commit-config.yaml)). When a hook fixes a file, the commit stops: look at the change, `git add` it and commit again. `pre-commit run --all-files` checks every file at once.
 
 ## Branches and releases
 

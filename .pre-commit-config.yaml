@@ -1,0 +1,28 @@
+# Runs before each commit: `pip install pre-commit`, then `pre-commit install` (docs/DEVELOPMENT.md).
+# Ruff checks exactly what CI's Lint job checks (.github/workflows/ci.yml), so an error shows up here first.
+# Generated files (the frontend build), test output and third-party assets (fonts, pictures) are left as they are.
+exclude: |
+  (?x)^(
+    benchpress_scheduler/public/frontend/.*|
+    benchpress_scheduler/www/.*\.html|
+    benchpress_scheduler/public/fonts/.*|
+    frontend/test-results/.*|
+    .*\.svg
+  )$
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        name: ruff (same rules as CI's Lint job)
+        args: [--isolated, --select, "E9,F63,F7,F82", --target-version, py314]
+        files: ^benchpress_scheduler/

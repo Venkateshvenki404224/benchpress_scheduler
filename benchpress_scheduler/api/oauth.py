@@ -75,4 +75,3 @@ def connected_app_name() -> str:
 	if len(path) != 4 or not path[3]:
 		frappe.throw(frappe._("Invalid Parameters."))
 	return path[3]
-

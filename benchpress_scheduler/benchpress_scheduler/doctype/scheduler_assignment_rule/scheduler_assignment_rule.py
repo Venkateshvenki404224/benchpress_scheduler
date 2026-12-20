@@ -220,4 +220,3 @@ def _answer_lines(value) -> list[str]:
 			seen.add(text.lower())
 			out.append(text)
 	return out
-

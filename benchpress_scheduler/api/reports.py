@@ -502,4 +502,3 @@ def set_no_show(uid: str, no_show: bool = True):
 	doc.flags.ignore_permissions = True  # hosts have read-only DocType rights (plan 2.4); `_load_booking` checked read
 	doc.save(ignore_version=False)
 	return _no_show_state(doc)
-

@@ -3,7 +3,7 @@
  "name": "Scheduler Settings",
  "module": "Benchpress Scheduler",
  "creation": "2026-12-04 09:00:00.000000",
- "modified": "2026-12-12 18:00:00.000000",
+ "modified": "2026-12-22 18:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "custom": 0,
@@ -92,6 +92,56 @@
    "description": "One origin per line, like https://www.example.com. Empty means no other site may embed the booking page."
   },
   {
+   "fieldname": "product_page_sb",
+   "fieldtype": "Section Break",
+   "label": "Product page",
+   "description": "The page signed-out visitors see at the site address when Website Settings, Home Page is \"product\"."
+  },
+  {
+   "fieldname": "demo_event_type",
+   "fieldtype": "Link",
+   "label": "\"Book a demo\" opens",
+   "options": "Scheduler Event Type",
+   "description": "Empty hides the buttons."
+  },
+  {
+   "fieldname": "landing_headline",
+   "fieldtype": "Data",
+   "label": "Headline",
+   "length": 100
+  },
+  {
+   "fieldname": "landing_intro",
+   "fieldtype": "Small Text",
+   "label": "Intro"
+  },
+  {
+   "fieldname": "landing_button_label",
+   "fieldtype": "Data",
+   "label": "Button label",
+   "length": 40
+  },
+  {
+   "fieldname": "landing_show_software",
+   "fieldtype": "Check",
+   "label": "Show the price, install and source sections",
+   "default": "1"
+  },
+  {
+   "fieldname": "demo_link_created",
+   "fieldtype": "Check",
+   "label": "Default event type was created",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "demo_link_pending",
+   "fieldtype": "Check",
+   "label": "Default event type waits for the product page",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "log_sb",
    "fieldtype": "Section Break",
    "label": "Logs"
@@ -131,6 +181,14 @@
   "privacy_policy_url",
   "consent_text",
   "embed_allowed_origins",
+  "product_page_sb",
+  "demo_event_type",
+  "landing_headline",
+  "landing_intro",
+  "landing_button_label",
+  "landing_show_software",
+  "demo_link_created",
+  "demo_link_pending",
   "log_sb",
   "bot_sb",
   "turnstile_site_key",

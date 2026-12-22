@@ -42,9 +42,13 @@ def after_accept(invitation, user, user_inserted: bool):
 		add_host(user, invitation.get("host_time_zone"))
 
 
+def get_display_name(user) -> str:
+	return plain(user.full_name or user.name.split("@")[0], 140, "Full name", required=True)
+
+
 def add_host(user, time_zone: str | None = None):
 	"""The Scheduler Host row of `user`: their full name, a free booking link made from it, and their time zone."""
-	display_name = plain(user.full_name or user.name.split("@")[0], 140, "Full name", required=True)
+	display_name = get_display_name(user)
 	zone = time_zone if known_zone(time_zone) else frappe.get_cached_doc("Scheduler Settings").default_timezone
 	return frappe.get_doc(
 		{
@@ -56,6 +60,15 @@ def add_host(user, time_zone: str | None = None):
 			"is_active": 1,
 		}
 	).insert(ignore_permissions=True)
+
+
+def add_host_with_role(user, time_zone: str | None = None):
+	"""`add_host` for someone who already has an account, with the role that lets them open Scheduler."""
+	host = add_host(user, time_zone)
+	if HOST_ROLE not in frappe.get_roles(user.name):
+		user.flags.ignore_permissions = True  # the caller may not be a System Manager (plan 8.2); only this role
+		user.add_roles(HOST_ROLE)
+	return host
 
 
 def get_free_slug(full_name: str) -> str:

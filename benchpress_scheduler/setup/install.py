@@ -28,6 +28,9 @@ def _run():
 	from benchpress_scheduler.notify.account_mail import sync_app_name
 
 	sync_app_name()  # Frappe's account email subjects read Website Settings app_name ("Frappe" on a new site)
+	from benchpress_scheduler.landing.demo_link import ensure_default_link
+
+	ensure_default_link()
 	# sync_host_starts() runs only from patches/booking_indexes.py: as an UPDATE it locks every booking host row. The
 	# composite indexes come from each DocType's on_doctype_update and the patches, not from every migrate.
 	frappe.db.commit()  # nosemgrep: install hook must persist before migrate continues
@@ -105,6 +108,7 @@ SETTINGS_DEFAULTS = {
 	"pending_expiry_hours": 48,
 	"jitsi_base_url": "https://meet.jit.si",
 	"show_powered_by": 1,
+	"landing_show_software": 1,
 }
 
 # Plan §2.2 and docs/45-design-notes.md §8. The colours come from design/brand-defaults.json (plan 40 D-18).

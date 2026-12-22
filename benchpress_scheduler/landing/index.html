@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Benchpress Scheduler: scheduling on your own server</title>
-<meta name="description" content="Self-hosted booking links and team scheduling. Try how it works in your browser: book a time, change the rules, race fifty people for one slot.">
+<title>__BRAND_NAME__: __TITLE_HEADLINE__</title>
+<meta name="description" content="__META_DESCRIPTION__">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="/assets/benchpress_scheduler/images/benchpress-scheduler.svg" type="image/svg+xml">
+<link rel="icon" href="__FAVICON__">
 <script nonce="__CSP_NONCE__">document.documentElement.classList.add('js')</script>
 <style>
 /* Hallmark · shape: explorable product page · genre: modern-minimal · theme: brand (app/DESIGN.md, Timetable, dark) · hero: split, the head beside a booking page the visitor can use · nav: edge-aligned, a wordmark, five links and one action · footer: a mast, the wordmark over one link row and a legend · signature: a booking page in the hero that books for real in the browser, time zones and all
@@ -321,15 +321,6 @@ html:not(.js) .fd + .fd { margin-top: var(--space-xl); padding-top: var(--space-
 .plan-list { list-style: none; margin: var(--space-md) 0 0; padding: var(--space-lg) 0 0; border-top: var(--rule-hair) solid var(--color-line); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-lg); }
 .plan-list li { display: flex; align-items: flex-start; gap: var(--space-sm); }
 .plan-list svg { width: 18px; height: 18px; flex: none; margin-top: var(--space-2xs); stroke: var(--color-accent-text); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.plan-calc { padding: var(--space-xl); background: var(--color-paper-3); border-left: var(--rule-hair) solid var(--color-line); display: grid; gap: var(--space-lg); align-content: start; }
-.plan-calc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
-.cmp { display: grid; gap: var(--space-md); }
-.cmp div { display: grid; gap: var(--space-3xs); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-line); }
-.cmp-label { font-size: var(--text-sm); color: var(--color-ink-2); }
-.cmp b { font-size: var(--text-3xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.cmp-us { color: var(--color-ok); }
-.cmp-note { font-size: var(--text-sm); color: var(--color-ink-2); }
-.plan-calc .src { font-size: var(--text-xs); color: var(--color-ink-3); }
 html:not(.js) .plan { grid-template-columns: minmax(0, 1fr); }
 
 /* flow lab */
@@ -574,7 +565,6 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
   .story-bar { margin-top: var(--space-md); }
   .story-stage { height: min(520px, calc(100svh - 68px - 260px)); }
   .plan { grid-template-columns: minmax(0, 1fr); }
-  .plan-calc { border-left: 0; border-top: var(--rule-hair) solid var(--color-line); }
   .feat-pane { position: static; min-height: 0; padding: var(--space-lg); }
   .feat-btn { font-size: var(--text-md); }
   .proof ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -600,7 +590,7 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
   .tabs { grid-template-columns: minmax(0, 1fr); }
   .tm-group.is-on { grid-template-columns: minmax(0, 1fr); }
   .plan-list { grid-template-columns: minmax(0, 1fr); }
-  .plan-main, .plan-calc { padding: var(--space-lg); }
+  .plan-main { padding: var(--space-lg); }
   .plan-price { font-size: var(--text-4xl); }
 }
 @media (max-width: 400px) {
@@ -618,6 +608,25 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
   .floor-cell:nth-child(odd) { opacity: 0.6; }
 }
 </style>
+<style>
+.brand { min-width: 0; overflow-wrap: anywhere; }
+.brand img { flex: none; object-fit: contain; }
+.actions .btn { max-width: 100%; min-width: 0; padding-block: var(--space-xs); white-space: normal; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.actions:not(:has(a)) { display: none; }
+.hero .actions .btn-secondary:only-child { background: var(--color-accent); color: var(--color-accent-ink); border-color: transparent; }
+.hero .actions .btn-secondary:only-child:hover { background: var(--color-accent-hover); }
+.plan { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1025px) {
+  .plan-main { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-2xl); }
+  .plan-main > * { grid-column: 1; }
+  .plan-main > .plan-list { grid-column: 2; grid-row: 1 / span 3; align-content: center; margin: 0; padding: 0 0 0 var(--space-2xl); border-top: 0; border-left: var(--rule-hair) solid var(--color-line); }
+}
+</style>
+<!--demo--><style>
+/* room for the floating button, so it never covers the footer or a focused link */
+html { scroll-padding-bottom: 80px; }
+.foot { padding-bottom: 96px; }
+</style><!--/demo-->
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -625,7 +634,7 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="Benchpress Scheduler, top of page"><img src="/assets/benchpress_scheduler/images/benchpress-scheduler.svg" alt="" width="28" height="28">Benchpress Scheduler</a>
+    <a class="brand" href="#top" aria-label="__BRAND_NAME__, top of page"><img src="__BRAND_LOGO__" alt="" width="28" height="28">__BRAND_NAME__</a>
     <nav aria-label="Page" class="nav-page">
       <button class="menu-btn js-only" type="button" aria-expanded="false" aria-controls="nav-links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
       <ul class="nav-links" id="nav-links">
@@ -633,11 +642,11 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
         <li><a href="#story">How it works</a></li>
         <li><a href="#rules">Availability</a></li>
         <li><a href="#teams">Teams</a></li>
-        <li><a href="#pricing">Pricing</a></li>
+        <!--software--><li><a href="#pricing">Pricing</a></li><!--/software-->
         <li><a href="/login">Sign in</a></li>
       </ul>
     </nav>
-    <a class="btn btn-primary" href="/book/h/demo-host1/intro-call">Book a demo</a>
+    <!--demo--><a class="btn btn-primary" href="__DEMO_URL__" data-benchpress-popup data-url="__DEMO_EMBED_URL__" data-title="__DEMO_LABEL__">__DEMO_LABEL__</a><!--/demo-->
   </div>
 </header>
 
@@ -647,14 +656,14 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
     <div class="floor" aria-hidden="true"><div class="floor-plane"><span class="floor-cell" style="left:1360px;top:1600px;--d:0.0s"></span><span class="floor-cell" style="left:1680px;top:1760px;--d:1.4s"></span><span class="floor-cell" style="left:2080px;top:1520px;--d:2.8s"></span><span class="floor-cell" style="left:1520px;top:1920px;--d:4.2s"></span><span class="floor-cell" style="left:2320px;top:1840px;--d:5.6s"></span><span class="floor-cell" style="left:1200px;top:1760px;--d:3.5s"></span><span class="floor-cell" style="left:1920px;top:2000px;--d:0.7s"></span><span class="floor-cell" style="left:2480px;top:1600px;--d:2.1s"></span><span class="floor-cell" style="left:1760px;top:1440px;--d:4.9s"></span><span class="floor-cell" style="left:2160px;top:2000px;--d:6.3s"></span><span class="floor-cell" style="left:1040px;top:2000px;--d:1.9s"></span><span class="floor-cell" style="left:2640px;top:1920px;--d:3.1s"></span></div></div>
     <div class="wrap">
       <div class="hero-copy">
-        <h1 id="hero-title">Scheduling on your own server.</h1>
-        <p>Booking links and team scheduling. Every booking stays in your database.</p>
+        <h1 id="hero-title">__HEADLINE__</h1>
+        <p>__INTRO__</p>
         <div class="actions">
-          <a class="btn btn-primary" href="/book/h/demo-host1/intro-call">Book a demo</a>
+          <!--demo--><a class="btn btn-primary" href="__DEMO_URL__" data-benchpress-popup data-url="__DEMO_EMBED_URL__" data-title="__DEMO_LABEL__">__DEMO_LABEL__</a><!--/demo-->
           <a class="btn btn-secondary" href="#story">See how it works</a>
         </div>
         <p class="fine">Open source. Self-hosted.</p>
-        <a class="powered" href="https://benchpress.cloud"><span>Powered by</span><img src="/assets/benchpress_scheduler/landing/benchpress.webp" width="108" height="28" alt="Benchpress"></a>
+        <!--powered--><a class="powered" href="https://benchpress.cloud"><span>Powered by</span><img src="/assets/benchpress_scheduler/landing/benchpress.webp" width="108" height="28" alt="Benchpress"></a><!--/powered-->
       </div>
 
       <figure class="replay">
@@ -756,7 +765,7 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
         <h2 id="features-title">Everything, in every install.</h2>
       </div>
       <div class="ftabs reveal" role="tablist" aria-label="Features by who uses them"><button class="ftab" role="tab" id="ftab-inv" aria-controls="fpanel-inv" aria-selected="true">Invitees</button><button class="ftab" role="tab" id="ftab-host" aria-controls="fpanel-host" aria-selected="false" tabindex="-1">Hosts</button><button class="ftab" role="tab" id="ftab-team" aria-controls="fpanel-team" aria-selected="false" tabindex="-1">Teams and admins</button><button class="ftab" role="tab" id="ftab-it" aria-controls="fpanel-it" aria-selected="false" tabindex="-1">IT and developers</button></div>
-      <div class="fpanels reveal"><div class="fpanel is-on" role="tabpanel" id="fpanel-inv" aria-labelledby="ftab-inv"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-inv-0" aria-pressed="true">Book without an account</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-1" aria-pressed="false">Their own time zone</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-2" aria-pressed="false">Change or cancel by email</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-3" aria-pressed="false">Prefilled links</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-4" aria-pressed="false">Book on your website</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-inv-0"><h3>Book without an account</h3><p>Pick a day and a time, give a name and an email, and confirm. That is all.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#top">Try it on this page</a></div></div><div class="fd" id="f-inv-1"><h3>Their own time zone</h3><p>Times show in the invitee’s time zone, found for them. They can change it, and pick 12 or 24 hour time.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#top">Try it on this page</a></div></div><div class="fd" id="f-inv-2"><h3>Change or cancel by email</h3><p>Every email has links to reschedule or cancel. The invitee does not sign in.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-inv-3"><h3>Prefilled links</h3><p>Put the name and email in the link. The form is then filled in, and booking takes three taps.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-inv-4"><h3>Book on your website</h3><p>Show the booking page inline, as a pop-up or as a floating button. It works with a keyboard.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div><div class="fpanel" role="tabpanel" id="fpanel-host" aria-labelledby="ftab-host"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-host-0" aria-pressed="true">Four kinds of meeting</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-1" aria-pressed="false">Rules for each meeting</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-2" aria-pressed="false">Questions and requests</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-3" aria-pressed="false">Hours and days off</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-4" aria-pressed="false">All bookings in one list</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-5" aria-pressed="false">An app on your phone</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-host-0"><h3>Four kinds of meeting</h3><p>One-on-one, group with seats, round robin and collective. Start from a template.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#teams">Try it on this page</a></div></div><div class="fd" id="f-host-1"><h3>Rules for each meeting</h3><p>Buffers, minimum notice, a booking window, and limits per day and per week.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#rules">Try it on this page</a></div></div><div class="fd" id="f-host-2"><h3>Questions and requests</h3><p>Ask your own questions. Or ask invitees to request a time, and accept it first.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-host-3"><h3>Hours and days off</h3><p>Weekly hours, split shifts, date overrides and more than one schedule. Time zones and summer time are handled.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#tour">Try it on this page</a></div></div><div class="fd" id="f-host-4"><h3>All bookings in one list</h3><p>Upcoming, pending, past and cancelled. Reschedule, cancel or decline from a side sheet.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-host-5"><h3>An app on your phone</h3><p>Install the host app on a phone or a desktop. Light and dark.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div><div class="fpanel" role="tabpanel" id="fpanel-team" aria-labelledby="ftab-team"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-team-0" aria-pressed="true">Team meetings</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-1" aria-pressed="false">Assignment rules</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-2" aria-pressed="false">Reports</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-3" aria-pressed="false">People</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-4" aria-pressed="false">Your brand everywhere</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-5" aria-pressed="false">Set-up checklist</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-team-0"><h3>Team meetings</h3><p>Round robin and collective event types for a team, with team managers.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#teams">Try it on this page</a></div></div><div class="fd" id="f-team-1"><h3>Assignment rules</h3><p>Route a booking by event type, the invitee’s answer or the day. Round robin or load balancing.</p><div class="fd-foot"><span class="tag tag-soon">Coming in Phase 1</span><a class="feat-try" href="#teams">Try it on this page</a></div></div><div class="fd" id="f-team-2"><h3>Reports</h3><p>Bookings over time, busiest hours, by host and by event type. Export to CSV.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#tour">Try it on this page</a></div></div><div class="fd" id="f-team-3"><h3>People</h3><p>Invite hosts, send the invite again, or switch a person off.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-team-4"><h3>Your brand everywhere</h3><p>Name, logo, dark logo, favicon, colour and email footer. No upsell to remove our name.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#brand">Try it on this page</a></div></div><div class="fd" id="f-team-5"><h3>Set-up checklist</h3><p>The admin dashboard lists the five set-up steps in order. Hosts see what they wait for.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div><div class="fpanel" role="tabpanel" id="fpanel-it" aria-labelledby="ftab-it"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-it-0" aria-pressed="true">Runs on your own server</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-1" aria-pressed="false">Signed webhooks</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-2" aria-pressed="false">Google Calendar</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-3" aria-pressed="false">Jitsi with no set-up</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-4" aria-pressed="false">No third-party requests</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-5" aria-pressed="false">Open source</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-it-0"><h3>Runs on your own server</h3><p>Install it on a Frappe v16 site. Bookings stay in your own database, next to your other data.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#install">Try it on this page</a></div></div><div class="fd" id="f-it-1"><h3>Signed webhooks</h3><p>A signed request on every booking, change and cancellation. Retries and a delivery log.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#flow">Try it on this page</a></div></div><div class="fd" id="f-it-2"><h3>Google Calendar</h3><p>Google Calendar, Meet and Gmail. We do the first connection with you.</p><div class="fd-foot"><span class="tag tag-calc">Set-up assisted</span><a class="feat-try" href="#flow">Try it on this page</a></div></div><div class="fd" id="f-it-3"><h3>Jitsi with no set-up</h3><p>Each booking gets its own Jitsi video link. No keys needed.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#flow">Try it on this page</a></div></div><div class="fd" id="f-it-4"><h3>No third-party requests</h3><p>Fonts and icons come from your server. The booking page calls no other domain, unless you turn on the optional captcha.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-it-5"><h3>Open source</h3><p>GNU AGPL v3. Read the code, change it and run it yourself.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div></div>
+      <div class="fpanels reveal"><div class="fpanel is-on" role="tabpanel" id="fpanel-inv" aria-labelledby="ftab-inv"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-inv-0" aria-pressed="true">Book without an account</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-1" aria-pressed="false">Their own time zone</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-2" aria-pressed="false">Change or cancel by email</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-3" aria-pressed="false">Prefilled links</button></li><li><button type="button" class="feat-btn" aria-controls="f-inv-4" aria-pressed="false">Book on your website</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-inv-0"><h3>Book without an account</h3><p>Pick a day and a time, give a name and an email, and confirm. That is all.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#top">Try it on this page</a></div></div><div class="fd" id="f-inv-1"><h3>Their own time zone</h3><p>Times show in the invitee’s time zone, found for them. They can change it, and pick 12 or 24 hour time.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#top">Try it on this page</a></div></div><div class="fd" id="f-inv-2"><h3>Change or cancel by email</h3><p>Every email has links to reschedule or cancel. The invitee does not sign in.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-inv-3"><h3>Prefilled links</h3><p>Put the name and email in the link. The form is then filled in, and booking takes three taps.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-inv-4"><h3>Book on your website</h3><p>Show the booking page inline, as a pop-up or as a floating button. It works with a keyboard.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div><div class="fpanel" role="tabpanel" id="fpanel-host" aria-labelledby="ftab-host"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-host-0" aria-pressed="true">Four kinds of meeting</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-1" aria-pressed="false">Rules for each meeting</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-2" aria-pressed="false">Questions and requests</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-3" aria-pressed="false">Hours and days off</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-4" aria-pressed="false">All bookings in one list</button></li><li><button type="button" class="feat-btn" aria-controls="f-host-5" aria-pressed="false">An app on your phone</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-host-0"><h3>Four kinds of meeting</h3><p>One-on-one, group with seats, round robin and collective. Start from a template.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#teams">Try it on this page</a></div></div><div class="fd" id="f-host-1"><h3>Rules for each meeting</h3><p>Buffers, minimum notice, a booking window, and limits per day and per week.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#rules">Try it on this page</a></div></div><div class="fd" id="f-host-2"><h3>Questions and requests</h3><p>Ask your own questions. Or ask invitees to request a time, and accept it first.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-host-3"><h3>Hours and days off</h3><p>Weekly hours, split shifts, date overrides and more than one schedule. Time zones and summer time are handled.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#tour">Try it on this page</a></div></div><div class="fd" id="f-host-4"><h3>All bookings in one list</h3><p>Upcoming, pending, past and cancelled. Reschedule, cancel or decline from a side sheet.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-host-5"><h3>An app on your phone</h3><p>Install the host app on a phone or a desktop. Light and dark.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div><div class="fpanel" role="tabpanel" id="fpanel-team" aria-labelledby="ftab-team"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-team-0" aria-pressed="true">Team meetings</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-1" aria-pressed="false">Assignment rules</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-2" aria-pressed="false">Reports</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-3" aria-pressed="false">People</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-4" aria-pressed="false">Your brand everywhere</button></li><li><button type="button" class="feat-btn" aria-controls="f-team-5" aria-pressed="false">Set-up checklist</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-team-0"><h3>Team meetings</h3><p>Round robin and collective event types for a team, with team managers.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#teams">Try it on this page</a></div></div><div class="fd" id="f-team-1"><h3>Assignment rules</h3><p>Route a booking by event type, the invitee’s answer or the day. Round robin or load balancing.</p><div class="fd-foot"><span class="tag tag-soon">Coming in Phase 1</span><a class="feat-try" href="#teams">Try it on this page</a></div></div><div class="fd" id="f-team-2"><h3>Reports</h3><p>Bookings over time, busiest hours, by host and by event type. Export to CSV.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#tour">Try it on this page</a></div></div><div class="fd" id="f-team-3"><h3>People</h3><p>Invite hosts, send the invite again, or switch a person off.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-team-4"><h3>Your brand everywhere</h3><p>Name, logo, dark logo, favicon, colour and email footer. No upsell to remove our name.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#brand">Try it on this page</a></div></div><div class="fd" id="f-team-5"><h3>Set-up checklist</h3><p>The admin dashboard lists the five set-up steps in order. Hosts see what they wait for.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div><div class="fpanel" role="tabpanel" id="fpanel-it" aria-labelledby="ftab-it"><ul class="feat-list js-only"><li><button type="button" class="feat-btn" aria-controls="f-it-0" aria-pressed="true">Runs on your own server</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-1" aria-pressed="false">Signed webhooks</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-2" aria-pressed="false">Google Calendar</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-3" aria-pressed="false">Jitsi with no set-up</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-4" aria-pressed="false">No third-party requests</button></li><li><button type="button" class="feat-btn" aria-controls="f-it-5" aria-pressed="false">Open source</button></li></ul><div class="feat-pane" aria-live="polite"><div class="fd is-on" id="f-it-0"><h3>Runs on your own server</h3><p>Install it on a Frappe v16 site. Bookings stay in your own database, next to your other data.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><!--software--><a class="feat-try" href="#install">Try it on this page</a><!--/software--></div></div><div class="fd" id="f-it-1"><h3>Signed webhooks</h3><p>A signed request on every booking, change and cancellation. Retries and a delivery log.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#flow">Try it on this page</a></div></div><div class="fd" id="f-it-2"><h3>Google Calendar</h3><p>Google Calendar, Meet and Gmail. We do the first connection with you.</p><div class="fd-foot"><span class="tag tag-calc">Set-up assisted</span><a class="feat-try" href="#flow">Try it on this page</a></div></div><div class="fd" id="f-it-3"><h3>Jitsi with no set-up</h3><p>Each booking gets its own Jitsi video link. No keys needed.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span><a class="feat-try" href="#flow">Try it on this page</a></div></div><div class="fd" id="f-it-4"><h3>No third-party requests</h3><p>Fonts and icons come from your server. The booking page calls no other domain, unless you turn on the optional captcha.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div><div class="fd" id="f-it-5"><h3>Open source</h3><p>GNU AGPL v3. Read the code, change it and run it yourself.</p><div class="fd-foot"><span class="tag tag-real">Shipped</span></div></div></div></div></div>
     </div>
   </section>
 
@@ -984,7 +993,7 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
     </div>
   </section>
 
-  <!-- pricing: one plan -->
+  <!--software--><!-- pricing: one plan -->
   <section class="section" id="pricing" aria-labelledby="pricing-title">
     <div class="wrap">
       <div class="reveal">
@@ -999,15 +1008,6 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
             <a class="btn btn-secondary" href="https://github.com/Venkateshvenki404224/benchpress_scheduler">Source on GitHub</a>
           </div>
           <ul class="plan-list"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Every feature included</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No limit on users or teams</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Your brand everywhere</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Your data on your server</li></ul>
-        </div>
-        <div class="plan-calc js-only">
-          <div class="plan-calc-head"><span class="panel-title">What your team pays</span><span class="tag tag-calc">Live calculation</span></div>
-          <label class="ctl"><span class="ctl-top">Team size <output id="o-seats-n">25</output></span><input type="range" id="r-seats-n" min="1" max="500" value="25"></label>
-          <div class="cmp">
-            <div><span class="cmp-label">Benchpress Scheduler</span><b class="cmp-us">$0</b><span class="cmp-note">any team size</span></div>
-            <div><span class="cmp-label">Per-seat tool, $16 a seat a month</span><b class="cmp-them" id="cmp-them">$4,800</b><span class="cmp-note">a year</span></div>
-          </div>
-          <p class="src">Calendly Teams list price, billed yearly, calendly.com/pricing, 12 Dec 2026. You pay for your own server.</p>
         </div>
       </div>
     </div>
@@ -1030,13 +1030,13 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
     </div>
   </section>
 
-  <section class="closing" aria-labelledby="closing-title">
+  <!--/software--><section class="closing" aria-labelledby="closing-title">
     <div class="wrap reveal">
       <h2 id="closing-title">Your booking page, on your own site.</h2>
-      <p>See it with your own team’s hours in a short call.</p>
+      <!--demo--><p>See it with your own team’s hours in a short call.</p><!--/demo-->
       <div class="actions">
-        <a class="btn btn-primary" href="/book/h/demo-host1/intro-call">Book a demo</a>
-        <a class="btn btn-secondary" href="https://github.com/Venkateshvenki404224/benchpress_scheduler">Source on GitHub</a>
+        <!--demo--><a class="btn btn-primary" href="__DEMO_URL__" data-benchpress-popup data-url="__DEMO_EMBED_URL__" data-title="__DEMO_LABEL__">__DEMO_LABEL__</a><!--/demo-->
+        <!--software--><a class="btn btn-secondary" href="https://github.com/Venkateshvenki404224/benchpress_scheduler">Source on GitHub</a><!--/software-->
       </div>
     </div>
   </section>
@@ -1045,8 +1045,8 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
 <footer class="foot">
   <div class="wrap">
     <div class="foot-top">
-      <a class="brand" href="#top"><img src="/assets/benchpress_scheduler/images/benchpress-scheduler.svg" alt="" width="36" height="36">Benchpress Scheduler</a>
-      <a class="powered" href="https://benchpress.cloud"><span>Powered by</span><img src="/assets/benchpress_scheduler/landing/benchpress.webp" width="124" height="32" alt="Benchpress"></a>
+      <a class="brand" href="#top"><img src="__BRAND_LOGO__" alt="" width="36" height="36">__BRAND_NAME__</a>
+      <!--powered--><a class="powered" href="https://benchpress.cloud"><span>Powered by</span><img src="/assets/benchpress_scheduler/landing/benchpress.webp" width="124" height="32" alt="Benchpress"></a><!--/powered-->
     </div>
     <nav class="foot-row" aria-label="Footer">
       <a href="https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki">User guide</a>
@@ -1061,7 +1061,7 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
       <div><span class="tag tag-sim">Simulation</span>A model in your browser. Nothing is sent.</div>
     </div>
     <div class="foot-fine">
-      <p>Powered by Benchpress. Free software under the GNU AGPL v3.</p>
+      <p><!--powered-->Powered by Benchpress. <!--/powered-->Free software under the GNU AGPL v3.</p>
     </div>
   </div>
 </footer>
@@ -1496,14 +1496,6 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
     sec.addEventListener('focusin', () => stop(true)); sec.addEventListener('focusout', () => stop(false));
   })();
 
-  /* ---------- pricing calculator ---------- */
-  (function pricing() {
-    const r = $('#r-seats-n'); if (!r) return;
-    const fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-    const run = () => { const n = +r.value; $('#o-seats-n').textContent = String(n); $('#cmp-them').textContent = fmt.format(n * 16 * 12); };
-    r.addEventListener('input', run); run();
-  })();
-
   /* ---------- story: one booking in 3D (three.js r159, loaded on demand) ---------- */
   (function story() {
     const sec = $('#story'); if (!sec) return;
@@ -1781,5 +1773,7 @@ html.is-paused .caret, html.is-paused .tab .bar { animation-play-state: paused; 
   })();
 })();
 </script>
+<!--demo--><div data-benchpress-floating data-url="__DEMO_EMBED_URL__" data-label="__DEMO_LABEL__" data-title="__DEMO_LABEL__" data-color="#067764"></div>
+<script async src="/assets/benchpress_scheduler/embed.js"></script><!--/demo-->
 </body>
 </html>

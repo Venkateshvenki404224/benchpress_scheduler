@@ -30,6 +30,7 @@ after_install = [
 ]
 after_migrate = "benchpress_scheduler.setup.install.after_migrate"
 after_uninstall = "benchpress_scheduler.setup.install.after_uninstall"
+before_tests = "benchpress_scheduler.tests.setup.before_tests"
 
 # Routes served by the SPA shells (www pages arrive with T-07).
 website_route_rules = [
@@ -89,7 +90,10 @@ doc_events = {
 		"on_update": "benchpress_scheduler.notify.delivery.on_email_account_change",
 	},
 	# without it Frappe's home page check clears home_page = product on the save that turns the page on
-	"Website Settings": {"before_validate": "benchpress_scheduler.landing.allow_home_page"},
+	"Website Settings": {
+		"before_validate": "benchpress_scheduler.landing.allow_home_page",
+		"on_update": "benchpress_scheduler.landing.demo_link.on_website_settings_update",
+	},
 	# Settings › Profile saves the person's own User through frappe.client; before Frappe's validate clears new_password
 	"User": {
 		"before_validate": "benchpress_scheduler.user_account.check_own_account",
@@ -104,7 +108,11 @@ doc_events = {
 	"LDAP Settings": {"validate": "benchpress_scheduler.sign_in_guard.check_ldap_settings"},
 	"Scheduler Booking": _REPORTS_CHANGED,
 	"Scheduler Event Type": _REPORTS_CHANGED,
-	"Scheduler Host": {**_REACH_CHANGED, "on_trash": [*_REACH_CHANGED["on_trash"], _HOST_REMOVED]},
+	"Scheduler Host": {
+		**_REACH_CHANGED,
+		"after_insert": "benchpress_scheduler.landing.demo_link.on_host_insert",
+		"on_trash": [*_REACH_CHANGED["on_trash"], _HOST_REMOVED],
+	},
 	"Scheduler Team": _REACH_CHANGED,
 }
 

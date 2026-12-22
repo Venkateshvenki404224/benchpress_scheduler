@@ -325,16 +325,16 @@ const linkNote = computed(() => {
     return next_owner?.has_hours
       ? __('This event type is off, so the button is hidden. Turn it on, and visitors can book {0}. Their name, photo and free times become public.', [owner])
       : __('The button is hidden. {0} adds weekly hours under Availability, then you turn this event type on.', [owner])
+  if (!page_on && !next_owner && (state === 'pending' || state === 'missing'))
+    return __('No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.')
   if (state === 'pending' && next_owner && !next_owner.has_hours && !next_owner.gets_hours)
     return __('{0} has no weekly hours, so the page will have no button. They add hours under Availability, or you choose another event type.', [next_owner.display_name])
   if (state === 'pending') return __('Ready. It turns on when the product page is turned on.')
   if (state === 'none') return __('The product page shows no "Book a demo" button.')
-  if (state === 'missing') {
-    if (page_on) return __('No one takes bookings yet. Make yourself a host in Settings or invite someone, and the link is created.')
-    return next_owner
-      ? __('The link is created when the product page is turned on.')
-      : __('No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.')
-  }
+  if (state === 'missing')
+    return page_on
+      ? __('No one takes bookings yet. Make yourself a host in Settings or invite someone, and the link is created.')
+      : __('The link is created when the product page is turned on.')
   return page_on
     ? __('Visitors book "{0}" with {1}.', [title, owner])
     : __('The product page is off. Visitors will book "{0}" with {1} when it is on.', [title, owner])

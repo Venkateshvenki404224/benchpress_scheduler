@@ -49,6 +49,7 @@ SPEC = [
 	("admin", "list_hosts", ("GET",), "A", "", {}),
 	("admin", "make_me_host", ("POST",), "A", "", {}),
 	("admin", "get_health", ("GET",), "A", "", {}),
+	("admin", "get_landing_link_status", ("GET",), "A", "", {}),
 	# T-06 (UI redesign, plan 40 §3.2): invite states, computed for real from T-19 (tests/test_invite_states.py); a resend
 	# is Frappe's resend_invitation, limited by invites.resend_invitation
 	("admin", "list_invite_states", ("GET",), "A", "", {}),

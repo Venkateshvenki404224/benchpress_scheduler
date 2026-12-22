@@ -255,14 +255,15 @@ class TestAuthPages(IntegrationTestCase):
 		nonce = frappe.local.sched_csp_nonce
 		self.assertTrue(nonce)
 		self.assertNotIn(landing.NONCE_MARK, html)
-		tags = re.findall(r"<script\b[^>]*>", html)
-		self.assertEqual(len(tags), 2)
-		for tag in tags:
+		inline = re.findall(r"<script\b(?![^>]*\bsrc=)[^>]*>", html)
+		self.assertEqual(len(inline), 2)
+		for tag in inline:
 			self.assertIn(f'nonce="{nonce}"', tag)
 		self.assertNotIn("benchpress.example.com", html)
 		self.assertNotRegex(html, r"""(?<=["'(])assets/""")  # every asset path is absolute
 		self.assertIn('href="/login"', html)
-		self.assertIn('href="/book/h/demo-host1/intro-call"', html)
+		self.assertNotIn("demo-host1", html)  # the demo link: test_landing_demo_link.py
+		self.assertNotIn("scheduler.benchpress.cloud", html)
 		self.assertIn("github.com", html)
 		for ref in set(re.findall(r"/assets/benchpress_scheduler/([\w./-]+\.(?:svg|webp|js|woff2))", html)):
 			self.assertTrue(os.path.isfile(os.path.join(PKG, "public", ref)), ref)

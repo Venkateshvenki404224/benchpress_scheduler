@@ -14,8 +14,8 @@ Rules, first match wins, matched on whole path segments (so ``/schedulerx`` and 
   ``X-Frame-Options: DENY`` + ``frame-ancestors 'none'``.
 * ``/book/r*`` (the manage page that carries a token fragment): the same, plus no-store,
   no-referrer and noindex.
-* ``/book/e/*``: the only page other sites may frame. ``frame-ancestors`` lists the allowed origins;
-  with none set it is ``'self'`` (SEC-08: an admin must add a site before it can embed); noindex.
+* ``/book/e/*``: the only page other sites may frame. ``frame-ancestors`` is ``'self'``
+  and the allowed origins (SEC-08: an admin must add another site before it can embed); noindex.
 * every other ``/book/*``: deny; noindex too when the path is the event page of a secret event type.
 * everything else (Frappe's own pages such as ``/update-password``, files, other APIs): same origin only,
   ``X-Frame-Options: SAMEORIGIN`` + ``frame-ancestors 'self'`` (Desk frames its own print previews).
@@ -148,17 +148,14 @@ def _harden(response, request):
 
 
 def embed_ancestors() -> str:
-	"""``frame-ancestors`` value for the embed: the configured origins, ``'self'`` when none are set (SEC-08),
-	``'none'`` when origins are set but none is usable."""
+	"""``frame-ancestors`` value for the embed: always ``'self'`` (the product page opens the booking page in a popup),
+	then the configured origins that are usable. ``'none'`` when the settings cannot be read."""
 	try:
 		raw = frappe.get_cached_doc("Scheduler Settings").get("embed_allowed_origins") or ""
 	except Exception:
 		return "'none'"
 	configured = [line.strip().rstrip("/") for line in raw.splitlines() if line.strip()]
-	if not configured:
-		return SAME_ORIGIN_ANCESTORS
-	good = [o for o in configured if _ORIGIN_RE.match(o)]
-	return " ".join(good) if good else "'none'"
+	return " ".join([SAME_ORIGIN_ANCESTORS, *(origin for origin in configured if _ORIGIN_RE.match(origin))])
 
 
 def route_key_for(path: str) -> str | None:

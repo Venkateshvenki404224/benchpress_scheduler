@@ -39,9 +39,11 @@ import { settingsGroups } from '@/lib/settings'
 
 const SETTINGS = { jitsi_base_url: 'https://meet.jit.si', pending_expiry_hours: 48, turnstile_site_key: '0x4FAKE', turnstile_secret_key: '**********' }
 const WEBSITE = { disable_signup: 1, home_page: '' }
+const LINK = { page_on: false, state: 'none', title: '', owner: '', path: '', next_owner: null }
 const ARJUN = { name: 'arjun@example.com', full_name: 'Arjun Rao', email: 'arjun@example.com', last_login: '2026-12-01 10:00:00' }
 
-function answer({ users = [ARJUN] as any[], website = WEBSITE as any, mayChangeWebsite = true, existing = {} as any } = {}) {
+function answer({ users = [ARJUN] as any[], website = WEBSITE as any, mayChangeWebsite = true, existing = {} as any, link = LINK as any, emailReady = true } = {}) {
+  get.mockImplementation((name: string) => Promise.resolve(name === 'admin.get_landing_link_status' ? link : { email_ready: emailReady }))
   getDoc.mockImplementation((doctype: string) => Promise.resolve(doctype === 'Website Settings' ? website : SETTINGS))
   list.mockImplementation((doctype: string) => Promise.resolve(doctype === 'User' ? users : []))
   method.mockImplementation((url: string) =>
@@ -98,7 +100,6 @@ describe('Settings > System', () => {
     answer()
     const wrapper = await show()
     expect(wrapper.get('[data-testid=admins-list]').text()).toContain('Arjun Rao')
-    get.mockResolvedValueOnce({ email_ready: true })
     const answered = method.getMockImplementation()!
     method.mockImplementation((url: string, params: unknown) =>
       url === 'frappe.core.api.user_invitation.invite_by_email' ? Promise.resolve({ invited_emails: ['nina@example.com'] }) : answered(url, params),
@@ -125,9 +126,8 @@ describe('Settings > System', () => {
   })
 
   it('invites no one while outgoing email is not set up', async () => {
-    answer()
+    answer({ emailReady: false })
     const wrapper = await show()
-    get.mockResolvedValueOnce({ email_ready: false })
     await wrapper.get('[data-testid=admin-add-email]').setValue('nina@example.com')
     await wrapper.get('[data-testid=admin-add-name]').setValue('Nina Park')
     await wrapper.get('[data-testid=admin-add-form]').trigger('submit')
@@ -175,6 +175,54 @@ describe('Settings > System: the site address', () => {
     expect(wrapper.get('[data-testid=sw-product]').attributes('aria-checked')).toBe('true')
     expect(wrapper.get('[data-testid=switch-saved]').text()).toBe('Saved')
     expect((wrapper.get('[data-testid=f-turnstile-site]').element as HTMLInputElement).value).toBe('0x4FAKE')
+  })
+
+  const SAM = { display_name: 'Sam Rivera', has_hours: false, gets_hours: true }
+  const PENDING = { state: 'pending', title: 'Book a demo', owner: 'Sam Rivera' }
+  const CHOSEN = { title: 'Product tour', owner: 'Alex Morgan', path: '/book/h/alex/tour' }
+  it.each([
+    ['someone who would be made a host', { state: 'missing', next_owner: SAM }, 'When you turn this on, Sam Rivera takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.'],
+    ['a waiting link whose host has no hours', { ...PENDING, next_owner: SAM }, 'When you turn this on, Sam Rivera takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.'],
+    ['a waiting link whose host has hours', { ...PENDING, next_owner: { ...SAM, has_hours: true, gets_hours: false } }, 'When you turn this on, visitors can book Sam Rivera during their weekly hours. Their name, photo and free times become public.'],
+    ['a waiting link whose host has an empty schedule', { ...PENDING, next_owner: { ...SAM, gets_hours: false } }, 'Sam Rivera has no weekly hours, so the page will have no "Book a demo" button. They add hours under Availability.'],
+    ['another event type', { ...CHOSEN, state: 'working' }, 'When you turn this on, visitors can book "Product tour" with Alex Morgan.'],
+    ['None', { state: 'none' }, 'The page will have no "Book a demo" button.'],
+    ['an event type that is off', { ...CHOSEN, state: 'off' }, 'The page will have no "Book a demo" button.'],
+    ['nobody available', { state: 'missing' }, 'No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.'],
+  ])('says what turning the page on does before the switch is used: %s', async (_case, link, text) => {
+    answer({ link: { ...LINK, ...link } })
+    const wrapper = await show()
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe(text)
+    expect(setDoc).not.toHaveBeenCalled()
+  })
+
+  it('while the page is on, says what the button books or links to where it is chosen', async () => {
+    const website = { ...WEBSITE, home_page: 'product' }
+    answer({ website, link: { ...LINK, ...CHOSEN, page_on: true, state: 'working' } })
+    let wrapper = await show()
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('Visitors book "Product tour" with Alex Morgan.')
+    expect(wrapper.find('[data-testid=product-link-choose]').exists()).toBe(false)
+    answer({ website, link: { ...LINK, page_on: true } })
+    wrapper = await show()
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toContain('No "Book a demo" button yet. Choose an event type in Workspace.')
+    expect(wrapper.find('[data-testid=product-link-choose]').exists()).toBe(true)
+  })
+
+  it('reads the status again after the switch is used, and says so when it cannot be read', async () => {
+    answer({ link: { ...LINK, state: 'missing', next_owner: SAM } })
+    const wrapper = await show()
+    expect(wrapper.get('[data-testid=access-panel]').text()).toContain('with a Sign in link and a "Book a demo" button.')
+    get.mockResolvedValueOnce({ ...LINK, ...PENDING, page_on: true, state: 'working' })
+    setDoc.mockResolvedValueOnce({ ...WEBSITE, home_page: 'product' })
+    await wrapper.get('[data-testid=sw-product]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('Visitors book "Book a demo" with Sam Rivera.')
+    get.mockRejectedValueOnce(new Error('offline'))
+    setDoc.mockResolvedValueOnce(WEBSITE)
+    await wrapper.get('[data-testid=sw-product]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid=switch-saved]').text()).toBe('Saved')
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('The link status did not load. Reload the page to try again.')
   })
 
   it('without permission to change Website Settings: no switches and no Website Settings read, only who can', async () => {

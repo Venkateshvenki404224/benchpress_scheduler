@@ -26,6 +26,12 @@ WHOLE_NUMBERS = (
 	("default_window_days", 1, 730, "Default booking window", 30),
 	("pending_expiry_hours", 1, 720, "Request expiry", 48),
 )
+# fieldname, longest, label
+PRODUCT_PAGE_TEXTS = (
+	("landing_headline", 100, "Headline"),
+	("landing_intro", 300, "Intro"),
+	("landing_button_label", 40, "Button label"),
+)
 
 
 class SettingsError(frappe.ValidationError):
@@ -59,6 +65,10 @@ class SchedulerSettings(Document):
 		errors.run("turnstile_site_key", self.check_turnstile_site_key)
 		errors.run("turnstile_secret_key", self.check_turnstile_secret_key)
 		self.check_turnstile_pair(errors)
+		errors.run("demo_event_type", self.check_demo_event_type)
+		for fieldname, max_length, label in PRODUCT_PAGE_TEXTS:
+			errors.run(fieldname, self.check_product_page_text, fieldname, max_length, label)
+		self.landing_show_software = 1 if self.landing_show_software else 0
 		return errors
 
 	def check_default_timezone(self):
@@ -121,3 +131,17 @@ class SchedulerSettings(Document):
 			errors.add("turnstile_secret_key", _("Enter the secret key too. The bot check needs both keys."))
 		elif self.turnstile_secret_key and not self.turnstile_site_key:
 			errors.add("turnstile_site_key", _("Enter the site key too. The bot check needs both keys."))
+
+	def check_demo_event_type(self):
+		"""Asked only when it changes, so an event type turned off later never blocks saving the other settings."""
+		before = self.get_doc_before_save()
+		if (self.demo_event_type or "") == ((before and before.demo_event_type) or ""):
+			return
+		if self.demo_event_type and not frappe.db.get_value("Scheduler Event Type", self.demo_event_type, "is_active"):
+			bad(_("This event type is off. Turn it on or choose another."))
+		# an admin has chosen: the default event type is neither turned on nor created after this
+		self.demo_link_pending = 0
+		self.demo_link_created = 1
+
+	def check_product_page_text(self, fieldname, max_length, label):
+		self.set(fieldname, plain(self.get(fieldname), max_length, label))

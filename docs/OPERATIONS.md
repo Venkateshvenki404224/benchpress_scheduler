@@ -17,11 +17,53 @@ Replace `your-site.example.com` with the site's name and `https://book.example.c
 | 6 | **The proxy is set up.** https, `X-Forwarded-For` overwritten (not appended), `X-Forwarded-Proto` passed, gzip or brotli for JS, CSS and SVG, and a long cache time for `/assets` (file names carry a hash). | See "Proxy and client IP" and "Security headers" below. |
 | 7 | **Developer and test switches are off.** | `developer_mode` 0, `allow_tests` not set, `scheduler_allow_demo`, `scheduler_demo_mode` and `scheduler_allow_local_webhooks` not set, `mute_emails` not set (loading demo data turns it on for the whole site). Check with `bench show-config`. |
 | 8 | **The first admin exists.** | Add one person in **Settings › System › Scheduler admins** (System Managers only). They sign in at `/login` and land on `/scheduler`. The workspace time zone starts as the site's time zone (Asia/Kolkata when the site has none); the admin sets it under Workspace. |
-| 9 | **To embed booking pages on a website, that website is listed.** | Workspace, **Allowed websites**. Empty means no other site can frame a booking page. |
+| 9 | **To embed booking pages on a website, that website is listed.** | Workspace, **Allowed websites**. Empty means no other site can frame a booking page; this site itself always can. |
 
 **MariaDB snapshot isolation.** MariaDB 11.8 turns `innodb_snapshot_isolation` on by default. The app is written for
 it: every booking is made in a fresh transaction after the host lock is taken, and a lock conflict is answered as
 "that time was just taken", so you do not need to turn it off. It also works with it off.
+
+## Product page
+
+Signed-out visitors see the sign-in page at the site address until someone with the System Manager and Website
+Manager roles turns on **Settings › System › Show the product page at the site address** (it sets Website Settings,
+Home Page to `product`). The page then carries the name and logo from Branding and a **Book a demo** button that opens
+one of this site's own event types in a popup.
+
+- **Who takes the demo bookings.** The app makes one unlisted event type, "Book a demo" (30 minutes), for the oldest
+  active host with hours, or else the oldest one without a schedule. If the site has no active host and a Scheduler
+  Admin or System Manager turns the page on, that person becomes a host and appears under People; for Administrator it
+  is the oldest System Manager. Someone whose own host profile is switched off is not switched on again, and nobody
+  takes their place. The line under the switch names the person before you use it. **Their name, photo and free times
+  become public.**
+- **Turned on by someone who is no Scheduler Admin or System Manager** (only the Website Manager role): nobody becomes
+  a host and no hours are added. The event type goes On only when its host already has hours and another active event
+  type. Otherwise it waits, and **Workspace › Product page** says what to do.
+- **Weekly hours.** When an admin turns the page on, it gives a host without any schedule Monday to Friday, 09:00 to
+  17:00 in their time zone. It counts as done in the dashboard's set-up steps, and it also opens their other event
+  types that use the default hours. A schedule that exists is never changed: when it has no weekly hours and no coming
+  available date, the app takes another host with hours, or the page has no button until hours are added.
+- **Installing and upgrading publish nobody new.** They make the event type but leave it Off, and never add hours. The
+  one exception is a site whose product page is already on: the event type is On when its host has hours and another
+  active event type, so people can book them already. Otherwise the button stays hidden, and **Workspace › Product
+  page** says what to do: turn the event type on, after its host has added hours if they have none.
+- **Hosts added later.** While the page is on, a new host, or a host switched on again under People, gets the link and
+  the hours at once when no link was made yet or the waiting one is theirs. A host whose user account is enabled again
+  does not: turn the page off and on, or the event type on. A site with no host has no link until the page is turned on.
+- **Only Administrator on the site.** Administrator cannot take bookings, so the page has no button. It appears when
+  the first host is added, or when the page is turned off and on again once another System Manager exists.
+- **Change or remove it.** **Workspace › Product page** chooses another event type, or **None** to hide the buttons
+  (also before a link was made: a host added later then gets none), and says why a button is hidden. The event type is
+  an ordinary one: change its title, length, hours or location as you like. If you delete it, no button shows and it is
+  not made again. A host cannot be deleted while it is theirs.
+- **Turning the page off** does not turn the event type off: its direct link keeps working. Turn it off under Event
+  types.
+- **Texts.** The same panel holds the headline, the intro, the button label and whether the price, install and source
+  sections show. "Powered by" follows `show_powered_by` in Desk, Scheduler Settings. The feature sections, screenshots
+  and samples are fixed and in English. For an entirely different page, set Website Settings, Home Page to a page of
+  your own.
+- **Several domains.** The page's booking links have no host name, so they work on every domain of the site. Links in
+  emails use `host_name` (row 1 above).
 
 ## Monitoring
 
@@ -44,8 +86,8 @@ it: every booking is made in a fresh transaction after the host lock is taken, a
   "Scheduler job failed" and "Scheduler job runner failed" (a booking effect), "Scheduler: sweep failed",
   "Scheduler: 5-minute task step ... failed", "Scheduler: removing expired hand-off tokens failed" (the scheduled tasks), "Scheduler: a booking
   could not be expired or completed", "Scheduler: reminder failed", "Scheduler: external busy lookup failed" (a
-  calendar provider did not answer), "Google OAuth callback failed", and "Guest API
-  failure" (an unexpected error on a public call; the guest saw a plain message). With developer mode off, Frappe
+  calendar provider did not answer), "Google OAuth callback failed", "Product page: the
+  default demo link was not made" (the save or migrate around it went through), and "Guest API failure" (an unexpected error on a public call; the guest saw a plain message). With developer mode off, Frappe
   logs only server errors, not every "not found".
 - **The bench.** `bench doctor` shows the workers and the queue lengths; `logs/worker.error.log` and
   `logs/web.error.log` hold what never reached the Error Log.

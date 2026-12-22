@@ -323,6 +323,20 @@ jobs:
         env:
           CI: "Yes"
 
+      # a second site with the product page already on: what migrate must not publish is decided there
+      - name: Add hosts on the last release, on a site with the product page off and on one with it on
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench new-site page_on_site --db-host 127.0.0.1 --db-port 3306 --db-root-password root \
+            --admin-password admin --mariadb-user-host-login-scope='%'
+          bench --site page_on_site install-app benchpress_scheduler
+          cd sites
+          helper="$GITHUB_WORKSPACE/benchpress_scheduler/.github/helper/upgrade_demo_link.py"
+          ../env/bin/python "$helper" seed page-off test_site
+          ../env/bin/python "$helper" seed page-on page_on_site
+        env:
+          CI: "Yes"
+
       - name: Move to this code and migrate
         working-directory: /home/runner/frappe-bench
         run: |
@@ -332,6 +346,19 @@ jobs:
           bench setup requirements --python
           bench build --app benchpress_scheduler
           bench --site test_site migrate
+        env:
+          CI: "Yes"
+
+      - name: Each site has one default event type, also after a second migrate
+        working-directory: /home/runner/frappe-bench
+        run: |
+          helper="$GITHUB_WORKSPACE/benchpress_scheduler/.github/helper/upgrade_demo_link.py"
+          check() { (cd sites && ../env/bin/python "$helper" check page-off test_site && ../env/bin/python "$helper" check page-on page_on_site); }
+          bench --site page_on_site migrate
+          check
+          bench --site test_site migrate
+          bench --site page_on_site migrate
+          check
         env:
           CI: "Yes"
 

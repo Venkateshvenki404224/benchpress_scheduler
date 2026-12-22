@@ -8,7 +8,7 @@ controllers check every field and name each wrong one. Hosts are invited with Fr
 import frappe
 
 from benchpress_scheduler.api import booking_reads as reads
-from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE, email_ready, invalid, require_role
+from benchpress_scheduler.api._common import ADMIN_ROLE, email_ready, invalid, require_role
 from benchpress_scheduler.engine.slots import signed_in_users
 from benchpress_scheduler.engine.validation import HOST_PHOTO_PREFIXES, is_site_file
 
@@ -99,14 +99,22 @@ def make_me_host():
 		invalid(frappe._("The Administrator account cannot take bookings. Invite yourself from People with your own email address."))
 	if frappe.db.exists("Scheduler Host", {"user": user}):
 		invalid(frappe._("You already have a host profile."))
-	from benchpress_scheduler.invites import add_host
+	from benchpress_scheduler.invites import add_host_with_role
 
-	account = frappe.get_doc("User", user)
-	host = add_host(account)
-	if HOST_ROLE not in frappe.get_roles(user):
-		account.flags.ignore_permissions = True  # a Scheduler Admin is not a System Manager (plan 8.2); only this role
-		account.add_roles(HOST_ROLE)
-	return _host_dict(host)
+	return _host_dict(add_host_with_role(frappe.get_doc("User", user)))
+
+
+# -- the product page -----------------------------------------------------------------------------------
+
+
+@frappe.whitelist(methods=["GET"])
+def get_landing_link_status():
+	"""What "Book a demo" on the product page books now, or why the button is hidden, and, while the page is off, who
+	turning it on makes bookable (landing/demo_link.py). Display names only: no user id or address."""
+	require_role(ADMIN_ROLE)
+	from benchpress_scheduler.landing import demo_link
+
+	return demo_link.status()
 
 
 # -- health ---------------------------------------------------------------------------------------------

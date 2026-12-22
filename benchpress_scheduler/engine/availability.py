@@ -60,6 +60,24 @@ def local_intervals(sched: dict, day: date) -> list[tuple[time, time]]:
 	return _merge(spans)
 
 
+def has_open_time(sched: dict, now: datetime) -> bool:
+	"""Whether the schedule can still give a time after `now` (naive UTC): weekly hours, or an available override that
+	has not passed and is not closed by another row."""
+	if any(start < end for _weekday, start, end in sched.get("hours", ())):
+		return True
+	local_now = _tz.utc_to_local(now, _tz.zone(sched.get("timezone"))).replace(tzinfo=None)
+	today = local_now.date()
+	for first, last, unavailable, _start, _end in sched.get("overrides", ()):
+		if unavailable:
+			continue
+		day = max(first, today)
+		while day <= last:
+			if any(_end_wall(day, end) > local_now for _start, end in local_intervals(sched, day)):
+				return True
+			day += timedelta(days=1)
+	return False
+
+
 def _merge(spans):
 	spans = sorted(spans)
 	out: list[list[time]] = []

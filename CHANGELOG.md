@@ -6,8 +6,25 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The product page carries your name, logo, headline, intro and button label, and books a "Book a demo" event type
+  you can change under Workspace > Product page.** The app makes that event type once and never brings it back after
+  you remove it. It stays Off until the product page is turned on; Settings > System says first who takes the bookings.
+
+### Changed
+
+- **After the upgrade, a site with a host has one new event type, "Book a demo".** It is unlisted, and the upgrade makes
+  nobody newly bookable and adds no weekly hours: the event type is Off, unless the product page is already on and its
+  host already has hours and another active event type. Where the button is hidden for this, Workspace > Product page
+  says what to do.
+- **The product page no longer has the Calendly price comparison**, and it shows the name and logo from Branding.
+
 ### Fixed
 
+- **"Book a demo" on the product page no longer leads to Page not found.** It pointed at a demo host that other sites
+  do not have. The button now opens the booking page in a popup, and is left out when nobody can be booked.
+- **Adding an allowed website no longer stops your own site from showing the booking page.**
 - **A site that already has "Sign in with Google" no longer asks for Google keys again (#45).** When Google Settings
   has no client but a Google Social Login Key has a client ID and secret, the workspace Google card says so, and a
   System Manager can use that client for Calendar, Meet and Gmail with one click (**Use these keys** in the key

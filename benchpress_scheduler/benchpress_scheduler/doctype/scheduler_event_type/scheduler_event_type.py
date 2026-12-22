@@ -21,6 +21,7 @@ from benchpress_scheduler.engine.validation import (
 	plural,
 	utcnow,
 )
+from benchpress_scheduler.landing import demo_link
 from benchpress_scheduler.unique_fields import UniqueFieldErrors
 
 KINDS = ("One-on-one", "Group", "Collective", "Round robin")
@@ -53,6 +54,10 @@ class SchedulerEventType(UniqueFieldErrors, Document):
 	def validate(self):
 		self.collect_field_errors().raise_if_any(title=_("Check the event type"))
 
+	def on_update(self):
+		if self.get_doc_before_save() and self.has_value_changed("is_active"):
+			demo_link.clear_pending(self.name)
+
 	def on_trash(self):
 		"""Refuse while bookings point at it; an assignment rule no longer covers it (its row goes, the rule stays)."""
 		if not self.flags.force_delete:
@@ -62,6 +67,7 @@ class SchedulerEventType(UniqueFieldErrors, Document):
 			"Scheduler Assignment Rule Event Type",
 			{"parenttype": "Scheduler Assignment Rule", "event_type": self.name},
 		)
+		demo_link.clear_choice(self.name)
 
 	def get_field_errors(self) -> dict:
 		"""Clean the values in place and return {fieldname: message} for every value that is wrong."""

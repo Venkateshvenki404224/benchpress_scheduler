@@ -41,7 +41,7 @@ const TOUR = { name: 'ET-1', title: 'Product tour', is_active: 1, owner_label: '
 const CALL = { name: 'ET-2', title: 'Intro call', is_active: 1, owner_label: 'Sam Rivera' }
 const OLD = { name: 'ET-3', title: 'Old call', is_active: 0, owner_label: 'Sam Rivera' }
 const LINK = { page_on: true, state: 'working', title: 'Product tour', owner: 'Alex Morgan', path: '/book/h/alex/tour', next_owner: null }
-const SAM = { display_name: 'Sam Rivera', has_hours: false, will_enrol: true }
+const SAM = { display_name: 'Sam Rivera', has_hours: false, gets_hours: true }
 
 function answer(link: Record<string, any> | Error = {}, eventTypes = [TOUR, CALL, OLD]) {
   get.mockImplementation((name: string) => {
@@ -73,26 +73,29 @@ describe('Settings > Workspace: Product page', () => {
     get.mockReset()
     setDoc.mockReset()
     session.systemManager = true
-    settings = { demo_event_type: 'ET-1', landing_show_software: 1, default_timezone: 'UTC' }
+    settings = { demo_event_type: 'ET-1', demo_link_created: 1, landing_show_software: 1, default_timezone: 'UTC' }
   })
 
   it.each([
-    ['working', {}, 'Visitors book Product tour with Alex Morgan.'],
+    ['working', {}, 'Visitors book "Product tour" with Alex Morgan.'],
     ['off', { state: 'off' }, 'This event type is off, so the button is hidden. Turn it on or choose another.'],
     ['owner off', { state: 'owner_off' }, 'Alex Morgan is not taking bookings, so the button is hidden. Choose another event type.'],
     ['no hours', { state: 'no_hours' }, 'Alex Morgan has no weekly hours, so the button is hidden. Add hours or choose another event type.'],
     ['none', { state: 'none' }, 'The product page shows no "Book a demo" button.'],
     ['waiting', { page_on: false, state: 'pending' }, 'Ready. It turns on when the product page is turned on.'],
+    ['waiting, host with an empty schedule', { page_on: false, state: 'pending', next_owner: { ...SAM, gets_hours: false } }, 'Sam Rivera has no weekly hours, so the page will have no button. They add hours under Availability, or you choose another event type.'],
+    ['waiting, page on, with hours', { state: 'pending', next_owner: { ...SAM, has_hours: true } }, 'This event type is off, so the button is hidden. Turn it on, and visitors can book Alex Morgan. Their name, photo and free times become public.'],
+    ['waiting, page on, no hours', { state: 'pending', next_owner: SAM }, 'The button is hidden. Alex Morgan adds weekly hours under Availability, then you turn this event type on.'],
     ['no record, page off, someone found', { page_on: false, state: 'missing', next_owner: SAM }, 'The link is created when the product page is turned on.'],
     ['no record, page off, nobody found', { page_on: false, state: 'missing' }, 'No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.'],
     ['no record, page on', { state: 'missing' }, 'No one takes bookings yet. Make yourself a host in Settings or invite someone, and the link is created.'],
-    ['chosen, page off', { page_on: false }, 'The product page is off. Visitors will book Product tour with Alex Morgan when it is on.'],
+    ['chosen, page off', { page_on: false }, 'The product page is off. Visitors will book "Product tour" with Alex Morgan when it is on.'],
   ])('says what the button does: %s', async (_case, link, text) => {
     answer(link)
     const wrapper = await show()
     expect(note(wrapper)).toContain(text)
     expect(wrapper.find('[data-testid=demo-link-open]').exists()).toBe(_case === 'working')
-    expect(wrapper.find('[data-testid=demo-link-edit]').exists()).toBe(_case === 'off')
+    expect(wrapper.find('[data-testid=demo-link-edit]').exists()).toBe(_case === 'off' || _case.startsWith('waiting, page on'))
   })
 
   it('offers active event types, the current one when it is off, and None', async () => {
@@ -131,6 +134,34 @@ describe('Settings > Workspace: Product page', () => {
     )
     expect(wrapper.find('[data-testid=workspace-saved]').exists()).toBe(true)
     expect(note(wrapper)).toBe('The product page shows no "Book a demo" button.')
+  })
+
+  it('while no link was made, shows that instead of None, and None is a choice that is sent', async () => {
+    settings = { ...settings, demo_event_type: '', demo_link_created: 0 }
+    answer({ page_on: false, state: 'missing', next_owner: SAM })
+    const wrapper = await show()
+    const labels = () => picker(wrapper).props('options').map((option: { label: string }) => option.label)
+    expect((wrapper.get('[data-testid=f-demo-event-type]').element as HTMLInputElement).value).toBe('Not made yet')
+    expect(labels().slice(0, 2)).toEqual(['Not made yet', 'None (hide the buttons)'])
+    await save(wrapper)
+    expect(setDoc.mock.calls[0][0]).not.toHaveProperty('demo_event_type')
+    expect(setDoc.mock.calls[0][0]).not.toHaveProperty('demo_link_created')
+    await pick(wrapper, 'none')
+    expect(note(wrapper)).toBe('Save to hide the buttons.')
+    answer({ page_on: false, state: 'none' })
+    await save(wrapper)
+    expect(setDoc).toHaveBeenLastCalledWith(expect.objectContaining({ demo_event_type: '', demo_link_created: 1 }))
+    expect(labels()[0]).toBe('None (hide the buttons)')
+  })
+
+  it('reads the event types again after a save', async () => {
+    answer()
+    const wrapper = await show()
+    answer({}, [TOUR, { ...CALL, is_active: 0 }])
+    await save(wrapper)
+    const labels = picker(wrapper).props('options').map((option: { label: string }) => option.label)
+    expect(labels).toEqual(['None (hide the buttons)', 'Product tour · Alex Morgan'])
+    expect(wrapper.find('[data-testid=workspace-saved]').exists()).toBe(true)
   })
 
   it('leaves the event type out of a save that did not change it', async () => {

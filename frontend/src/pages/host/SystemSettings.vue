@@ -235,13 +235,15 @@ const linkNote = computed(() => {
   if (!link.value) return __('The link status did not load. Reload the page to try again.')
   const { page_on, state, title, owner, next_owner } = link.value
   if (page_on)
-    return state === 'working' ? __('"Book a demo" books {0} with {1}.', [title, owner]) : __('No "Book a demo" button yet. Choose an event type in Workspace.')
-  if (state === 'working') return __('When you turn this on, visitors can book {0} with {1}.', [title, owner])
+    return state === 'working' ? __('Visitors book "{0}" with {1}.', [title, owner]) : __('No "Book a demo" button yet. Choose an event type in Workspace.')
+  if (state === 'working') return __('When you turn this on, visitors can book "{0}" with {1}.', [title, owner])
   if (state !== 'missing' && state !== 'pending') return __('The page will have no "Book a demo" button.')
   if (!next_owner) return __('No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.')
-  return next_owner.has_hours
-    ? __('When you turn this on, visitors can book {0} during their weekly hours. Their name, photo and free times become public.', [next_owner.display_name])
-    : __('When you turn this on, {0} takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.', [next_owner.display_name])
+  if (next_owner.has_hours)
+    return __('When you turn this on, visitors can book {0} during their weekly hours. Their name, photo and free times become public.', [next_owner.display_name])
+  return next_owner.gets_hours
+    ? __('When you turn this on, {0} takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.', [next_owner.display_name])
+    : __('{0} has no weekly hours, so the page will have no "Book a demo" button. They add hours under Availability.', [next_owner.display_name])
 })
 
 const switching = ref(false)

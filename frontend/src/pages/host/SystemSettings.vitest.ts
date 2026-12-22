@@ -177,14 +177,15 @@ describe('Settings > System: the site address', () => {
     expect((wrapper.get('[data-testid=f-turnstile-site]').element as HTMLInputElement).value).toBe('0x4FAKE')
   })
 
-  const SAM = { display_name: 'Sam Rivera', has_hours: false, will_enrol: true }
+  const SAM = { display_name: 'Sam Rivera', has_hours: false, gets_hours: true }
   const PENDING = { state: 'pending', title: 'Book a demo', owner: 'Sam Rivera' }
   const CHOSEN = { title: 'Product tour', owner: 'Alex Morgan', path: '/book/h/alex/tour' }
   it.each([
     ['someone who would be made a host', { state: 'missing', next_owner: SAM }, 'When you turn this on, Sam Rivera takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.'],
-    ['a waiting link whose host has no hours', { ...PENDING, next_owner: { ...SAM, will_enrol: false } }, 'When you turn this on, Sam Rivera takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.'],
-    ['a waiting link whose host has hours', { ...PENDING, next_owner: { ...SAM, has_hours: true, will_enrol: false } }, 'When you turn this on, visitors can book Sam Rivera during their weekly hours. Their name, photo and free times become public.'],
-    ['another event type', { ...CHOSEN, state: 'working' }, 'When you turn this on, visitors can book Product tour with Alex Morgan.'],
+    ['a waiting link whose host has no hours', { ...PENDING, next_owner: SAM }, 'When you turn this on, Sam Rivera takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.'],
+    ['a waiting link whose host has hours', { ...PENDING, next_owner: { ...SAM, has_hours: true, gets_hours: false } }, 'When you turn this on, visitors can book Sam Rivera during their weekly hours. Their name, photo and free times become public.'],
+    ['a waiting link whose host has an empty schedule', { ...PENDING, next_owner: { ...SAM, gets_hours: false } }, 'Sam Rivera has no weekly hours, so the page will have no "Book a demo" button. They add hours under Availability.'],
+    ['another event type', { ...CHOSEN, state: 'working' }, 'When you turn this on, visitors can book "Product tour" with Alex Morgan.'],
     ['None', { state: 'none' }, 'The page will have no "Book a demo" button.'],
     ['an event type that is off', { ...CHOSEN, state: 'off' }, 'The page will have no "Book a demo" button.'],
     ['nobody available', { state: 'missing' }, 'No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.'],
@@ -199,7 +200,7 @@ describe('Settings > System: the site address', () => {
     const website = { ...WEBSITE, home_page: 'product' }
     answer({ website, link: { ...LINK, ...CHOSEN, page_on: true, state: 'working' } })
     let wrapper = await show()
-    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('"Book a demo" books Product tour with Alex Morgan.')
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('Visitors book "Product tour" with Alex Morgan.')
     expect(wrapper.find('[data-testid=product-link-choose]').exists()).toBe(false)
     answer({ website, link: { ...LINK, page_on: true } })
     wrapper = await show()
@@ -215,7 +216,7 @@ describe('Settings > System: the site address', () => {
     setDoc.mockResolvedValueOnce({ ...WEBSITE, home_page: 'product' })
     await wrapper.get('[data-testid=sw-product]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('"Book a demo" books Book a demo with Sam Rivera.')
+    expect(wrapper.get('[data-testid=product-link-note]').text()).toBe('Visitors book "Book a demo" with Sam Rivera.')
     get.mockRejectedValueOnce(new Error('offline'))
     setDoc.mockResolvedValueOnce(WEBSITE)
     await wrapper.get('[data-testid=sw-product]').trigger('click')

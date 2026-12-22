@@ -61,6 +61,8 @@ interface EventTypeOption {
 }
 /** UiCombobox reads an empty value as nothing chosen, so None is a value of its own. */
 const NO_LINK = 'none'
+/** No link was made and nobody chose None: the app still makes one. */
+const NOT_MADE = 'not-made'
 const SETTINGS = 'Scheduler Settings'
 const LOG_SETTINGS = 'Log Settings'
 const JOB = 'Scheduler Job'
@@ -88,7 +90,7 @@ const DEFAULTS: Form = {
   consent_text: '',
   embed_allowed_origins: '',
   log_retention_days: '7',
-  demo_event_type: '',
+  demo_event_type: NOT_MADE,
   landing_headline: '',
   landing_intro: '',
   landing_button_label: '',
@@ -118,7 +120,7 @@ function normalise(r: Record<string, any> | null | undefined): Form {
     consent_text: s(x.consent_text),
     embed_allowed_origins: s(x.embed_allowed_origins),
     log_retention_days: s(x.log_retention_days, DEFAULTS.log_retention_days),
-    demo_event_type: s(x.demo_event_type),
+    demo_event_type: s(x.demo_event_type) || (Number(x.demo_link_created) ? NO_LINK : NOT_MADE),
     landing_headline: s(x.landing_headline),
     landing_intro: s(x.landing_intro),
     landing_button_label: s(x.landing_button_label),
@@ -152,17 +154,20 @@ async function loadLink() {
   }
 }
 
+async function loadEventTypes() {
+  eventTypes.value = (await api.get<EventTypeOption[]>('host.list_event_types', { scope: 'all' })) || []
+}
+
 async function load() {
   loading.value = true
   loadError.value = null
   try {
-    const [, logDays, events] = await Promise.all([
+    const [, logDays] = await Promise.all([
       settingsDoc.reload(),
       loadLogDays(),
-      api.get<EventTypeOption[]>('host.list_event_types', { scope: 'all' }),
+      loadEventTypes(),
       loadLink(),
     ])
-    eventTypes.value = events || []
     form.value = normalise({ ...settingsDoc.doc, log_retention_days: logDays ?? DEFAULT_LOG_DAYS })
     loaded.value = { ...form.value }
     status.value = 'idle'
@@ -234,9 +239,10 @@ async function save() {
       landing_button_label: f.landing_button_label.trim(),
       landing_show_software: f.landing_show_software ? 1 : 0,
       // Sent only when changed: the default link may have been made since this page was opened.
-      ...(eventTypeChanged.value ? { demo_event_type: f.demo_event_type } : {}),
+      ...(eventTypeChanged.value ? getEventTypeChange(f.demo_event_type) : {}),
     })
     loadLink()
+    loadEventTypes().catch(() => {}) // the save went through; the list shown before still works
     const logDays = await saveLogDays(Number(f.log_retention_days))
     form.value = normalise({ ...settingsDoc.doc, log_retention_days: logDays ?? f.log_retention_days })
     loaded.value = { ...form.value }
@@ -292,7 +298,10 @@ const set = <K extends keyof Form>(k: K, v: Form[K]) => form.value && (form.valu
 // Product page panel
 const eventTypeChanged = computed(() => form.value?.demo_event_type !== loaded.value?.demo_event_type)
 const eventTypeLabel = __('"Book a demo" opens')
+/** `demo_link_created` tells an empty choice from "none made yet", so a host added later gets no link. */
+const getEventTypeChange = (value: string) => (value === NO_LINK ? { demo_event_type: '', demo_link_created: 1 } : { demo_event_type: value })
 const eventTypeOptions = computed(() => [
+  ...(loaded.value?.demo_event_type === NOT_MADE ? [{ value: NOT_MADE, label: __('Not made yet') }] : []),
   { value: NO_LINK, label: __('None (hide the buttons)') },
   ...eventTypes.value
     .filter((row) => row.is_active || row.name === loaded.value?.demo_event_type)
@@ -303,15 +312,21 @@ const eventTypeOptions = computed(() => [
 ])
 function setEventType(value: string | number | null) {
   delete errors.value.demo_event_type
-  set('demo_event_type', !value || value === NO_LINK ? '' : String(value))
+  if (value) set('demo_event_type', String(value))
 }
 const linkNote = computed(() => {
   if (!link.value) return __('The link status did not load. Reload the page to try again.')
-  if (eventTypeChanged.value) return form.value?.demo_event_type ? __('Save to use this event type.') : __('Save to hide the buttons.')
+  if (eventTypeChanged.value) return form.value?.demo_event_type === NO_LINK ? __('Save to hide the buttons.') : __('Save to use this event type.')
   const { page_on, state, title, owner, next_owner } = link.value
   if (state === 'off') return __('This event type is off, so the button is hidden. Turn it on or choose another.')
   if (state === 'owner_off') return __('{0} is not taking bookings, so the button is hidden. Choose another event type.', [owner])
   if (state === 'no_hours') return __('{0} has no weekly hours, so the button is hidden. Add hours or choose another event type.', [owner])
+  if (state === 'pending' && page_on)
+    return next_owner?.has_hours
+      ? __('This event type is off, so the button is hidden. Turn it on, and visitors can book {0}. Their name, photo and free times become public.', [owner])
+      : __('The button is hidden. {0} adds weekly hours under Availability, then you turn this event type on.', [owner])
+  if (state === 'pending' && next_owner && !next_owner.has_hours && !next_owner.gets_hours)
+    return __('{0} has no weekly hours, so the page will have no button. They add hours under Availability, or you choose another event type.', [next_owner.display_name])
   if (state === 'pending') return __('Ready. It turns on when the product page is turned on.')
   if (state === 'none') return __('The product page shows no "Book a demo" button.')
   if (state === 'missing') {
@@ -321,8 +336,8 @@ const linkNote = computed(() => {
       : __('No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.')
   }
   return page_on
-    ? __('Visitors book {0} with {1}.', [title, owner])
-    : __('The product page is off. Visitors will book {0} with {1} when it is on.', [title, owner])
+    ? __('Visitors book "{0}" with {1}.', [title, owner])
+    : __('The product page is off. Visitors will book "{0}" with {1} when it is on.', [title, owner])
 })
 const linkState = computed(() => (eventTypeChanged.value ? null : link.value?.state))
 
@@ -489,7 +504,7 @@ async function resetDemo() {
             <div class="grid gap-2">
               <UiCombobox
                 id="demo-event-type"
-                :model-value="form!.demo_event_type || NO_LINK"
+                :model-value="form!.demo_event_type"
                 :options="eventTypeOptions"
                 :label="eventTypeLabel"
                 :clearable="false"
@@ -502,7 +517,7 @@ async function resetDemo() {
               <UiSkeleton v-if="linkLoading" :rows="1" height="h-5" :delay="0" data-testid="demo-link-loading" />
               <p v-else role="status" class="text-sm text-ink" data-testid="demo-link-note">
                 {{ linkNote }}
-                <UiLink v-if="linkState === 'off'" :to="'/event-types/' + encodeURIComponent(form!.demo_event_type)" data-testid="demo-link-edit">{{ __('Edit event type') }}</UiLink>
+                <UiLink v-if="linkState === 'off' || (linkState === 'pending' && link?.page_on)" :to="'/event-types/' + encodeURIComponent(form!.demo_event_type)" data-testid="demo-link-edit">{{ __('Edit event type') }}</UiLink>
                 <UiLink v-if="linkState === 'working' && link?.page_on" :href="link.path" external data-testid="demo-link-open">{{ __('Open booking page') }}</UiLink>
               </p>
               <p v-if="link && !linkLoading && !link.page_on" class="text-sm text-ink-2" data-testid="product-page-off">

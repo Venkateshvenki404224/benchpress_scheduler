@@ -14,6 +14,7 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request, Response
 
 from benchpress_scheduler import auth_pages, landing
+from benchpress_scheduler.landing import sync as landing_sync
 from benchpress_scheduler.security import headers
 from benchpress_scheduler.tests.test_int_headers import run as header_run
 
@@ -255,14 +256,19 @@ class TestAuthPages(IntegrationTestCase):
 		nonce = frappe.local.sched_csp_nonce
 		self.assertTrue(nonce)
 		self.assertNotIn(landing.NONCE_MARK, html)
-		tags = re.findall(r"<script\b[^>]*>", html)
-		self.assertEqual(len(tags), 2)
-		for tag in tags:
+		inline = re.findall(r"<script\b(?![^>]*\bsrc=)[^>]*>", html)
+		self.assertEqual(len(inline), 2)
+		for tag in inline:
 			self.assertIn(f'nonce="{nonce}"', tag)
+		# the only other script is the app's own embed.js ('self'), for the demo popup and the floating button
+		self.assertEqual(re.findall(r"<script\b[^>]*\bsrc=[^>]*>", html), ['<script async src="/assets/benchpress_scheduler/embed.js">'])
 		self.assertNotIn("benchpress.example.com", html)
 		self.assertNotRegex(html, r"""(?<=["'(])assets/""")  # every asset path is absolute
 		self.assertIn('href="/login"', html)
-		self.assertIn('href="/book/h/demo-host1/intro-call"', html)
+		demo = landing_sync.DEMO_TO
+		self.assertEqual(html.count(f'href="{demo}" data-benchpress-popup data-url="{landing_sync.DEMO_EMBED}"'), 3)
+		self.assertEqual(html.count("data-benchpress-floating"), 1)
+		self.assertNotIn("demo-host1", html)
 		self.assertIn("github.com", html)
 		for ref in set(re.findall(r"/assets/benchpress_scheduler/([\w./-]+\.(?:svg|webp|js|woff2))", html)):
 			self.assertTrue(os.path.isfile(os.path.join(PKG, "public", ref)), ref)

@@ -206,6 +206,34 @@ class TestDefaultLink(DemoLinkCase):
 		self.host("blair")
 		self.assert_waiting(waiting, before, (1, 0, 0))
 
+	def test_a_host_who_comes_or_returns_never_turns_on_the_link_of_another(self):
+		self.switch_page_without_trigger()
+		waiting = self.quiet_host("alex", hours=True)
+		self.migrate()
+		factory.make_event(host=waiting.name)  # people can book the waiting host by now
+		before = self.counts()
+		other = self.host("blair", hours=True)
+		self.assert_waiting(waiting, before, (1, 1, 0))
+		self.set_active(other, 0)
+		self.set_active(other, 1)
+		self.assert_waiting(waiting, before, (1, 1, 0))
+		frappe.db.set_value("User", waiting.user, "enabled", 0)  # nor takes it over when its host has left
+		self.set_active(other, 0)
+		self.set_active(other, 1)
+		self.assert_waiting(waiting, before, (1, 1, 0))
+
+	def test_a_returning_host_without_hours_does_not_pass_the_link_on(self):
+		self.switch_page_without_trigger()
+		waiting = self.quiet_host("alex", hours=True)
+		self.migrate()
+		self.clear_hours(waiting)
+		other = self.quiet_host("blair", hours=True)
+		factory.make_event(host=other.name)
+		before = self.counts()
+		self.set_active(waiting, 0)
+		self.set_active(waiting, 1)
+		self.assert_waiting(waiting, before, (0, 0, 0))
+
 	def test_hours_of_the_default_schedule(self):
 		self.switch_page_without_trigger()
 		schedule = frappe.get_doc(SCHEDULE, self.host("alex", zone="Asia/Tokyo").default_schedule)
@@ -296,7 +324,7 @@ class TestDefaultLink(DemoLinkCase):
 		self.assertIsNone(demo_link.pick_owner())
 		self.assertEqual(demo_link.pick_owner(new).user, new)
 		self.assertEqual(demo_link.pick_owner("Administrator").user, old)
-		self.assertEqual(demo_link.pick_owner(first.user).user, old)  # a host who was switched off is not switched on again
+		self.assertIsNone(demo_link.pick_owner(first.user))  # switched off: not switched on again, and nobody in their place
 		scheduler_admin, website_manager = self.person("admin", "Scheduler Admin"), self.person("web", "Website Manager")
 		self.assertEqual(demo_link.pick_owner(scheduler_admin).user, scheduler_admin)
 		self.assertIsNone(demo_link.pick_owner(website_manager))
@@ -340,10 +368,50 @@ class TestSwitchOn(DemoLinkCase):
 			self.assertNotIn("/book/", self.html())
 			self.switch(False)
 
-	def test_a_website_manager_turns_it_on_for_a_host_who_exists(self):
-		host = self.host("alex", hours=True)
+	def test_a_website_manager_publishes_only_a_host_people_can_already_book(self):
+		me = self.person("me", "Website Manager")
+		for made_before in (True, False):
+			for key, hours, other in (("alex", False, True), ("blair", True, False), ("casey", True, True)):
+				with self.subTest(key, made_before=made_before):
+					host = self.quiet_host(f"{key}-{made_before}".lower(), hours=hours)
+					if other:
+						factory.make_event(host=host.name)
+					if made_before:
+						self.migrate()
+					before = self.counts()
+					self.switch(True, me)
+					if hours and other:
+						self.assertEqual((self.event().host, demo_link.resolve().state), (host.name, "working"))
+					else:
+						self.assert_waiting(host, before, (0, 0, 0 if made_before else 1))
+						status = admin.get_landing_link_status()
+						self.assertEqual((status["state"], status["next_owner"]["has_hours"]), ("pending", hours))
+					self.switch(False)
+					frappe.db.set_value(HOST, host.name, "is_active", 0)
+					frappe.db.set_single_value(SETTINGS, FRESH)
+
+	def test_a_website_manager_does_not_turn_on_a_waiting_team_event_type(self):
+		host = self.host("alex")
+		team = factory.make_team("Demo team", "landing-team", [(host.name, True)])
+		event = self.event()
+		event.update({"owner_kind": "Team", "team": team.name, "host": None, "kind": "Collective"})
+		event.append("hosts", {"host": host.name, "role": "Fixed"})
+		event.save()
 		self.switch(True, self.person("me", "Website Manager"))
-		self.assertEqual((self.event().host, demo_link.resolve().state), (host.name, "working"))
+		self.assertEqual((self.event().is_active, self.setting("demo_link_pending")), (0, 1))
+
+	def test_an_admin_whose_host_profile_is_off_enrols_nobody_else(self):
+		self.person("older", "System Manager")
+		me = self.quiet_host("me").user
+		frappe.get_doc("User", me).add_roles("System Manager", "Website Manager")
+		frappe.db.set_value(HOST, {"user": me}, "is_active", 0)
+		before = self.counts()
+		frappe.set_user(me)
+		status = admin.get_landing_link_status()
+		self.assertEqual((status["state"], status["next_owner"]), ("missing", None))
+		self.switch(True, me)
+		self.assertEqual(self.added(before), (0, 0, 0))
+		self.assertNotIn("/book/", self.html())
 
 	def test_only_a_website_manager_can_turn_it_on(self):
 		self.host("alex", hours=True)

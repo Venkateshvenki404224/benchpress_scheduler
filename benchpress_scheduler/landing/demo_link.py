@@ -5,7 +5,8 @@ The default is made in code, once, never as a fixture: a fixture would name a pe
 choice on every migrate. `ensure_default_link` runs from three places:
 - install and migrate (setup/install.py): never makes anyone bookable who was not (`may_publish`), adds no hours;
 - a Scheduler Host who is new or switched on again: may make that host bookable, nobody else;
-- the save that turns the product page on (Website Settings `home_page`): an admin may also become a host by it.
+- the save that turns the product page on (Website Settings `home_page`): by an admin, who may also become a host by it;
+  by anyone else it publishes no more than migrate does.
 
 Until then the default event type is Off and waits (`demo_link_pending`). `demo_link_created` stays set for good: a
 link an admin removed never comes back."""
@@ -106,9 +107,9 @@ def create_or_activate(actor: str | None, host: str | None) -> None:
 
 
 def may_publish(owner, actor: str | None, host: str | None) -> bool:
-	"""Someone turned the page on, or added or switched on this very host. Anyone else only when people can book them
-	already."""
-	if actor or (host and owner.host == host):
+	"""An admin turned the page on, or this very host is new or switched on again. Otherwise, a page turned on by someone
+	who is no admin included, only when people can book the owner already."""
+	if (actor and is_admin(actor)) or (host and owner.host == host):
 		return True
 	return owner.has_hours and bool(frappe.db.exists(EVENT, {"owner_kind": "Host", "host": owner.host, "is_active": 1}))
 
@@ -141,18 +142,21 @@ def create(owner, actor: str | None, host: str | None) -> None:
 
 
 def activate(event_type: str, actor: str | None, host: str | None) -> None:
-	"""Turn the waiting event type on; it moves to someone else first when its host cannot take bookings."""
+	"""Turn the waiting event type on; when an actor does it and its host cannot take bookings, it moves to someone else
+	first. A host who is new or switched on again turns on their own only."""
 	event = frappe.get_doc(EVENT, event_type, for_update=True)
+	if host and host != event.host:
+		return
 	if event.owner_kind == "Host":
 		owner = get_waiting_owner(event, actor)
-		if not owner or not may_publish(owner, actor, host):
+		if not owner or (host and owner.host != host) or not may_publish(owner, actor, host):
 			return
 		host_doc = get_or_add_host(owner)
 		if host_doc.name != event.host:
 			event.update({"host": host_doc.name, "slug": get_free_slug(host_doc.name), "schedule": None})
 		if owner.gets_hours:
 			add_hours(host_doc)
-	elif not actor:
+	elif not (actor and is_admin(actor)):
 		return
 	event.is_active = 1
 	event.save(ignore_permissions=True)  # its on_update clears `demo_link_pending`
@@ -196,8 +200,8 @@ def is_chosen(event_type: str) -> bool:
 
 def pick_owner(actor: str | None = None):
 	"""Who takes the demo bookings, or None: the oldest active host, one with hours first, then one who gets hours; and
-	without any host, only when `actor` is an admin, the actor or the oldest System Manager who has no host profile.
-	Never Administrator, a demo host or a host who was switched off."""
+	without any host, only when `actor` is an admin, the actor, or for Administrator the oldest System Manager who has no
+	host profile. Never Administrator, a demo host or a host who was switched off."""
 	hosts = get_owners({"is_active": 1, "is_demo": 0, "user": ("not in", NOT_PEOPLE)})
 	if hosts:
 		return next((host for host in hosts if host.has_hours), None) or next((host for host in hosts if host.gets_hours), hosts[0])
@@ -251,16 +255,18 @@ def get_open_schedules(names) -> set[str]:
 
 
 def get_person_to_enrol(actor: str):
-	managers = frappe.get_all("Has Role", filters={"parenttype": "User", "role": "System Manager"}, pluck="parent")
-	candidates = set(managers) | {actor}
+	candidates = {actor}
+	if actor == "Administrator":  # a shared account that cannot take bookings itself
+		candidates = set(frappe.get_all("Has Role", filters={"parenttype": "User", "role": "System Manager"}, pluck="parent"))
 	hosts = set(frappe.get_all(HOST, filters={"user": ("in", list(candidates))}, pluck="user"))
 	users = frappe.get_all(
 		"User",
 		filters=[["name", "in", list(candidates - hosts) or [""]], ["name", "not in", NOT_PEOPLE], ["enabled", "=", 1]],
 		fields=["name", "full_name"],
 		order_by="creation asc, name asc",
+		limit=1,
 	)
-	return next((user for user in users if user.name == actor), users[0] if users else None)
+	return users[0] if users else None
 
 
 def get_or_add_host(owner):

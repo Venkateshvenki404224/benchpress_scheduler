@@ -32,13 +32,17 @@ one of this site's own event types in a popup.
 
 - **Who takes the demo bookings.** The app makes one unlisted event type, "Book a demo" (30 minutes), for the oldest
   active host with hours, or else the oldest one without a schedule. If the site has no active host and a Scheduler
-  Admin, System Manager or Administrator turns the page on, that person becomes a host and appears under People (for
-  Administrator, the oldest System Manager). Someone with only the Website Manager role never makes anyone a host. The
-  line under the switch names the person before you use it. **Their name, photo and free times become public.**
-- **Weekly hours.** Turning the page on gives a host without any schedule Monday to Friday, 09:00 to 17:00 in their time
-  zone. It counts as done in the dashboard's set-up steps, and it also opens their other event types that use the
-  default hours. A schedule that exists is never changed: when it has no weekly hours and no coming available date, the
-  app takes another host with hours, or the page has no button until hours are added.
+  Admin or System Manager turns the page on, that person becomes a host and appears under People; for Administrator it
+  is the oldest System Manager. Someone whose own host profile is switched off is not switched on again, and nobody
+  takes their place. The line under the switch names the person before you use it. **Their name, photo and free times
+  become public.**
+- **Turned on by someone who is no Scheduler Admin or System Manager** (only the Website Manager role): nobody becomes
+  a host and no hours are added. The event type goes On only when its host already has hours and another active event
+  type. Otherwise it waits, and **Workspace › Product page** says what to do.
+- **Weekly hours.** When an admin turns the page on, it gives a host without any schedule Monday to Friday, 09:00 to
+  17:00 in their time zone. It counts as done in the dashboard's set-up steps, and it also opens their other event
+  types that use the default hours. A schedule that exists is never changed: when it has no weekly hours and no coming
+  available date, the app takes another host with hours, or the page has no button until hours are added.
 - **Installing and upgrading publish nobody new.** They make the event type but leave it Off, and never add hours. The
   one exception is a site whose product page is already on: the event type is On when its host has hours and another
   active event type, so people can book them already. Otherwise the button stays hidden, and **Workspace › Product

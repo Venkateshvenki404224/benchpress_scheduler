@@ -20,6 +20,7 @@ import {
 import { __ } from '@/i18n'
 import { api } from '@/api'
 import { errorMessage } from '@/lib/errors'
+import { getLandingLinkStatus, type LandingLinkStatus } from '@/lib/landingLink'
 import { session } from '@/stores/session'
 
 const SETTINGS = 'Scheduler Settings'
@@ -165,7 +166,7 @@ async function load() {
   loading.value = true
   loadError.value = null
   try {
-    const [, website, adminList] = await Promise.all([settingsDoc.reload(), loadWebsite(), fetchAdmins()])
+    const [, website, adminList] = await Promise.all([settingsDoc.reload(), loadWebsite(), fetchAdmins(), loadLink()])
     data.value = { ...settingsFrom(settingsDoc.doc), ...websiteFrom(website) }
     fill()
     admins.value = adminList
@@ -220,10 +221,36 @@ const secretHelp = computed(() =>
     .join(' '),
 )
 
+const link = ref<LandingLinkStatus | null>(null)
+async function loadLink() {
+  try {
+    link.value = await getLandingLinkStatus()
+  } catch {
+    link.value = null
+  }
+}
+const hasNoLink = computed(() => !!link.value?.page_on && link.value.state !== 'working')
+/** While the page is off: what turning it on does, said before the switch is used because it saves at once. */
+const linkNote = computed(() => {
+  if (!link.value) return __('The link status did not load. Reload the page to try again.')
+  const { page_on, state, title, owner, next_owner } = link.value
+  if (page_on)
+    return state === 'working' ? __('"Book a demo" books {0} with {1}.', [title, owner]) : __('No "Book a demo" button yet. Choose an event type in Workspace.')
+  if (state === 'working') return __('When you turn this on, visitors can book {0} with {1}.', [title, owner])
+  if (state !== 'missing' && state !== 'pending') return __('The page will have no "Book a demo" button.')
+  if (!next_owner) return __('No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.')
+  return next_owner.has_hours
+    ? __('When you turn this on, visitors can book {0} during their weekly hours. Their name, photo and free times become public.', [next_owner.display_name])
+    : __('When you turn this on, {0} takes the demo bookings, Monday to Friday, 09:00 to 17:00. Their name, photo and free times become public.', [next_owner.display_name])
+})
+
 const switching = ref(false)
 const switchNote = ref('')
 const switchError = ref('')
-const siteAddress = window.location.host
+const productHelp = __(
+  'Visitors who are not signed in then see the product page at {0}, with a Sign in link and a "Book a demo" button. Off: they see the sign-in page. Signed-in people always open Scheduler.',
+  [window.location.host],
+)
 async function flipProductPage(value: boolean) {
   if (!data.value) return
   switchNote.value = ''
@@ -234,6 +261,7 @@ async function flipProductPage(value: boolean) {
   try {
     if (changes) await websiteDoc.setValue.submit(changes)
     data.value = { ...data.value, ...websiteFrom(websiteDoc.doc) }
+    await loadLink()
     switchNote.value = __('Saved')
   } catch (error) {
     switchError.value = errorMessage(error)
@@ -442,10 +470,14 @@ const removeOpen = computed({
               :model-value="!!data?.show_product_page"
               :disabled="switching"
               :label="__('Show the product page at the site address')"
-              :help="__('Visitors who are not signed in then see the Benchpress Scheduler product page at {0}, with a Sign in link. Off: they see the sign-in page. Signed-in people always open Scheduler.', [siteAddress])"
+              :help="productHelp"
               data-testid="sw-product"
               @update:model-value="flipProductPage"
             />
+            <p role="status" class="text-sm text-ink" data-testid="product-link-note">
+              {{ linkNote }}
+              <UiLink v-if="hasNoLink" :to="{ query: { settings: 'workspace' } }" data-testid="product-link-choose">{{ __('Open Workspace') }}</UiLink>
+            </p>
             <p class="text-sm text-ink-2" :class="switchNote ? '' : 'sr-only'" role="status" data-testid="switch-saved">{{ switchNote }}</p>
             <p v-if="switchError" role="alert" class="text-sm font-medium text-danger" data-testid="switch-error">{{ switchError }}</p>
           </div>

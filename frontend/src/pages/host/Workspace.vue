@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Workspace (admin; ux spec 44 section 6.13, plan 40 S-15): defaults for the whole site in one UiForm, one column.
 // Panels: Booking pages (week start, time format, default zone), Defaults for new event types (notice, window), What
-// invitees see (consent, privacy address, Powered by), Allowed websites (embedding), and (System Managers on demo
-// sites only) Demo data, whose reset asks first through UiAlertDialog (section 9, row 13). The subtitle is the
-// one-line admin note (ADM-06). "Save" at the end with "Saved" beside it (workspace-saved), no toast. Errors show by
+// invitees see (consent, privacy address, Powered by), Product page (its texts and what "Book a demo" opens, with why
+// the button is hidden when it is), Allowed websites (embedding), and (System Managers on demo sites only) Demo data,
+// whose reset asks first through UiAlertDialog (section 9, row 13). The subtitle is the one-line admin note (ADM-06). "Save" at the end with "Saved" beside it (workspace-saved), no toast. Errors show by
 // their field (UiForm), typed values stay. The server validates again; hosts get /forbidden from the router and 403
 // from the API (the forbidden state). The six states go through UiDataState.
 // Saved through frappe.client: the Scheduler Settings controller names every wrong field (sched_error data.fields).
 // The activity log's days are the Scheduler Job row of Frappe's Log Settings, which only a System Manager may change.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { createDocumentResource, createResource } from 'frappe-ui'
 import PageHeader from '@/components/common/PageHeader.vue'
 import {
@@ -20,6 +20,7 @@ import {
   UiField,
   UiForm,
   UiInput,
+  UiLink,
   UiPanel,
   UiRadioGroup,
   UiSelect,
@@ -29,8 +30,9 @@ import {
   stateOf,
 } from '@/components/ui'
 import { __, plural } from '@/i18n'
-import { ApiError, schedFetcher } from '@/api'
+import { api, ApiError, schedFetcher } from '@/api'
 import { errorMessage } from '@/lib/errors'
+import { getLandingLinkStatus, type LandingLinkStatus } from '@/lib/landingLink'
 import { toast } from '@/lib/toast'
 import { zoneOptions } from '@/lib/zones'
 import { isSystemManager, session } from '@/stores/session'
@@ -45,7 +47,20 @@ interface Form {
   consent_text: string
   embed_allowed_origins: string
   log_retention_days: string
+  demo_event_type: string
+  landing_headline: string
+  landing_intro: string
+  landing_button_label: string
+  landing_show_software: boolean
 }
+interface EventTypeOption {
+  name: string
+  title: string
+  is_active: number | boolean
+  owner_label: string
+}
+/** UiCombobox reads an empty value as nothing chosen, so None is a value of its own. */
+const NO_LINK = 'none'
 const SETTINGS = 'Scheduler Settings'
 const LOG_SETTINGS = 'Log Settings'
 const JOB = 'Scheduler Job'
@@ -73,6 +88,11 @@ const DEFAULTS: Form = {
   consent_text: '',
   embed_allowed_origins: '',
   log_retention_days: '7',
+  demo_event_type: '',
+  landing_headline: '',
+  landing_intro: '',
+  landing_button_label: '',
+  landing_show_software: true,
 }
 
 const loading = ref(true)
@@ -98,6 +118,11 @@ function normalise(r: Record<string, any> | null | undefined): Form {
     consent_text: s(x.consent_text),
     embed_allowed_origins: s(x.embed_allowed_origins),
     log_retention_days: s(x.log_retention_days, DEFAULTS.log_retention_days),
+    demo_event_type: s(x.demo_event_type),
+    landing_headline: s(x.landing_headline),
+    landing_intro: s(x.landing_intro),
+    landing_button_label: s(x.landing_button_label),
+    landing_show_software: x.landing_show_software == null ? DEFAULTS.landing_show_software : !!Number(x.landing_show_software),
   }
 }
 
@@ -113,11 +138,31 @@ async function loadLogDays(): Promise<number | null> {
   return getLogDays(logDoc.doc?.logs_to_clear)
 }
 
+const eventTypes = ref<EventTypeOption[]>([])
+const link = ref<LandingLinkStatus | null>(null)
+const linkLoading = ref(false)
+async function loadLink() {
+  linkLoading.value = true
+  try {
+    link.value = await getLandingLinkStatus()
+  } catch {
+    link.value = null
+  } finally {
+    linkLoading.value = false
+  }
+}
+
 async function load() {
   loading.value = true
   loadError.value = null
   try {
-    const [, logDays] = await Promise.all([settingsDoc.reload(), loadLogDays()])
+    const [, logDays, events] = await Promise.all([
+      settingsDoc.reload(),
+      loadLogDays(),
+      api.get<EventTypeOption[]>('host.list_event_types', { scope: 'all' }),
+      loadLink(),
+    ])
+    eventTypes.value = events || []
     form.value = normalise({ ...settingsDoc.doc, log_retention_days: logDays ?? DEFAULT_LOG_DAYS })
     loaded.value = { ...form.value }
     status.value = 'idle'
@@ -157,6 +202,13 @@ function validate(f: Form): Partial<Record<keyof Form, string>> {
 }
 const fieldErrorCount = computed(() => Object.keys(errors.value).length)
 
+/** Not a kit field, so UiForm cannot focus it. With other fields wrong too, UiForm's summary has the focus. */
+async function focusEventTypeError() {
+  if (!errors.value.demo_event_type || fieldErrorCount.value > 1) return
+  await nextTick()
+  document.getElementById('demo-event-type')?.focus()
+}
+
 async function save() {
   const f = form.value
   if (!f) return
@@ -177,7 +229,14 @@ async function save() {
       privacy_policy_url: f.privacy_policy_url.trim(),
       consent_text: f.consent_text.trim(),
       embed_allowed_origins: originLines(f.embed_allowed_origins).join('\n'),
+      landing_headline: f.landing_headline.trim(),
+      landing_intro: f.landing_intro.trim(),
+      landing_button_label: f.landing_button_label.trim(),
+      landing_show_software: f.landing_show_software ? 1 : 0,
+      // Sent only when changed: the default link may have been made since this page was opened.
+      ...(eventTypeChanged.value ? { demo_event_type: f.demo_event_type } : {}),
     })
+    loadLink()
     const logDays = await saveLogDays(Number(f.log_retention_days))
     form.value = normalise({ ...settingsDoc.doc, log_retention_days: logDays ?? f.log_retention_days })
     loaded.value = { ...form.value }
@@ -190,6 +249,7 @@ async function save() {
   } finally {
     saving.value = false
   }
+  focusEventTypeError()
 }
 
 /** The Scheduler Job row of Log Settings; every other row goes back as it is. */
@@ -228,6 +288,43 @@ const zoneHelp = () =>
   ' ' +
   __('Decides what “today” is on the Dashboard, Bookings and Reports for a signed-in person who has no host profile. Hosts and invitees always use their own time zone.')
 const set = <K extends keyof Form>(k: K, v: Form[K]) => form.value && (form.value = { ...form.value, [k]: v })
+
+// Product page panel
+const eventTypeChanged = computed(() => form.value?.demo_event_type !== loaded.value?.demo_event_type)
+const eventTypeLabel = __('"Book a demo" opens')
+const eventTypeOptions = computed(() => [
+  { value: NO_LINK, label: __('None (hide the buttons)') },
+  ...eventTypes.value
+    .filter((row) => row.is_active || row.name === loaded.value?.demo_event_type)
+    .map((row) => ({
+      value: row.name,
+      label: row.is_active ? `${row.title} · ${row.owner_label}` : __('{0} (off)', [`${row.title} · ${row.owner_label}`]),
+    })),
+])
+function setEventType(value: string | number | null) {
+  delete errors.value.demo_event_type
+  set('demo_event_type', !value || value === NO_LINK ? '' : String(value))
+}
+const linkNote = computed(() => {
+  if (!link.value) return __('The link status did not load. Reload the page to try again.')
+  if (eventTypeChanged.value) return form.value?.demo_event_type ? __('Save to use this event type.') : __('Save to hide the buttons.')
+  const { page_on, state, title, owner, next_owner } = link.value
+  if (state === 'off') return __('This event type is off, so the button is hidden. Turn it on or choose another.')
+  if (state === 'owner_off') return __('{0} is not taking bookings, so the button is hidden. Choose another event type.', [owner])
+  if (state === 'no_hours') return __('{0} has no weekly hours, so the button is hidden. Add hours or choose another event type.', [owner])
+  if (state === 'pending') return __('Ready. It turns on when the product page is turned on.')
+  if (state === 'none') return __('The product page shows no "Book a demo" button.')
+  if (state === 'missing') {
+    if (page_on) return __('No one takes bookings yet. Make yourself a host in Settings or invite someone, and the link is created.')
+    return next_owner
+      ? __('The link is created when the product page is turned on.')
+      : __('No one can take bookings yet. Invite a host and the "Book a demo" link is created for them.')
+  }
+  return page_on
+    ? __('Visitors book {0} with {1}.', [title, owner])
+    : __('The product page is off. Visitors will book {0} with {1} when it is on.', [title, owner])
+})
+const linkState = computed(() => (eventTypeChanged.value ? null : link.value?.state))
 
 // Demo data panel: Benchpress staff only (a demo site and a System Manager, decided by the server's demo_allowed).
 const showDemo = computed(() => session.demoAllowed && isSystemManager())
@@ -383,6 +480,72 @@ async function resetDemo() {
               :help="__('A small line at the bottom of booking pages.')"
               data-testid="f-privacy"
               @update:model-value="set('privacy_policy_url', $event)"
+            />
+          </div>
+        </UiPanel>
+
+        <UiPanel :title="__('Product page')" :subtitle="__('The name and logo come from Branding.')" data-testid="product-page-panel">
+          <div class="grid gap-5">
+            <div class="grid gap-2">
+              <UiCombobox
+                id="demo-event-type"
+                :model-value="form!.demo_event_type || NO_LINK"
+                :options="eventTypeOptions"
+                :label="eventTypeLabel"
+                :clearable="false"
+                open-on-click
+                :help="__('The event type visitors book from the product page.')"
+                :error="errors.demo_event_type"
+                data-testid="f-demo-event-type"
+                @update:model-value="setEventType"
+              />
+              <UiSkeleton v-if="linkLoading" :rows="1" height="h-5" :delay="0" data-testid="demo-link-loading" />
+              <p v-else role="status" class="text-sm text-ink" data-testid="demo-link-note">
+                {{ linkNote }}
+                <UiLink v-if="linkState === 'off'" :to="'/event-types/' + encodeURIComponent(form!.demo_event_type)" data-testid="demo-link-edit">{{ __('Edit event type') }}</UiLink>
+                <UiLink v-if="linkState === 'working' && link?.page_on" :href="link.path" external data-testid="demo-link-open">{{ __('Open booking page') }}</UiLink>
+              </p>
+              <p v-if="link && !linkLoading && !link.page_on" class="text-sm text-ink-2" data-testid="product-page-off">
+                <UiLink v-if="isSystemManager()" :to="{ query: { settings: 'system' } }">{{ __('Turn on the product page') }}</UiLink>
+                <template v-else>{{ __('A System Manager can turn it on in Settings > System.') }}</template>
+              </p>
+            </div>
+            <UiInput
+              :model-value="form!.landing_headline"
+              name="landing_headline"
+              :label="__('Headline')"
+              optional
+              maxlength="100"
+              :placeholder="__('Scheduling on your own server.')"
+              data-testid="f-landing-headline"
+              @update:model-value="set('landing_headline', $event)"
+            />
+            <UiTextarea
+              :model-value="form!.landing_intro"
+              name="landing_intro"
+              :label="__('Intro')"
+              optional
+              :rows="3"
+              maxlength="300"
+              :placeholder="__('Booking links and team scheduling. Every booking stays in your database.')"
+              data-testid="f-landing-intro"
+              @update:model-value="set('landing_intro', $event)"
+            />
+            <UiInput
+              :model-value="form!.landing_button_label"
+              name="landing_button_label"
+              :label="__('Button label')"
+              optional
+              maxlength="40"
+              :placeholder="__('Book a demo')"
+              data-testid="f-landing-button-label"
+              @update:model-value="set('landing_button_label', $event)"
+            />
+            <UiCheckbox
+              :model-value="form!.landing_show_software"
+              :label="__('Show the price, install and source sections')"
+              data-testid="f-landing-show-software"
+              @update:model-value="set('landing_show_software', $event === true)"
             />
           </div>
         </UiPanel>

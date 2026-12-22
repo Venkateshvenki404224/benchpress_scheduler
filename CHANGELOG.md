@@ -14,9 +14,10 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ### Changed
 
-- **After the upgrade, a site with a host has one new event type, "Book a demo".** It is unlisted, and Off while the
-  product page is off. Where the product page is already on, it is On, and a host without weekly hours gets Monday to
-  Friday, 09:00 to 17:00.
+- **After the upgrade, a site with a host has one new event type, "Book a demo".** It is unlisted, and the upgrade makes
+  nobody newly bookable and adds no weekly hours: the event type is Off, unless the product page is already on and its
+  host already has hours and another active event type. Where the button is hidden for this, Workspace > Product page
+  says what to do.
 - **The product page no longer has the Calendly price comparison**, and it shows the name and logo from Branding.
 
 ### Fixed

@@ -67,6 +67,7 @@ class DemoLinkCase(IntegrationTestCase):
 		return host
 
 	def switch(self, on: bool, user: str = "Administrator"):
+		frappe.local.message_log = []  # Frappe 16.0 also tells about the usernames of the people made above
 		frappe.set_user(user)
 		doc = frappe.get_doc("Website Settings")
 		doc.home_page = "product" if on else ""

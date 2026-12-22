@@ -323,6 +323,10 @@ jobs:
         env:
           CI: "Yes"
 
+      - name: Add a host on the last release
+        working-directory: /home/runner/frappe-bench/sites
+        run: ../env/bin/python "$GITHUB_WORKSPACE/benchpress_scheduler/.github/helper/upgrade_demo_link.py" seed test_site
+
       - name: Move to this code and migrate
         working-directory: /home/runner/frappe-bench
         run: |
@@ -332,6 +336,16 @@ jobs:
           bench setup requirements --python
           bench build --app benchpress_scheduler
           bench --site test_site migrate
+        env:
+          CI: "Yes"
+
+      - name: The host has one default event type, also after a second migrate
+        working-directory: /home/runner/frappe-bench/sites
+        run: |
+          check() { ../env/bin/python "$GITHUB_WORKSPACE/benchpress_scheduler/.github/helper/upgrade_demo_link.py" check test_site; }
+          check
+          (cd .. && bench --site test_site migrate)
+          check
         env:
           CI: "Yes"
 

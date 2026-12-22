@@ -8,10 +8,12 @@ from unittest import mock
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, getdate
 
 from benchpress_scheduler import landing
 from benchpress_scheduler.api import admin, public
 from benchpress_scheduler.benchpress_scheduler.doctype.scheduler_settings.scheduler_settings import SettingsError
+from benchpress_scheduler.engine.slots import utcnow
 from benchpress_scheduler.landing import demo_link, sync
 from benchpress_scheduler.setup import install
 from benchpress_scheduler.tests import factory
@@ -71,12 +73,37 @@ class DemoLinkCase(IntegrationTestCase):
 		frappe.set_user(user)
 		doc = frappe.get_doc("Website Settings")
 		doc.home_page = "product" if on else ""
-		doc.save(ignore_permissions=True)
+		doc.save()  # with the user's own permissions: only a Website Manager may turn the page on
 		frappe.set_user("Administrator")
 		frappe.flags.pop("sched_product_page_on", None)
 
 	def setting(self, field: str):
 		return frappe.db.get_single_value(SETTINGS, field)
+
+	def quiet_host(self, key: str, **values):
+		"""A host from before this app version: no default link was made for them."""
+		with mock.patch.object(demo_link, "ensure_default_link"):
+			return self.host(key, **values)
+
+	def switch_page_without_trigger(self):
+		frappe.db.set_single_value("Website Settings", "home_page", "product")
+
+	def clear_hours(self, host, **override):
+		"""The host keeps their schedule, without weekly hours, with one date override if asked."""
+		schedule = frappe.get_doc(SCHEDULE, {"host": host.name})
+		schedule.update({"hours": [], "overrides": [override] if override else []})
+		schedule.save(ignore_permissions=True)
+		return schedule
+
+	def set_active(self, host, value: int):
+		host = frappe.get_doc(HOST, host.name)
+		host.is_active = value
+		host.save()
+
+	def assert_waiting(self, host, before: dict, added=(0, 0, 1)):
+		self.assertEqual(self.added(before), added)
+		self.assertEqual((self.event().host, self.event().is_active, self.setting("demo_link_pending")), (host.name, 0, 1))
+		self.assertNotIn("/book/", self.html())
 
 	def counts(self) -> dict:
 		return {doctype: frappe.db.count(doctype) for doctype in (HOST, SCHEDULE, EVENT)}
@@ -113,9 +140,6 @@ class TestDefaultLink(DemoLinkCase):
 		self.migrate()  # the page is on: still nobody is made a host
 		self.assertEqual(self.added(before), (0, 0, 0))
 
-	def switch_page_without_trigger(self):
-		frappe.db.set_single_value("Website Settings", "home_page", "product")
-
 	def test_migrate_with_a_host_makes_one_waiting_event_type(self):
 		with mock.patch.object(demo_link, "ensure_default_link"):
 			host = self.host("alex")
@@ -131,16 +155,103 @@ class TestDefaultLink(DemoLinkCase):
 		self.migrate()
 		self.assertEqual(self.added(before), (0, 0, 1))
 
-	def test_migrate_with_the_page_on_makes_it_bookable(self):
-		with mock.patch.object(demo_link, "ensure_default_link"):
-			host = self.host("alex", zone="Asia/Tokyo")
+	def test_migrate_with_the_page_on_turns_it_on_for_a_host_people_can_already_book(self):
+		host = self.quiet_host("alex", hours=True)
+		factory.make_event(host=host.name)
 		self.switch_page_without_trigger()
+		before = self.counts()
 		self.migrate()
+		self.assertEqual(self.added(before), (0, 0, 1))
 		self.assertEqual((self.event().is_active, self.setting("demo_link_pending")), (1, 0))
-		schedule = frappe.get_doc(SCHEDULE, frappe.db.get_value(HOST, host.name, "default_schedule"))
+		self.assertEqual(demo_link.resolve().state, "working")
+
+	def test_migrate_with_the_page_on_publishes_nobody_new(self):
+		self.switch_page_without_trigger()
+		for key, hours, other in (("alex", False, {"is_active": 1}), ("blair", True, None), ("casey", True, {"is_active": 0})):
+			with self.subTest(key):
+				host = self.quiet_host(key, hours=hours)
+				if other:
+					factory.make_event(host=host.name, **other)
+				before = self.counts()
+				self.migrate()
+				self.assert_waiting(host, before)
+				self.migrate()
+				self.assert_waiting(host, before)
+				self.switch(False)
+				self.switch(True)  # someone turns the page on themselves: now it is live
+				self.assertEqual(demo_link.resolve().state, "working")
+				frappe.db.set_value(HOST, host.name, "is_active", 0)
+				frappe.db.set_single_value(SETTINGS, FRESH)
+
+	def test_doing_what_the_panel_says_after_migrate_gives_a_working_button(self):
+		self.switch_page_without_trigger()
+		host = self.quiet_host("alex")
+		self.migrate()
+		status = admin.get_landing_link_status()
+		self.assertEqual((status["page_on"], status["state"], status["owner"]), (True, "pending", "Demo alex"))
+		self.assertFalse(status["next_owner"]["has_hours"])
+		factory.make_schedule(host.name)
+		self.assertTrue(admin.get_landing_link_status()["next_owner"]["has_hours"])
+		event = self.event()
+		event.is_active = 1
+		event.save()
+		self.assertEqual(admin.get_landing_link_status()["state"], "working")
+		self.assertIn("/book/", self.html())
+
+	def test_a_new_host_does_not_publish_the_host_who_waits(self):
+		self.switch_page_without_trigger()
+		waiting = self.quiet_host("alex")
+		self.migrate()
+		before = self.counts()
+		self.host("blair")
+		self.assert_waiting(waiting, before, (1, 0, 0))
+
+	def test_hours_of_the_default_schedule(self):
+		self.switch_page_without_trigger()
+		schedule = frappe.get_doc(SCHEDULE, self.host("alex", zone="Asia/Tokyo").default_schedule)
 		self.assertEqual(schedule.timezone, "Asia/Tokyo")
 		self.assertEqual([row.weekday for row in schedule.hours], list(demo_link.WORKDAYS))
 		self.assertEqual({(str(row.start_time), str(row.end_time)) for row in schedule.hours}, {("9:00:00", "17:00:00")})
+
+	def test_a_host_who_is_switched_on_again(self):
+		host = self.quiet_host("alex")
+		frappe.db.set_value(HOST, host.name, "is_active", 0)
+		self.switch(True)
+		self.assertFalse(self.setting("demo_link_created"))
+		self.set_active(host, 1)
+		self.assertEqual((self.event().host, demo_link.resolve().state), (host.name, "working"))
+		# the same with a link that waits
+		self.set_active(host, 0)
+		self.switch(False)
+		event = self.event().name
+		frappe.db.set_value(EVENT, event, "is_active", 0)
+		frappe.db.set_single_value(SETTINGS, "demo_link_pending", 1)
+		self.switch(True)
+		self.assertTrue(self.setting("demo_link_pending"))
+		self.set_active(host, 1)
+		self.assertEqual((self.event().name, demo_link.resolve().state), (event, "working"))
+
+	def test_saving_an_active_host_does_nothing(self):
+		host = self.quiet_host("alex")
+		self.set_active(host, 1)
+		self.assertFalse(self.setting("demo_link_created"))
+
+	def test_the_app_works_before_migrate_has_added_the_settings(self):
+		fields = ("demo_event_type", "demo_link_created", "demo_link_pending")
+		self.addCleanup(frappe.clear_cache, doctype=SETTINGS)
+		frappe.db.delete("DocField", {"parent": SETTINGS, "fieldname": ("in", fields)})
+		frappe.db.delete("Singles", {"doctype": SETTINGS, "field": ("in", fields)})
+		frappe.clear_cache(doctype=SETTINGS)
+		frappe.db.value_cache.clear()
+		host = self.host("alex", hours=True)
+		event = factory.make_event(host=host.name)
+		event.is_active = 0
+		event.save()
+		frappe.delete_doc(EVENT, event.name)
+		self.set_active(host, 0)
+		self.set_active(host, 1)
+		self.switch(True)
+		self.assertNotIn("/book/", self.html())
 
 	def test_the_first_host_gets_the_link_and_keeps_the_hours(self):
 		self.switch_page_without_trigger()
@@ -169,16 +280,26 @@ class TestDefaultLink(DemoLinkCase):
 		frappe.db.set_value(HOST, gone.name, "creation", "2020-01-01 00:00:00")
 		frappe.db.set_value("User", gone.user, "enabled", 0)
 		self.assertEqual(demo_link.pick_owner().host, with_hours.name)
+		empty = self.clear_hours(with_hours)
+		self.assertEqual(demo_link.pick_owner().host, first.name)  # hours can be added for them, never to a schedule
+		self.assertFalse(demo_link.pick_owner().has_hours)
+		empty.append("hours", {"weekday": "Monday", "start_time": "09:00", "end_time": "10:00"})
+		empty.save(ignore_permissions=True)
+		self.assertEqual(demo_link.pick_owner().host, with_hours.name)
 		frappe.db.set_value(HOST, with_hours.name, "is_active", 0)
 		self.assertEqual(demo_link.pick_owner().host, first.name)
 		frappe.db.set_value(HOST, first.name, "is_active", 0)
 		self.assertIsNone(demo_link.pick_owner())
 		old, new = self.person("old", "System Manager"), self.person("new", "System Manager")
+		frappe.get_doc("User", first.user).add_roles("System Manager")
 		frappe.db.set_value("User", old, "creation", "2020-01-01 00:00:00")
 		self.assertIsNone(demo_link.pick_owner())
 		self.assertEqual(demo_link.pick_owner(new).user, new)
 		self.assertEqual(demo_link.pick_owner("Administrator").user, old)
 		self.assertEqual(demo_link.pick_owner(first.user).user, old)  # a host who was switched off is not switched on again
+		scheduler_admin, website_manager = self.person("admin", "Scheduler Admin"), self.person("web", "Website Manager")
+		self.assertEqual(demo_link.pick_owner(scheduler_admin).user, scheduler_admin)
+		self.assertIsNone(demo_link.pick_owner(website_manager))
 
 
 class TestSwitchOn(DemoLinkCase):
@@ -202,11 +323,35 @@ class TestSwitchOn(DemoLinkCase):
 		messages = [message.message for message in frappe.local.message_log]
 		self.assertEqual(messages, ["T37 now takes demo bookings. Their name, photo and free times are public."])
 
-	def test_by_a_website_manager_who_enrols_only_themselves(self):
+	def test_a_website_manager_enrols_nobody(self):
 		self.person("older", "System Manager")
-		me, before = self.person("me", "Website Manager"), self.counts()
-		self.switch(True, me)
-		self.assert_bookable_by(me, before)
+		me = self.person("me", "Website Manager")
+		for inactive_host in (False, True):
+			if inactive_host:
+				with mock.patch.object(demo_link, "ensure_default_link"):
+					factory.make_host(me, "landing-me")
+				frappe.db.set_value(HOST, {"user": me}, "is_active", 0)
+			before, roles = self.counts(), frappe.db.count("Has Role")
+			self.switch(True, me)
+			self.assertTrue(landing.is_on())
+			self.assertEqual(self.added(before), (0, 0, 0))
+			self.assertEqual(frappe.db.count("Has Role"), roles)
+			self.assertEqual(admin.get_landing_link_status()["state"], "missing")
+			self.assertNotIn("/book/", self.html())
+			self.switch(False)
+
+	def test_a_website_manager_turns_it_on_for_a_host_who_exists(self):
+		host = self.host("alex", hours=True)
+		self.switch(True, self.person("me", "Website Manager"))
+		self.assertEqual((self.event().host, demo_link.resolve().state), (host.name, "working"))
+
+	def test_only_a_website_manager_can_turn_it_on(self):
+		self.host("alex", hours=True)
+		for role in ("System Manager", "Scheduler Admin", "Scheduler Host"):
+			with self.assertRaises(frappe.PermissionError):
+				self.switch(True, self.person("me", role))
+			frappe.set_user("Administrator")
+		self.assertFalse(self.event().is_active)
 
 	def test_by_administrator_takes_the_oldest_system_manager(self):
 		older = self.person("older", "System Manager")
@@ -233,7 +378,7 @@ class TestSwitchOn(DemoLinkCase):
 		frappe.set_user(me)
 		doc = frappe.get_doc("Website Settings")
 		doc.title_prefix = "x"
-		doc.save(ignore_permissions=True)
+		doc.save()
 		self.assertEqual(self.added(before), (0, 0, 0))
 
 	def test_the_waiting_event_type_is_turned_on_with_hours(self):
@@ -252,6 +397,58 @@ class TestSwitchOn(DemoLinkCase):
 		self.assertEqual(self.added(before), (0, 0, 0))
 		self.assertEqual(self.event().host, host.name)
 
+	def test_an_empty_schedule_is_never_filled(self):
+		host = self.host("alex", hours=True)
+		self.clear_hours(host)
+		shown = admin.get_landing_link_status()["next_owner"]
+		self.assertEqual(shown, {"display_name": "Demo alex", "has_hours": False, "gets_hours": False})
+		before = self.counts()
+		self.switch(True)
+		self.assertEqual(self.added(before), (0, 0, 0))
+		self.assertFalse(frappe.db.count("Scheduler Schedule Hours", {"parent": host.default_schedule}))
+		self.assertEqual((self.event().host, demo_link.resolve().state), (host.name, "no_hours"))
+
+	def test_it_moves_to_a_host_with_hours_when_its_host_has_none(self):
+		empty = self.host("alex", hours=True)
+		self.clear_hours(empty)
+		other = self.host("blair", hours=True)
+		self.assertEqual(admin.get_landing_link_status()["next_owner"]["display_name"], "Demo blair")
+		self.switch(True)
+		self.assertEqual((self.event().host, demo_link.resolve().state), (other.name, "working"))
+
+	def test_date_overrides_count_until_they_have_passed(self):
+		host = self.host("alex", hours=True)
+		today = getdate(utcnow())
+		opening = {"start_time": "09:00", "end_time": "12:00"}
+		for days, closed, usable in ((10, 0, True), (-10, 0, False), (10, 1, False)):
+			self.clear_hours(host, date_from=add_days(today, days), is_unavailable=closed, **({} if closed else opening))
+			self.assertEqual(demo_link.pick_owner().has_hours, usable, (days, closed))
+			self.assertEqual(admin.get_landing_link_status()["next_owner"]["has_hours"], usable)
+		schedule = self.clear_hours(host, date_from=add_days(today, 10), **opening)
+		self.switch(True)
+		self.assertEqual(demo_link.resolve().state, "working")
+		event = self.event()
+		self.assertTrue(public.get_slots(event.route_key, add_days(today, 10).strftime("%Y-%m"))["slots"])
+		schedule.append("overrides", {"date_from": add_days(today, 10), "is_unavailable": 1})
+		schedule.save(ignore_permissions=True)
+		self.assertEqual(demo_link.resolve().state, "no_hours")  # a closed row removes the whole date
+
+	def test_a_waiting_team_event_type_is_described_as_it_is(self):
+		host = self.host("alex", hours=True)
+		self.host("blair", hours=True)
+		team = factory.make_team("Demo team", "landing-team", [(host.name, True)])
+		event = self.event()
+		event.update({"owner_kind": "Team", "team": team.name, "host": None, "title": "Meet the team"})
+		event.append("hosts", {"host": host.name, "role": "Fixed"})
+		event.kind = "Collective"
+		event.save()
+		self.assertTrue(self.setting("demo_link_pending"))
+		shown = admin.get_landing_link_status()
+		self.assertEqual((shown["state"], shown["title"], shown["owner"], shown["next_owner"]), ("working", "Meet the team", "Demo team", None))
+		self.switch(True)
+		self.assertEqual((self.event().name, demo_link.resolve().state), (event.name, "working"))
+		self.assertIn(f"/book/{event.route_key}", self.html())
+
 	def test_it_moves_when_its_host_has_left(self):
 		left = self.host("alex")
 		event = self.event().name
@@ -259,8 +456,8 @@ class TestSwitchOn(DemoLinkCase):
 		self.switch(True)
 		self.assertEqual((self.setting("demo_link_pending"), demo_link.resolve().state), (1, "off"))  # nobody to move to
 		self.switch(False)
-		me = self.person("me", "System Manager")
-		self.assertTrue(admin.get_landing_link_status()["next_owner"]["will_enrol"])
+		me = self.person("me", "System Manager", "Website Manager")
+		self.assertTrue(admin.get_landing_link_status()["next_owner"]["gets_hours"])
 		self.switch(True, me)
 		self.assertEqual(self.event().name, event)
 		self.assertEqual(frappe.db.get_value(HOST, self.event().host, "user"), me)
@@ -269,12 +466,12 @@ class TestSwitchOn(DemoLinkCase):
 
 	def test_the_next_owner_shown_is_the_person_who_gets_it(self):
 		self.person("older", "System Manager")
-		me = self.person("me", "System Manager")
+		me = self.person("me", "System Manager", "Website Manager")
 		frappe.db.set_value("User", me, "full_name", "Sam Rivera")
 		frappe.set_user(me)
 		shown = admin.get_landing_link_status()
 		self.assertEqual((shown["page_on"], shown["state"]), (False, "missing"))
-		self.assertEqual(shown["next_owner"], {"display_name": "Sam Rivera", "has_hours": False, "will_enrol": True})
+		self.assertEqual(shown["next_owner"], {"display_name": "Sam Rivera", "has_hours": False, "gets_hours": True})
 		self.switch(True, me)
 		self.assertEqual(frappe.db.get_value(HOST, self.event().host, "display_name"), "Sam Rivera")
 
@@ -319,6 +516,14 @@ class TestChoiceIsKept(DemoLinkCase):
 		self.save_settings(demo_event_type="")
 		self.migrate()
 		self.assertEqual((self.added(before), self.setting("demo_event_type") or ""), ((0, 0, 0), ""))
+
+	def test_none_chosen_before_the_default_exists_is_kept(self):
+		self.save_settings(demo_event_type="", demo_link_created=1)  # what Workspace sends for None
+		self.switch(True)
+		before = self.counts()
+		self.host("alex", hours=True)
+		self.assertEqual(self.added(before), (1, 1, 0))
+		self.assertEqual(admin.get_landing_link_status()["state"], "none")
 
 	def test_deleting_it_is_final(self):
 		self.host("alex", hours=True)
@@ -382,7 +587,7 @@ class TestStates(DemoLinkCase):
 
 	def test_working_and_each_reason_it_is_hidden(self):
 		link = self.assert_state("working")
-		self.assertEqual((link.title, link.owner, link.path), ("Book a demo", "Demo alex", "/book/h/landing-alex/book-a-demo"))
+		self.assertEqual((link.path, link.embed_path), ("/book/h/landing-alex/book-a-demo", "/book/e/h/landing-alex/book-a-demo"))
 		for doctype, name, field, state in (
 			(EVENT, self.event().name, "is_active", "off"),
 			(HOST, self.owner.name, "is_active", "owner_off"),
@@ -417,7 +622,7 @@ class TestStates(DemoLinkCase):
 		robin = factory.make_event(team=team.name, kind="Round robin", hosts=hosts)
 		self.save_settings(demo_event_type=robin.name)
 		link = self.assert_state("working")  # one rotating host with hours is enough
-		self.assertEqual((link.owner, link.path), ("Demo team", f"/book/{robin.route_key}"))
+		self.assertEqual((admin.get_landing_link_status()["owner"], link.path), ("Demo team", f"/book/{robin.route_key}"))
 		together = factory.make_event(team=team.name, kind="Collective", hosts=[{**host, "role": "Fixed"} for host in hosts])
 		self.save_settings(demo_event_type=together.name)
 		self.assert_state("no_hours")
@@ -425,6 +630,14 @@ class TestStates(DemoLinkCase):
 		self.assert_state("working")
 		frappe.db.set_value("Scheduler Team", team.name, "is_active", 0)
 		self.assert_state("owner_off")
+
+	def test_the_page_reads_the_host_once_and_never_their_name(self):
+		with mock.patch.object(demo_link, "get_owner_name", side_effect=AssertionError), mock.patch.object(
+			frappe.db, "sql", wraps=frappe.db.sql
+		) as sql:
+			self.assertIn("/book/", self.html())
+		reads = [str(call.args[0]) for call in sql.call_args_list if call.args and "tabScheduler Host`" in str(call.args[0])]
+		self.assertEqual(len(reads), 1, reads)
 
 	def test_status_names_no_account(self):
 		status = admin.get_landing_link_status()
@@ -553,39 +766,87 @@ class TestPage(DemoLinkCase):
 		self.assertEqual(policy.split("; ")[-1], "frame-ancestors 'self' https://www.example.com")
 
 
-class TestSync(IntegrationTestCase):
-	def design(self) -> str:
-		"""The parts of the design page that sync.py changes, each as often as it expects them."""
-		github = f'<a class="btn btn-secondary" href="{sync.GITHUB}">Source on GitHub</a>'
-		demo = f'<a class="btn btn-primary" href="{sync.DEMO_FROM}">Book a demo</a>'
-		parts = [old * times for old, _new, times in sync.REPLACEMENTS if old not in (demo, sync.SIGN_IN)]
-		styles = "\n.plan-calc { }" * 3 + "\n.cmp { }" * 7
-		calculator = '\n<div class="plan-calc js-only"><p class="src">x</p>\n</div>\n'
-		script = "\n  /* ---------- pricing calculator ---------- */\n  (function pricing() {\n  })();\n"
-		return (
-			"<script></script><script></script>" + demo * 2 + demo + "\n" + github + "".join(parts) + sync.SIGN_IN
-			+ '<a class="powered" href="#">x</a>' * 2 + styles + "\n.plan-main, .plan-calc { }" + calculator + script
-		)
+GITHUB = "https://github.com/Venkateshvenki404224/benchpress_scheduler"
+DEMO = '<a class="btn btn-primary" href="https://scheduler.benchpress.example.com/book/h/benchpress/demo">Book a demo</a>'
+# The parts of the design page that sync.py changes, written out so that a wrong rule in sync.py cannot hide here
+DESIGN = f"""<title>Benchpress Scheduler: scheduling on your own server</title>
+<meta name="description" content="Self-hosted booking links and team scheduling. Try how it works in your browser: book a time, change the rules, race fifty people for one slot.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+  .plan-main, .plan-calc {{ padding: 1px; }}
+  .plan-calc {{ a: b; }}
+  .plan-calc h3 {{ a: b; }}
+  .plan-calc .src {{ a: b; }}
+  .cmp {{ a: b; }}
+  .cmp a {{ a: b; }}
+  .cmp b {{ a: b; }}
+  .cmp c {{ a: b; }}
+  .cmp d {{ a: b; }}
+  .cmp e {{ a: b; }}
+  .cmp f {{ a: b; }}
+</style>
+</head>
+<a class="brand" href="#top" aria-label="Benchpress Scheduler, top of page"><img src="assets/logo.svg" alt="" width="28" height="28">Benchpress Scheduler</a>
+        <li><a href="#pricing">Pricing</a></li>
+{DEMO}
+<h1 id="hero-title">Scheduling on your own server.</h1>
+<p>Booking links and team scheduling. Every booking stays in your database.</p>
+{DEMO}
+<a class="powered" href="https://benchpress.cloud"><span>Powered by</span></a>
+<a class="feat-try" href="#install">Try it on this page</a>
+  <!-- pricing: one plan -->
+  <div class="plan-calc js-only">
+    <p class="src">Another product, list price</p>
+  </div>
+  <section class="closing" aria-labelledby="closing-title">
+<p>See it with your own team’s hours in a short call.</p>
+{DEMO}
+<a class="btn btn-secondary" href="{GITHUB}">Source on GitHub</a>
+<a class="brand" href="#top"><img src="assets/logo.svg" alt="" width="36" height="36">Benchpress Scheduler</a>
+<a class="powered" href="https://benchpress.cloud"><span>Powered by</span></a>
+<p>Powered by Benchpress. Free software under the GNU AGPL v3.</p>
+<script>
+  /* ---------- pricing calculator ---------- */
+  (function pricing() {{
+    var seats = 1;
+  }})();
+</script>
+<script></script>
+</body>
+"""
+SERVED = (
+	'<title>__BRAND_NAME__: __TITLE_HEADLINE__</title>',
+	'<meta name="description" content="__META_DESCRIPTION__">',
+	'<link rel="icon" href="__FAVICON__">',
+	'<a class="brand" href="#top" aria-label="__BRAND_NAME__, top of page"><img src="__BRAND_LOGO__" alt="" width="28" height="28">__BRAND_NAME__</a>',
+	'<!--software--><li><a href="#pricing">Pricing</a></li><!--/software-->\n        <li><a href="/login">Sign in</a></li>',
+	'<h1 id="hero-title">__HEADLINE__</h1>',
+	"<p>__INTRO__</p>",
+	"<!--demo--><p>See it with your own team’s hours in a short call.</p><!--/demo-->",
+	f'<!--software--><a class="btn btn-secondary" href="{GITHUB}">Source on GitHub</a><!--/software-->',
+	'<img src="__BRAND_LOGO__" alt="" width="36" height="36">__BRAND_NAME__</a>',
+	"<p><!--powered-->Powered by Benchpress. <!--/powered-->Free software under the GNU AGPL v3.</p>",
+	"  <!--software--><!-- pricing: one plan -->",
+	'  <!--/software--><section class="closing"',
+)
 
+
+class TestSync(IntegrationTestCase):
 	def test_the_marks_and_blocks_are_put_in_and_the_served_page_has_them(self):
-		served = landing.page_html()
-		for html in (sync.transform(self.design()), served):
-			marks = set(landing.MARK.findall(html))
-			self.assertEqual(
-				marks,
-				{
-					"__CSP_NONCE__", "__DEMO_URL__", "__DEMO_EMBED_URL__", "__DEMO_LABEL__", "__BRAND_NAME__", "__BRAND_LOGO__",
-					"__FAVICON__", "__HEADLINE__", "__TITLE_HEADLINE__", "__INTRO__", "__META_DESCRIPTION__",
-				},
-			)
+		link = '<!--demo--><a class="btn btn-primary" href="__DEMO_URL__" data-benchpress-popup data-url="__DEMO_EMBED_URL__" data-title="__DEMO_LABEL__">__DEMO_LABEL__</a><!--/demo-->'
+		for html in (sync.transform(DESIGN), landing.page_html()):
+			for part in SERVED:
+				self.assertEqual(html.count(part), 1, part)
+			self.assertEqual(html.count(link), 3)
+			self.assertEqual(html.count('<!--powered--><a class="powered"'), 2)
+			self.assertEqual(html.count("data-benchpress-floating"), 1)
+			self.assertEqual(html.count('<script nonce="__CSP_NONCE__">'), 2)
 			for block in landing.BLOCKS:
-				self.assertTrue(html.count(f"<!--{block}-->"))
 				self.assertEqual(html.count(f"<!--{block}-->"), html.count(f"<!--/{block}-->"), block)
-			for gone in ("plan-calc", ".cmp", "pricing()", "/book/h/"):
+			for gone in ("plan-calc", ".cmp", "pricing()", "/book/h/", "list price"):
 				self.assertNotIn(gone, html)
-		for _old, new, _times in sync.REPLACEMENTS:
-			self.assertIn(new, served)
 
 	def test_a_part_that_moved_stops_the_script(self):
-		with self.assertRaises(SystemExit):
-			sync.transform(self.design().replace("</head>", ""))
+		for part in ("</head>", "Every booking stays in your database.", '<div class="plan-calc js-only">'):
+			with self.assertRaises(SystemExit):
+				sync.transform(DESIGN.replace(part, ""))

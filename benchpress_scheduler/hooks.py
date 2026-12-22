@@ -109,8 +109,8 @@ doc_events = {
 	"Scheduler Booking": _REPORTS_CHANGED,
 	"Scheduler Event Type": _REPORTS_CHANGED,
 	"Scheduler Host": {
-		**_REACH_CHANGED,
 		"after_insert": "benchpress_scheduler.landing.demo_link.on_host_insert",
+		"on_update": [*_REACH_CHANGED["on_update"], "benchpress_scheduler.landing.demo_link.on_host_update"],
 		"on_trash": [*_REACH_CHANGED["on_trash"], _HOST_REMOVED],
 	},
 	"Scheduler Team": _REACH_CHANGED,

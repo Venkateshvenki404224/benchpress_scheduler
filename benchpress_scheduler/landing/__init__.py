@@ -99,18 +99,18 @@ def render_page(nonce: str) -> str:
 		"__BRAND_NAME__": branding["organisation_name"],
 		"__BRAND_LOGO__": get_guest_file(branding["logo"]),
 		"__FAVICON__": get_guest_file(branding["favicon"]),
-		"__HEADLINE__": settings.landing_headline or HEADLINE,
-		"__TITLE_HEADLINE__": settings.landing_headline or TITLE_HEADLINE,
-		"__INTRO__": settings.landing_intro or INTRO,
-		"__META_DESCRIPTION__": settings.landing_intro or META_DESCRIPTION,
-		"__DEMO_LABEL__": settings.landing_button_label or DEMO_LABEL,
+		"__HEADLINE__": settings.get("landing_headline") or HEADLINE,
+		"__TITLE_HEADLINE__": settings.get("landing_headline") or TITLE_HEADLINE,
+		"__INTRO__": settings.get("landing_intro") or INTRO,
+		"__META_DESCRIPTION__": settings.get("landing_intro") or META_DESCRIPTION,
+		"__DEMO_LABEL__": settings.get("landing_button_label") or DEMO_LABEL,
 		"__DEMO_URL__": link.path if link else "",
 		"__DEMO_EMBED_URL__": link.embed_path if link else "",
 	}
 	shown = {
 		"demo": bool(link),
-		"powered": is_shown(settings.show_powered_by),
-		"software": is_shown(settings.landing_show_software),
+		"powered": is_shown(settings.get("show_powered_by")),
+		"software": is_shown(settings.get("landing_show_software")),
 	}
 	return fill_page(page_html(), marks, shown)
 

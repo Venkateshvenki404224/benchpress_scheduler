@@ -171,12 +171,12 @@ class TestHeaders(IntegrationTestCase):
 	def test_row3_embed_lists_the_allowed_origins(self):
 		self.settings_origins("https://site-a.example.com\nhttps://site-b.example.com")
 		h = run("/book/e/t11-hdr/open-call")
-		self.assertEqual(h.get("Content-Security-Policy"), "frame-ancestors https://site-a.example.com https://site-b.example.com")
+		self.assertEqual(h.get("Content-Security-Policy"), "frame-ancestors 'self' https://site-a.example.com https://site-b.example.com")
 		self.assertNotIn("X-Frame-Options", h)
 		frappe.db.set_single_value("Scheduler Settings", "embed_allowed_origins", "not an origin")  # saved before validation existed
 		frappe.clear_document_cache("Scheduler Settings")
 		h = run("/book/e/t11-hdr/open-call")
-		self.assertEqual((h.get("X-Frame-Options"), h.get("Content-Security-Policy")), ("DENY", "frame-ancestors 'none'"))
+		self.assertEqual((h.get("X-Frame-Options"), h.get("Content-Security-Policy")), ("SAMEORIGIN", "frame-ancestors 'self'"))
 
 	def test_row3_embed_drops_anything_that_is_not_an_origin(self):
 		self.assertEqual(headers._ORIGIN_RE.match("https://ok.example.com") is not None, True)

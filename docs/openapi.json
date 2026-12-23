@@ -1,0 +1,1333 @@
+{
+  "components": {
+    "responses": {
+      "Error": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "An error. Branch on the HTTP status first. `sched_error` codes and their statuses: INVALID (417), FORBIDDEN (403), NOT_FOUND (404), SLOT_TAKEN (409), EMAIL_CAP (409), OUTSIDE_WINDOW (417), NOT_CONFIGURED (409), RATE_LIMITED (429)."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "properties": {
+          "exc_type": {
+            "type": "string"
+          },
+          "sched_error": {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "data": {
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "description": "`token <api_key>:<api_secret>`, the API keys of a Frappe user.",
+        "in": "header",
+        "name": "Authorization",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "The methods of Benchpress Scheduler that stay stable from version 1.0.0. Generated from the app's contract spec.",
+    "title": "Benchpress Scheduler API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/method/benchpress_scheduler.api.host.accept_booking": {
+      "post": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.\n\nA request past its deadline becomes `Expired` and is answered with `INVALID`.",
+        "operationId": "host.accept_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "uid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "color": {},
+                        "end": {},
+                        "event_title": {},
+                        "hosts": {},
+                        "invitee_email": {},
+                        "invitee_name": {},
+                        "kind": {},
+                        "location_type": {},
+                        "no_show": {},
+                        "start": {},
+                        "status": {},
+                        "uid": {}
+                      },
+                      "required": [
+                        "uid",
+                        "status",
+                        "event_title",
+                        "color",
+                        "kind",
+                        "start",
+                        "end",
+                        "invitee_name",
+                        "invitee_email",
+                        "hosts",
+                        "location_type",
+                        "no_show"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Accepts a booking that waits for an answer.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.cancel_booking": {
+      "post": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.",
+        "operationId": "host.cancel_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "uid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "color": {},
+                        "end": {},
+                        "event_title": {},
+                        "hosts": {},
+                        "invitee_email": {},
+                        "invitee_name": {},
+                        "kind": {},
+                        "location_type": {},
+                        "no_show": {},
+                        "start": {},
+                        "status": {},
+                        "uid": {}
+                      },
+                      "required": [
+                        "uid",
+                        "status",
+                        "event_title",
+                        "color",
+                        "kind",
+                        "start",
+                        "end",
+                        "invitee_name",
+                        "invitee_email",
+                        "hosts",
+                        "location_type",
+                        "no_show"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Cancels a booking.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.decline_booking": {
+      "post": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.",
+        "operationId": "host.decline_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "uid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "color": {},
+                        "end": {},
+                        "event_title": {},
+                        "hosts": {},
+                        "invitee_email": {},
+                        "invitee_name": {},
+                        "kind": {},
+                        "location_type": {},
+                        "no_show": {},
+                        "start": {},
+                        "status": {},
+                        "uid": {}
+                      },
+                      "required": [
+                        "uid",
+                        "status",
+                        "event_title",
+                        "color",
+                        "kind",
+                        "start",
+                        "end",
+                        "invitee_name",
+                        "invitee_email",
+                        "hosts",
+                        "location_type",
+                        "no_show"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Declines a booking that waits for an answer.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.get_booking": {
+      "get": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.",
+        "operationId": "host.get_booking",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "booking": {},
+                        "history": {},
+                        "integrations": {}
+                      },
+                      "required": [
+                        "booking",
+                        "history",
+                        "integrations"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "One booking with its history and the state of its calendar, mail and webhook jobs.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.get_reschedule_slots": {
+      "get": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.\n\n`month` is `YYYY-MM`. Each item of `slots` has `start`, the value to book with.",
+        "operationId": "host.get_reschedule_slots",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "duration_minutes": {},
+                        "month": {},
+                        "slots": {}
+                      },
+                      "required": [
+                        "month",
+                        "duration_minutes",
+                        "slots"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "The free start times in one month for moving a booking.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.list_bookings": {
+      "get": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.\n\n`tab` is `upcoming`, `pending`, `past` or `cancelled`. `event_type` takes an event type's document name (`name` in `list_event_types`) and `host` a Scheduler Host document name. `date_from` and `date_to` are `YYYY-MM-DD`, days in your host time zone (the workspace default without a host profile). `page_size` is at most 100, and paging stops at 10,000 rows: narrow the dates to see further. When `total_capped` is true there may be more bookings than `total` says. Each item of `rows` has the same keys as the answer of `cancel_booking`; its `uid` is what the other host methods take.",
+        "operationId": "host.list_bookings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tab",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_type",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "rows": {},
+                        "total": {},
+                        "total_capped": {}
+                      },
+                      "required": [
+                        "rows",
+                        "total",
+                        "total_capped"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "One page of bookings and how many there are.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.list_event_types": {
+      "get": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.\n\n`scope` is `mine`, `team` or `all`.",
+        "operationId": "host.list_event_types",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "mine",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "items": {
+                        "properties": {
+                          "color": {},
+                          "duration_minutes": {},
+                          "is_active": {},
+                          "kind": {},
+                          "name": {},
+                          "owner_kind": {},
+                          "owner_label": {},
+                          "route_key": {},
+                          "slug": {},
+                          "title": {},
+                          "upcoming": {},
+                          "url": {}
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "slug",
+                          "route_key",
+                          "url",
+                          "kind",
+                          "duration_minutes",
+                          "color",
+                          "is_active",
+                          "owner_kind",
+                          "owner_label",
+                          "upcoming"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "The event types you may see.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.host.reschedule_booking": {
+      "post": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.\n\n`start` is UTC as `2026-12-08T05:30:00Z`. `get_reschedule_slots` lists the free times.",
+        "operationId": "host.reschedule_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "start": {
+                    "type": "string"
+                  },
+                  "uid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uid",
+                  "start"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "color": {},
+                        "end": {},
+                        "event_title": {},
+                        "hosts": {},
+                        "invitee_email": {},
+                        "invitee_name": {},
+                        "kind": {},
+                        "location_type": {},
+                        "no_show": {},
+                        "start": {},
+                        "status": {},
+                        "uid": {}
+                      },
+                      "required": [
+                        "uid",
+                        "status",
+                        "event_title",
+                        "color",
+                        "kind",
+                        "start",
+                        "end",
+                        "invitee_name",
+                        "invitee_email",
+                        "hosts",
+                        "location_type",
+                        "no_show"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Moves a booking to another time.",
+        "tags": [
+          "host"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.public.cancel_booking": {
+      "post": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).\n\n`reason` is at most 500 characters.",
+        "operationId": "public.cancel_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "booking": {}
+                      },
+                      "required": [
+                        "booking"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The invitee cancels their booking.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.public.create_booking": {
+      "post": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).\n\n`start` is UTC as `2026-12-08T05:30:00Z`, `tz` is an IANA time zone, and `answers` is an object keyed by question `key`. `consent` must be true when the workspace has a consent text. `idempotency_key` is 16 to 64 letters, digits, `-` or `_`: send the same one when you retry, and the answer has `replayed` true and an empty `manage_token`. Keep `manage_token`: the three methods for an invitee take it as `token`. A reschedule, also one by a host, replaces it, and it expires 7 days after the meeting ends. `form_stamp` comes from `get_public_page`: a booking sent less than 2 seconds after it was made is refused, and one without it gets a tighter limit. `captcha` is the Cloudflare Turnstile answer, needed when the workspace has Turnstile on.",
+        "operationId": "public.create_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "answers": {
+                    "type": "object"
+                  },
+                  "captcha": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "consent": {
+                    "type": "boolean"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "event_ref": {
+                    "type": "string"
+                  },
+                  "form_stamp": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "idempotency_key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "string"
+                  },
+                  "tz": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event_ref",
+                  "start",
+                  "name",
+                  "email",
+                  "tz",
+                  "answers",
+                  "consent",
+                  "idempotency_key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "booking": {},
+                        "ics": {},
+                        "manage_token": {},
+                        "replayed": {}
+                      },
+                      "required": [
+                        "booking",
+                        "manage_token",
+                        "ics",
+                        "replayed"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "Books a time.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.public.get_booking": {
+      "post": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).",
+        "operationId": "public.get_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "answers": {},
+                        "booking": {},
+                        "event_ref": {},
+                        "ics": {},
+                        "invitee_email": {}
+                      },
+                      "required": [
+                        "booking",
+                        "invitee_email",
+                        "answers",
+                        "event_ref",
+                        "ics"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The invitee's own booking, opened by its manage token.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.public.get_public_page": {
+      "get": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).\n\n`event.questions` lists the questions to answer in `create_booking`; `key` is the key to use in `answers`. `event.form_stamp` is the value to send back as `form_stamp`.",
+        "operationId": "public.get_public_page",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event_ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "events": {},
+                            "host": {}
+                          },
+                          "required": [
+                            "host",
+                            "events"
+                          ],
+                          "title": "A host page, h/<host>",
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "event": {},
+                            "host": {}
+                          },
+                          "required": [
+                            "host",
+                            "event"
+                          ],
+                          "title": "A host's event type, h/<host>/<event>",
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "event": {},
+                            "team": {}
+                          },
+                          "required": [
+                            "team",
+                            "event"
+                          ],
+                          "title": "A team's event type, t/<team>/<event>",
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "What a booking page shows: a host's list of event types, or one event type.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.public.get_slots": {
+      "get": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).\n\n`month` is `YYYY-MM` and must be inside the booking window. To list times for moving a booking, send its manage token as `reschedule_token`, with POST only. Each item of `slots` has `start`, the value to book with.",
+        "operationId": "public.get_slots.get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event_ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "duration_minutes": {},
+                        "month": {},
+                        "slots": {}
+                      },
+                      "required": [
+                        "month",
+                        "duration_minutes",
+                        "slots"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The free start times of an event type in one month.",
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).\n\n`month` is `YYYY-MM` and must be inside the booking window. To list times for moving a booking, send its manage token as `reschedule_token`, with POST only. Each item of `slots` has `start`, the value to book with.",
+        "operationId": "public.get_slots.post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "event_ref": {
+                    "type": "string"
+                  },
+                  "month": {
+                    "type": "string"
+                  },
+                  "reschedule_token": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event_ref",
+                  "month"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "duration_minutes": {},
+                        "month": {},
+                        "slots": {}
+                      },
+                      "required": [
+                        "month",
+                        "duration_minutes",
+                        "slots"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The free start times of an event type in one month.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.public.reschedule_booking": {
+      "post": {
+        "description": "Who may call it: Anyone, no sign-in (rate limited).\n\nThe answer carries a new `manage_token` and the old one stops working. A retry with the old token and the same `idempotency_key` within 10 minutes answers `replayed` true with an empty `manage_token`.",
+        "operationId": "public.reschedule_booking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "idempotency_key": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "string"
+                  },
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token",
+                  "start",
+                  "idempotency_key"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "booking": {},
+                        "ics": {},
+                        "manage_token": {},
+                        "replayed": {}
+                      },
+                      "required": [
+                        "booking",
+                        "manage_token",
+                        "ics",
+                        "replayed"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The invitee moves their booking to another time.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/method/benchpress_scheduler.api.reports.set_no_show": {
+      "post": {
+        "description": "Who may call it: Scheduler Host or Scheduler Admin.\n\nOnly a meeting that has ended and is `Confirmed` or `Completed` can be marked. `no_show` false takes the mark off.",
+        "operationId": "reports.set_no_show",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "no_show": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "uid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "properties": {
+                        "no_show": {},
+                        "no_show_at": {},
+                        "no_show_by": {},
+                        "uid": {}
+                      },
+                      "required": [
+                        "uid",
+                        "no_show",
+                        "no_show_at",
+                        "no_show_by"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer is under `message`."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "summary": "Marks a past meeting as a no-show, or takes the mark off.",
+        "tags": [
+          "reports"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{site}",
+      "variables": {
+        "site": {
+          "default": "your-site.example.com"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "description": "Invitee methods",
+      "name": "public"
+    },
+    {
+      "description": "Host methods",
+      "name": "host"
+    },
+    {
+      "description": "Report methods",
+      "name": "reports"
+    }
+  ]
+}

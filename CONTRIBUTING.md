@@ -41,6 +41,9 @@ and how to run the tests. The frontend is Vue 3 in `frontend/`; the server is th
   first. Change Frappe's behaviour through hooks and overrides, not with a parallel version of it.
 - **Add tests with the change.** Python tests go in `benchpress_scheduler/tests` and run on a real test site; frontend
   tests are Vitest files (`*.vitest.ts`) in `frontend/src`. A bug fix comes with a test that fails without it.
+- **An API change updates the reference.** Change the method's row in `benchpress_scheduler/tests/contract_spec.py`,
+  run `python -m benchpress_scheduler.tests.gen_api_doc` and commit `docs/API.md` and `docs/openapi.json`. A method
+  listed there as stable follows [What stays stable](docs/STABILITY.md).
 - **Screens and emails follow [UI standards](docs/UI-STANDARDS.md).** Every control is a `Ui*` component built on
   Reka UI, colours and spacing come from the design tokens, and `yarn check:kit` and `yarn check:design` enforce it.
 - **Do not commit the build output.** git ignores it; every bench builds it.

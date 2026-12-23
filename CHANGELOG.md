@@ -11,6 +11,9 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 - **The product page carries your name, logo, headline, intro and button label, and books a "Book a demo" event type
   you can change under Workspace > Product page.** The app makes that event type once and never brings it back after
   you remove it. It stays Off until the product page is turned on; Settings > System says first who takes the bookings.
+- **An [API reference](docs/API.md), an [OpenAPI file](docs/openapi.json) and a rule for
+  [what stays stable](docs/STABILITY.md) from 1.0.0.** The reference names the stable methods, the internal ones, and
+  the documents that are safe to use over Frappe's REST API.
 
 ### Changed
 

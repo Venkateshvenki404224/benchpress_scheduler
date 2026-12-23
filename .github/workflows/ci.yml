@@ -59,6 +59,23 @@ jobs:
       - name: CI scope (self-test)
         run: python .github/helper/ci_scope.py selftest
 
+  # No `needs` and no `if`: it also checks a change that only touches docs, which is where a hand edit of the
+  # generated files would come from.
+  api-docs:
+    name: API reference is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m benchpress_scheduler.tests.gen_api_doc
+      - run: git add -N docs && git diff --exit-code -- docs/API.md docs/openapi.json
+      - name: The OpenAPI file is valid
+        run: |
+          pip install openapi-spec-validator==0.9.0
+          openapi-spec-validator docs/openapi.json
+
   frontend:
     name: Frontend
     needs: changes
@@ -380,7 +397,7 @@ jobs:
   # their names follow the Node versions Frappe Cloud uses.
   ci-passed:
     name: CI passed
-    needs: [changes, lint, frontend, frappe-cloud-versions, server, upgrade]
+    needs: [changes, lint, api-docs, frontend, frappe-cloud-versions, server, upgrade]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -401,7 +418,7 @@ jobs:
 
   report-nightly:
     name: Report a failed night
-    needs: [changes, lint, frontend, frappe-cloud-versions, frappe-cloud, server, upgrade]
+    needs: [changes, lint, api-docs, frontend, frappe-cloud-versions, frappe-cloud, server, upgrade]
     if: ${{ failure() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     permissions:

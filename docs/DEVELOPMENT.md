@@ -43,13 +43,14 @@ CI (`.github/workflows/ci.yml`) runs on every pull request, on each push to `mai
 
 | Job | What it proves |
 | :-- | :-- |
-| What changed | Whether the change touches only docs: then every job below is skipped. The docs are `docs/`, the Markdown files at the root except `DESIGN.md`, `LICENSE`, the issue forms, the pull request template and the README pictures (`.github/helper/ci_scope.py`). Anything else, the nightly run and a manual run run everything |
+| What changed | Whether the change touches only docs: then every job below is skipped, except API reference. The docs are `docs/`, the Markdown files at the root except `DESIGN.md`, `LICENSE`, the issue forms, the pull request template and the README pictures (`.github/helper/ci_scope.py`). Anything else, the nightly run and a manual run run everything |
+| API reference is up to date | `docs/API.md` and `docs/openapi.json` match what `gen_api_doc.py` writes from `contract_spec.py` and the DocType files, and the OpenAPI file is valid. Runs on docs only changes too |
 | Lint, Frontend | Python errors (Ruff); type check, unit tests, UI kit, design and bundle checks, on the newest Node 24 |
 | Frappe Cloud build (Node …) | Frappe Cloud's own pre-build checks pass, and the build bench runs succeeds, on the **lowest Node the app declares** and on **Frappe Cloud's Node for a new Version 16 bench group** |
 | Server tests (Frappe v16.0.0, version-16) | The app installs and its tests pass on the first and the newest Frappe 16; every module imports |
 | Upgrade from the last release | A site on the last release tag moves to this code with `bench build` and `bench migrate`, as a Frappe Cloud update does |
 | Report a failed night | A red night opens or updates an issue labelled `nightly-ci` |
-| CI passed | The one check branch protection requires: every job passed, or the change is docs only and the jobs were skipped. The Frappe Cloud builds are not part of it |
+| CI passed | The one check branch protection requires: every job passed, or the change is docs only and the jobs it skips were skipped. The Frappe Cloud builds are not part of it |
 
 Frappe Cloud checks an app before it builds the bench image ([frappe/agent `builder.py`](https://github.com/frappe/agent/blob/master/agent/builder.py), `ImageBuilder._validate`): the bench's Python against `requires-python`, the bench's Node against `engines.node` of every `package.json` at the root and one folder down, and the bench's Frappe against `[tool.bench.frappe-dependencies]`. Then the build runs `yarn install --frozen-lockfile` and `yarn build` at the app root, and Yarn refuses any package in `frontend/yarn.lock` whose own `engines.node` leaves out the bench's Node. CI used to build on the newest Node 24 only, so a dependency that needs a later 24 passed CI and failed on a bench group with an earlier one (16 Dec 2026: `nopt@10.0.1` needs 24.15, the bench group had 24.12.0).
 
@@ -58,6 +59,14 @@ So:
 - `engines.node` in `package.json` and `frontend/package.json` is one lower bound, the same in both (`>=24.0.0`, Frappe 16's own). CI builds on exactly that Node, and Frappe Cloud refuses a bench with less, with a clear message.
 - Before you add or upgrade a frontend package, check its `engines.node` (`yarn info <package> engines`). If it needs a later Node than the floor, pin an older version (as `resolutions` does for `nopt`), or raise the floor in both `package.json` files on purpose and say so in the changelog: Frappe Cloud bench groups on an older Node stop building.
 - Raising the Frappe range in `pyproject.toml` (and `hooks.py`) means a bench group on an older Frappe refuses the update. The preflight checks 16.0.0 on purpose; change it only together with the README's compatibility table.
+
+`docs/API.md` and `docs/openapi.json` are generated: never edit them by hand. After a change to a method, to
+`benchpress_scheduler/tests/contract_spec.py` or to DocType permissions, run this at the app root and commit both files
+(it needs no bench or site):
+
+```sh
+python -m benchpress_scheduler.tests.gen_api_doc
+```
 
 Run the same checks on your machine before you push:
 

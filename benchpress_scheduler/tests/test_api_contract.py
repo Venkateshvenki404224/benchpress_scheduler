@@ -15,7 +15,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from benchpress_scheduler.engine import ratelimit
-from benchpress_scheduler.tests.contract_spec import GUEST_LIMITS, SPEC, TOKEN
+from benchpress_scheduler.tests.contract_spec import ERRORS, GUEST_LIMITS, SPEC, TOKEN
 
 APP_DIR = pathlib.Path(__file__).resolve().parent.parent
 API_DIR = APP_DIR / "api"
@@ -151,7 +151,7 @@ class TestApiContract(IntegrationTestCase):
 
 	def test_no_undocumented_whitelisted_method_in_api_modules(self):
 		documented = {(m, n) for m, n, *_ in SPEC} | set(FRAPPE_OVERRIDES)
-		for module in ("public", "host", "admin", "integrations", "oauth"):
+		for module in ("public", "host", "admin", "integrations", "oauth", "reports"):
 			mod = importlib.import_module(f"benchpress_scheduler.api.{module}")
 			for name, obj in vars(mod).items():
 				if inspect.isfunction(obj) and obj in frappe.whitelisted and getattr(obj, "__module__", "") == mod.__name__:
@@ -368,6 +368,7 @@ class TestApiContract(IntegrationTestCase):
 	def test_error_body_and_status(self):
 		from benchpress_scheduler.api._common import SCHED_ERROR_STATUS, sched_error
 
+		self.assertEqual(SCHED_ERROR_STATUS, ERRORS)  # the published table of the API reference
 		for code, status in SCHED_ERROR_STATUS.items():
 			frappe.local.response = frappe._dict()
 			with self.assertRaises(frappe.ValidationError if code in ("INVALID", "SLOT_TAKEN", "EMAIL_CAP", "OUTSIDE_WINDOW", "NOT_CONFIGURED") else Exception) as ctx:

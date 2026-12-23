@@ -206,6 +206,7 @@ All screenshots show invented demo data, in the default dark theme.
 | [First week as the admin](https://github.com/Venkateshvenki404224/benchpress_scheduler/wiki/Your-first-week-as-the-workspace-admin) | The order to set a workspace up: brand, defaults, people, hours |
 | [Integrations](docs/INTEGRATIONS.md) | Google setup, redirect addresses and scopes |
 | [Assignment rules](docs/ASSIGNMENT-RULES.md) | Who gets a round robin meeting: Round Robin and Load Balancing, rules by meeting type, answer and day |
+| [API reference](docs/API.md) · [OpenAPI file](docs/openapi.json) · [What stays stable](docs/STABILITY.md) | Connect another tool: the stable methods, the documents open over Frappe REST, and what will not change from 1.0 |
 | [Webhooks](docs/WEBHOOKS.md) · [Embedding](docs/EMBED.md) | Payloads, signatures, retries; the embed snippet |
 | [Running in production](docs/OPERATIONS.md) | The production checklist, monitoring, backups, upgrading, rate limits |
 | [Scale](docs/SCALE.md) | How it was tested with 1,000,000 bookings, the numbers, and the limits |

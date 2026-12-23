@@ -8,7 +8,8 @@ run, a manual run), and a push whose previous commit cannot be found.
 DOCS_ONLY is an allow-list, kept to files that no build, test or check reads. Markdown that a check does read stays
 out of it: DESIGN.md (frontend/src/design/__tests__/tokens.vitest.ts), benchpress_scheduler/templates/emails/README.md
 (tests/test_mail_layout.py) and frontend/src/components/ui/README.md (frontend/scripts/check-ui-kit.mjs). Add a path
-here only after checking that nothing in CI reads it.
+here only after checking that nothing in CI reads it. The exception is docs/API.md and docs/openapi.json: the
+"API reference is up to date" job reads them, and it runs on every change.
 
 Run in CI:  python .github/helper/ci_scope.py check   (env: EVENT, BEFORE; writes code=true|false to GITHUB_OUTPUT)
 Self-test:  python .github/helper/ci_scope.py selftest   (run by the Lint job of ci.yml)

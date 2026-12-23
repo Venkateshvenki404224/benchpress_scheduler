@@ -40,6 +40,9 @@ Example body:
 }
 ```
 
+`"version": 1` is the version of this payload: [What stays stable](STABILITY.md) says what will not change in it from version
+1.0.0, and how a breaking change is announced. New fields may appear; ignore the ones you do not know.
+
 `previous_start_utc` is set on `booking.rescheduled`. The payload never carries a manage token or a reschedule or
 cancel link. The body is rebuilt on each attempt, so a retry shows the booking's current state.
 

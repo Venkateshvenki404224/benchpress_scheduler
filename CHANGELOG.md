@@ -35,6 +35,9 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
   Benchpress is involved, so the setup card, the Google keys request, the Email page, the dashboard email
   warning, the health panel, the System page and the sign-in warnings now say "System Manager (your site administrator)" or "your site administrator". The Settings
   group for System Managers is now called **Site administration**.
+- **The "Powered by Benchpress Scheduler" credit now follows the switch everywhere (#26).** Turning off **Show
+  Powered by on booking pages** in Scheduler Settings also removes the credit inside the app, not only on booking
+  pages, and no empty padded line is left where it was.
 
 ## [0.3.2] - 2026-12-17
 

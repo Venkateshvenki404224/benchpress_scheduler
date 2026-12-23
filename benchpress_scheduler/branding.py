@@ -7,6 +7,7 @@ sanitised again on the way out, and guests get a public subset only.
 import re
 
 import frappe
+from frappe import _
 from frappe.utils import escape_html
 
 from benchpress_scheduler.notify.brand import DEFAULT_ACCENT, DEFAULT_PRIMARY
@@ -78,7 +79,7 @@ def update_website_context(context):
 	context["favicon"] = branding["favicon"] or DEFAULT_FAVICON
 	context["brand_html"] = escape_html(name)
 	show = frappe.get_cached_doc("Scheduler Settings").show_powered_by
-	powered = "Powered by Benchpress Scheduler"
+	powered = _("Powered by Benchpress Scheduler")
 	if show in (0, "0"):
 		line = name
 	elif name == DEFAULTS["organisation_name"]:
@@ -88,6 +89,6 @@ def update_website_context(context):
 	context["footer_powered"] = escape_html(line)
 	if (context.get("path") or "").strip("/") == "login":
 		# the sign-in page names the customer in the tab title and in its footer line
-		context["title"] = f"Sign in to {name}"
+		context["title"] = _("Sign in to {0}").format(name)
 		context["show_footer_on_login"] = 1
 	return None

@@ -17,6 +17,8 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 - **The app and the booking pages show translations (part of #27).** They use Frappe's translation system, so a
   language file or a Translation record on your site now reaches the screen. Signed-in pages use the person's own
   language; booking and sign-in pages use the site's. No language ships with the app yet.
+- **Menus, settings, tours, videos, page titles, plurals and more server messages can now be translated (part of
+  #27).** English reads as before. Emails, most dates and numbers, Gmail messages and stored log text are still to come.
 
 ### Changed
 

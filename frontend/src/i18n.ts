@@ -10,16 +10,18 @@ import type { App } from 'vue'
 export function __(text: string, args?: unknown[] | null, context?: string): string {
   const dict = (typeof window !== 'undefined' && window.__messages) || {}
   const lookup = (key: string) => (Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : '')
-  let out = (context && lookup(`${text}:${context}`)) || lookup(text) || text
-  if (args && args.length) out = out.replace(/\{(\d+)\}/g, (m, i) => (args[Number(i)] === undefined ? m : String(args[Number(i)])))
-  return out
+  const out = (context && lookup(`${text}:${context}`)) || lookup(text) || text
+  return args && args.length ? fill(out, args) : out
 }
 
-/** A count with its noun in the right form. Both forms are full sentences for the translator; {0} is the count.
- *    plural(1, '{0} booking', '{0} bookings')         -> '1 booking'
- *    plural(3, '{0} booking', '{0} bookings', '3,000') -> '3,000 bookings' (optional display text for {0}) */
+const fill = (text: string, args: unknown[]) => text.replace(/\{(\d+)\}/g, (m, i) => (args[Number(i)] === undefined ? m : String(args[Number(i)])))
+
+/** A count with its noun in the right form. Both forms are full sentences, translated at the call so that Frappe's
+ * extractor reads them; {0} is the count.
+ *    plural(1, __('{0} booking'), __('{0} bookings'))          -> '1 booking'
+ *    plural(3, __('{0} booking'), __('{0} bookings'), '3,000') -> '3,000 bookings' (optional display text for {0}) */
 export function plural(n: number, one: string, many: string, shown?: string | number, args: unknown[] = []): string {
-  return __(n === 1 ? one : many, [shown ?? n, ...args])
+  return fill(n === 1 ? one : many, [shown ?? n, ...args])
 }
 
 export function installI18n(app: App): void {

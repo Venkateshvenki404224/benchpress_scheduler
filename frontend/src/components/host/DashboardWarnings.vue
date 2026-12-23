@@ -93,8 +93,8 @@ const any = computed(
 const failedLine = computed(() =>
   plural(
     failed.value,
-    'In the last 7 days, {0} booking email to your invitees was not delivered.',
-    'In the last 7 days, {0} booking emails to your invitees were not delivered.',
+    __('In the last 7 days, {0} booking email to your invitees was not delivered.'),
+    __('In the last 7 days, {0} booking emails to your invitees were not delivered.'),
   ),
 )
 </script>
@@ -179,7 +179,7 @@ const failedLine = computed(() =>
     >
       <span class="lucide-mail-x mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true"></span>
       <div class="min-w-0 flex-[1_1_16rem]">
-        <p class="font-semibold">{{ plural(failed, '{0} booking email was not delivered', '{0} booking emails were not delivered') }}</p>
+        <p class="font-semibold">{{ plural(failed, __('{0} booking email was not delivered'), __('{0} booking emails were not delivered')) }}</p>
         <p>{{ __('In the last 7 days. The Activity log shows why; once the email account works, retry them there.') }}</p>
       </div>
       <UiButton
@@ -199,7 +199,7 @@ const failedLine = computed(() =>
     >
       <span class="lucide-calendar-x mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true"></span>
       <div class="min-w-0 flex-1">
-        <p class="font-semibold">{{ plural(others.length, '{0} host must connect their calendar again', '{0} hosts must connect their calendar again') }}</p>
+        <p class="font-semibold">{{ plural(others.length, __('{0} host must connect their calendar again'), __('{0} hosts must connect their calendar again')) }}</p>
         <p>{{ othersText }}</p>
         <p class="mt-1">{{ __('Their new bookings are not added to their calendar and their busy times are not checked. Each of them got an email.') }}</p>
       </div>

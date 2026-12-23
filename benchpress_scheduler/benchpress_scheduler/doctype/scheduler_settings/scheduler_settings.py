@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine.validation import (
 	FieldErrors,
 	bad,
@@ -22,9 +23,9 @@ SECRET_MAX = 200
 TIME_FORMATS = {"12h": "12 h", "24h": "24 h", "12 h": "12 h", "24 h": "24 h"}
 # fieldname, lowest, highest, label, default
 WHOLE_NUMBERS = (
-	("default_min_notice_minutes", 0, 525600, "Default minimum notice", 60),
-	("default_window_days", 1, 730, "Default booking window", 30),
-	("pending_expiry_hours", 1, 720, "Request expiry", 48),
+	("default_min_notice_minutes", 0, 525600, N_("Default minimum notice"), 60),
+	("default_window_days", 1, 730, N_("Default booking window"), 30),
+	("pending_expiry_hours", 1, 720, N_("Request expiry"), 48),
 )
 # fieldname, longest, label
 PRODUCT_PAGE_TEXTS = (

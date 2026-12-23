@@ -60,7 +60,7 @@ const isTeam = computed(() => props.form.owner_kind === 'Team')
       :error="errors.schedule"
       data-testid="f-schedule"
     />
-    <p v-else class="text-sm text-ink-2">{{ __('Team types use each host\'s own weekly hours.') }}</p>
+    <p v-else class="text-sm text-ink-2">{{ __("Team types use each host's own weekly hours.") }}</p>
 
     <div class="flex flex-col gap-1">
       <div class="grid gap-4 sm:grid-cols-2">
@@ -86,7 +86,7 @@ const isTeam = computed(() => props.form.owner_kind === 'Team')
       :buttons="false"
       :label="__('Booking window (days ahead)')"
       name="window_days"
-      :help="!errors.window_days && Number.isFinite(form.window_days) ? plural(form.window_days, 'Up to {0} day ahead', 'Up to {0} days ahead') : undefined"
+      :help="!errors.window_days && Number.isFinite(form.window_days) ? plural(form.window_days, __('Up to {0} day ahead'), __('Up to {0} days ahead')) : undefined"
       :error="errors.window_days"
       data-testid="f-window"
       @update:model-value="(v: number | null) => (form.window_days = kept(v))"

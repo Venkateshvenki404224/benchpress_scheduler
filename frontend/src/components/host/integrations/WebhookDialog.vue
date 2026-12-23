@@ -108,7 +108,7 @@ async function save() {
           v-for="e in WEBHOOK_EVENTS"
           :key="e.value"
           :model-value="events.includes(e.value)"
-          :label="__(e.label)"
+          :label="e.label"
           :data-testid="'webhook-event-' + e.value"
           @update:model-value="(v: boolean | 'indeterminate') => toggle(e.value, v)"
         />

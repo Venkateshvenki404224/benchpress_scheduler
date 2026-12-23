@@ -413,6 +413,22 @@ class TestSendTest(WebhookCase):
 		self.assertEqual(out["status_code"], 500)
 		self.assertEqual(frappe.db.get_value("Scheduler Webhook", hook, "failure_count"), 0)
 
+	def test_send_test_translates_its_own_error_and_logs_it_in_english(self):
+		message = "This address is not allowed."
+		with LocalServer() as s:
+			hook, _ = self.hook_for(s)
+			frappe.set_user(ADMIN)
+			with (
+				mock.patch.object(webhooks, "post", side_effect=webhooks.ssrf.BlockedURL(message)),
+				mock.patch.object(frappe, "_", side_effect=lambda text, *a, **k: "Nicht erlaubt." if text == message else text),
+			):
+				out = api.send_test_webhook(hook)
+			frappe.set_user("Administrator")
+		self.assertEqual(out, {"status_code": 0, "excerpt": "Nicht erlaubt."})
+		(log,) = frappe.get_all("Scheduler Job", filters={"webhook": hook, "action": "test"}, fields=["reason", "response_excerpt"])
+		self.assertIn(message, log.reason)
+		self.assertEqual(log.response_excerpt, message)
+
 	def test_an_error_names_the_address_with_its_port_and_no_query(self):
 		from benchpress_scheduler.integrations.base import _safe_url
 

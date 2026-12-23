@@ -280,6 +280,7 @@ onBeforeUnmount(() => {
   mqStacked?.removeEventListener?.('change', onMq)
   mqCompact?.removeEventListener?.('change', onMq)
 })
+const subtitle = __("Rules send round robin bookings to the hosts you choose, by event type, the invitee's answer or the day.")
 </script>
 
 <template>
@@ -299,7 +300,7 @@ onBeforeUnmount(() => {
     <template v-else>
       <PageHeader
         :title="__('Assignment rules')"
-        :subtitle="__('Rules send round robin bookings to the hosts you choose, by event type, the invitee\'s answer or the day.')"
+        :subtitle="subtitle"
         subtitle-testid="rules-note"
       >
         <template v-if="showNew" #actions>
@@ -326,7 +327,7 @@ onBeforeUnmount(() => {
             <p class="mt-1 text-sm text-ink-2">
               {{
                 __(
-                  'A rule sends round robin bookings to the hosts you choose, by event type, the invitee\'s answer or the day. Without rules, each round robin event type picks from its own hosts.',
+                  "A rule sends round robin bookings to the hosts you choose, by event type, the invitee's answer or the day. Without rules, each round robin event type picks from its own hosts.",
                 )
               }}
             </p>

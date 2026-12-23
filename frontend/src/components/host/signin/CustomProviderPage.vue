@@ -201,13 +201,14 @@ async function remove() {
 const signUps = computed(() => signUpOptions(records.signup))
 const title = computed(() => (props.editing ? providerLabel(props.editing) : __('New custom provider')))
 const H2 = 'text-md font-semibold text-ink'
+const subtitle = __("For a sign-in service that is not in the list. Your provider's admin has these values.")
 </script>
 
 <template>
   <div data-testid="custom-provider-page">
     <PageHeader
       :title="title"
-      :subtitle="__('For a sign-in service that is not in the list. Your provider\'s admin has these values.')"
+      :subtitle="subtitle"
       :back="{ label: __('Sign-in'), testid: 'cp-back' }"
       @back="requestLeave"
     />
@@ -245,7 +246,7 @@ const H2 = 'text-md font-semibold text-ink'
           <UiSelect v-model="form.sign_ups" :options="signUps" :label="__('New people can create an account')" data-testid="cp-sign-ups" />
         </section>
         <section class="grid content-start gap-5" aria-labelledby="cp-addresses-h">
-          <h2 id="cp-addresses-h" :class="H2">{{ __('The provider\'s addresses') }}</h2>
+          <h2 id="cp-addresses-h" :class="H2">{{ __("The provider's addresses") }}</h2>
           <UiInput v-model="form.base_url" name="base_url" :label="__('Base address')" spellcheck="false" inputmode="url" :readonly="saving" data-testid="cp-base-url" />
           <UiInput v-model="form.authorize_url" name="authorize_url" :label="__('Sign-in page (authorize)')" spellcheck="false" :readonly="saving" data-testid="cp-authorize" />
           <UiInput v-model="form.access_token_url" name="access_token_url" :label="__('Token address')" spellcheck="false" :readonly="saving" data-testid="cp-token" />

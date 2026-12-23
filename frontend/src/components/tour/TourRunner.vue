@@ -140,17 +140,17 @@ onBeforeUnmount(() => {
     :open="ready"
     :reference="el"
     :portal-to="portal"
-    :title="__(step.title)"
+    :title="step.title"
     :step="tour.step + 1"
     :total="total"
     :side="step.side"
     :align="step.align"
-    :hint="step.hint ? __(step.hint) : undefined"
+    :hint="step.hint"
     :next-label="last ? __('Done') : __('Next')"
     @next="nextStep"
     @back="backStep"
     @end="endTour()"
   >
-    <p>{{ __(step.body) }}</p>
+    <p>{{ step.body }}</p>
   </UiCoachMark>
 </template>

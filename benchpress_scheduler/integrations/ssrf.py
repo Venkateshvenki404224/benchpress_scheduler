@@ -21,6 +21,7 @@ from urllib.parse import urlsplit, urlunsplit
 import requests
 from requests.adapters import HTTPAdapter
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.integrations.base import ProviderError, http_request
 
 _RFC1918 = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")]
@@ -87,14 +88,14 @@ def check_url(url: str, *, allow_local: bool | None = None, resolver=socket.geta
 		parts = urlsplit((url or "").strip())
 		port = parts.port
 	except ValueError:
-		raise BlockedURL("The URL is not valid.") from None
+		raise BlockedURL(N_("The URL is not valid.")) from None
 	if parts.scheme not in ("http", "https"):
-		raise BlockedURL("Only http and https URLs are allowed.")
+		raise BlockedURL(N_("Only http and https URLs are allowed."))
 	host = parts.hostname
 	if not host:
-		raise BlockedURL("The URL has no host.")
+		raise BlockedURL(N_("The URL has no host."))
 	if parts.username or parts.password:
-		raise BlockedURL("User names and passwords in the URL are not allowed.")
+		raise BlockedURL(N_("User names and passwords in the URL are not allowed."))
 	port = port or (443 if parts.scheme == "https" else 80)
 
 	addresses: list[str] = []
@@ -105,16 +106,16 @@ def check_url(url: str, *, allow_local: bool | None = None, resolver=socket.geta
 		try:
 			infos = resolver(host, port, type=socket.SOCK_STREAM)
 		except (socket.gaierror, UnicodeError, OSError):
-			raise BlockedURL("The host name could not be resolved.") from None
+			raise BlockedURL(N_("The host name could not be resolved.")) from None
 		for info in infos:
 			addr = info[4][0]
 			if addr not in addresses:
 				addresses.append(addr)
 	if not addresses:
-		raise BlockedURL("The host name could not be resolved.")
+		raise BlockedURL(N_("The host name could not be resolved."))
 	for addr in addresses:
 		if not ip_allowed(addr, dev):
-			raise BlockedURL("This address is not allowed.")
+			raise BlockedURL(N_("This address is not allowed."))
 	return CheckedTarget(url.strip(), parts.scheme, host, port, addresses[0], tuple(addresses))
 
 

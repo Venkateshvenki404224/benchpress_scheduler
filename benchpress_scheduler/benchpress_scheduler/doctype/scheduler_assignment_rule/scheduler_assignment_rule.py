@@ -28,6 +28,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine.validation import FieldErrors, plain
 from benchpress_scheduler.unique_fields import UniqueFieldErrors
 
@@ -56,7 +57,7 @@ class _FieldError(frappe.ValidationError):
 
 
 class SchedulerAssignmentRule(UniqueFieldErrors, Document):
-	UNIQUE_FIELD_MESSAGES = {"title": "Another rule has this name. Choose another."}
+	UNIQUE_FIELD_MESSAGES = {"title": N_("Another rule has this name. Choose another.")}
 
 	def validate(self):
 		self.field_errors()
@@ -215,7 +216,7 @@ def _answer_lines(value) -> list[str]:
 	"""One answer per line, trimmed, plain text, no empty lines, no repeats (case does not matter)."""
 	out, seen = [], set()
 	for line in str(value or "").replace("\r", "\n").split("\n"):
-		text = plain(line, 140, "Answer")
+		text = plain(line, 140, N_("Answer"))
 		if text and text.lower() not in seen:
 			seen.add(text.lower())
 			out.append(text)

@@ -324,7 +324,7 @@ async function remove() {
         />
 
         <p v-if="presetNote" class="max-w-[45rem] rounded-control bg-sunk px-4 py-3 text-sm text-ink" data-state="empty" data-testid="first-run-note">
-          {{ __('No schedule yet. We started you with weekday hours, 9 to 5, in your browser\'s time zone. Change anything, then save.') }}
+          {{ __("No schedule yet. We started you with weekday hours, 9 to 5, in your browser's time zone. Change anything, then save.") }}
         </p>
 
         <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

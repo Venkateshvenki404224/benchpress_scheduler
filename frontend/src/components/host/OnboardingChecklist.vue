@@ -26,11 +26,11 @@ const emit = defineEmits<{ 'copy-link': [] }>()
 const router = useRouter()
 
 const STEPS: Record<string, { label: string; to?: string; open?: string; action?: 'copy' }> = {
-  profile: { label: 'Set up your profile', to: '/settings', open: 'Open Settings' },
-  availability: { label: 'Set your weekly hours', to: '/availability', open: 'Open Availability' },
-  calendar: { label: 'Connect your Google Calendar', to: '/integrations', open: 'Open Integrations' },
-  event_type: { label: 'Create an event type', to: '/event-types', open: 'Open Event types' },
-  share: { label: 'Share your link', action: 'copy' },
+  profile: { label: __('Set up your profile'), to: '/settings', open: __('Open Settings') },
+  availability: { label: __('Set your weekly hours'), to: '/availability', open: __('Open Availability') },
+  calendar: { label: __('Connect your Google Calendar'), to: '/integrations', open: __('Open Integrations') },
+  event_type: { label: __('Create an event type'), to: '/event-types', open: __('Open Event types') },
+  share: { label: __('Share your link'), action: 'copy' },
 }
 const alias: Record<string, string> = { hours: 'availability', link: 'share', share_link: 'share', integration: 'calendar', connect_calendar: 'calendar' }
 
@@ -49,7 +49,7 @@ const todo = computed(() => rows.value.filter((r) => !r.done))
 const steps = computed<UiStep[]>(() =>
   rows.value.map((r) => ({
     key: r.key,
-    title: __(r.label),
+    title: r.label,
     state: r.done ? 'done' : r.key === firstTodo.value ? 'current' : 'waiting',
     stateLabel: r.done ? undefined : __('To do'),
     testid: 'step-' + r.key,
@@ -87,7 +87,7 @@ function go(r: Row) {
   if (r.action === 'copy') emit('copy-link')
   else if (r.to) router.push(r.to)
 }
-const actionLabel = (r: Row) => (r.action === 'copy' ? props.copyLabel || __('Copy link') : __(r.open || 'Open'))
+const actionLabel = (r: Row) => (r.action === 'copy' ? props.copyLabel || __('Copy link') : r.open || __('Open'))
 </script>
 
 <template>

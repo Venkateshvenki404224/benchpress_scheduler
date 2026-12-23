@@ -208,6 +208,8 @@ const whoChoices = computed(() => [
 ])
 const title = computed(() => (props.name ? app.value?.app_name || props.name : __('New app')))
 const H3 = 'text-sm font-medium text-ink'
+const everythingHelp = __("all. Only for your own company's apps.")
+const skipLabel = __("Skip the 'Allow this app?' question")
 </script>
 
 <template>
@@ -258,13 +260,13 @@ const H3 = 'text-sm font-medium text-ink'
             <UiCheckbox
               v-model="form.everything"
               :label="__('Everything the person can see and change')"
-              :help="__('all. Only for your own company\'s apps.')"
+              :help="everythingHelp"
               data-testid="oa-scope-all"
             />
             <p v-if="errors.scopes" id="oa-scopes-error" class="text-sm font-medium text-danger">{{ errors.scopes }}</p>
           </fieldset>
           <UiRadioGroup v-model="form.grant" :options="grants" :label="__('Grant type')" data-testid="oa-grant" />
-          <UiSwitch v-model="form.skip" :label="__('Skip the \'Allow this app?\' question')" :help="__('Only for apps your company runs.')" data-testid="oa-skip" />
+          <UiSwitch v-model="form.skip" :label="skipLabel" :help="__('Only for apps your company runs.')" data-testid="oa-skip" />
           <UiRadioGroup v-model="form.who" :options="whoChoices" :label="__('Who may sign in with it')" data-testid="oa-who" />
         </div>
       </UiForm>

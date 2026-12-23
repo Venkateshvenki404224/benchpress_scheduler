@@ -11,6 +11,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine.validation import (
 	FieldErrors,
 	check_color,
@@ -45,7 +46,7 @@ LIMITS = (
 
 
 class SchedulerEventType(UniqueFieldErrors, Document):
-	UNIQUE_FIELD_MESSAGES = {"route_key": "This link is already used by another event type."}
+	UNIQUE_FIELD_MESSAGES = {"route_key": N_("This link is already used by another event type.")}
 
 	def before_insert(self):
 		# the create permission hook has already checked the owner is the caller or a team they manage
@@ -252,7 +253,7 @@ class SchedulerEventType(UniqueFieldErrors, Document):
 			if row.key in keys:
 				frappe.throw(_("Row {0}: this key is used twice.").format(row.idx))
 			keys.add(row.key)
-			row.label = plain(row.label, 140, "Question", required=True)
+			row.label = plain(row.label, 140, N_("Question"), required=True)
 			if not row.type:
 				frappe.throw(_("Row {0}: choose a question type.").format(row.idx))
 			row.options = get_options(row) if row.type in CHOICE_TYPES else ""
@@ -280,8 +281,8 @@ class SchedulerEventType(UniqueFieldErrors, Document):
 			frappe.throw(
 				plural(
 					count,
-					"This event type has {0} upcoming booking. Cancel it first, or turn the event type off.",
-					"This event type has {0} upcoming bookings. Cancel them first, or turn the event type off.",
+					_("This event type has {0} upcoming booking. Cancel it first, or turn the event type off."),
+					_("This event type has {0} upcoming bookings. Cancel them first, or turn the event type off."),
 				)
 			)
 
@@ -291,7 +292,7 @@ class SchedulerEventType(UniqueFieldErrors, Document):
 
 
 def get_options(row) -> str:
-	options = [plain(option, 100, "Option") for option in (row.options or "").split("\n")]
+	options = [plain(option, 100, N_("Option")) for option in (row.options or "").split("\n")]
 	options = [option for option in options if option]
 	if not options:
 		frappe.throw(_("Row {0}: add at least one option.").format(row.idx))

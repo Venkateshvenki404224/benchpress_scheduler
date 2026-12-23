@@ -7,13 +7,13 @@ import { computed, nextTick, ref } from 'vue'
 import { __ } from '@/i18n'
 import { UiButton, UiTextarea } from '@/components/ui'
 import { useCopy } from '@/components/host/eventtype/clipboard'
-import { KEYS_REQUEST } from './state'
+import { keysRequest } from './state'
 
 const props = defineProps<{ provider: string }>()
 const { copied, failed, copy } = useCopy()
 const box = ref<HTMLElement | null>(null)
 const site = typeof window !== 'undefined' ? window.location.host : ''
-const message = computed(() => __(KEYS_REQUEST, [site]))
+const message = computed(() => keysRequest(site))
 const sent = ref(false)
 
 async function run() {

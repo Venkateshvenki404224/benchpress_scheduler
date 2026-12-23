@@ -31,7 +31,7 @@ const error = ref<unknown>(null)
 let seq = 0
 
 const admin = computed(() => isAdmin())
-const title = computed(() => plural(props.days, 'Bookings, last {0} day', 'Bookings, last {0} days'))
+const title = computed(() => plural(props.days, __('Bookings, last {0} day'), __('Bookings, last {0} days')))
 const state = computed(() => stateOf({ loading: loading.value, data: rows.value, error: error.value }))
 
 async function load(quiet = false) {
@@ -98,7 +98,7 @@ defineExpose({ reload: () => load(true) })
         </template>
         <template #cell-count="{ row }">
           <span class="font-semibold text-ink max-sm:hidden">{{ nf.format(countOf(row)) }}</span>
-          <span class="font-semibold text-ink sm:hidden">{{ plural(countOf(row), '{0} booking', '{0} bookings', nf.format(countOf(row))) }}</span>
+          <span class="font-semibold text-ink sm:hidden">{{ plural(countOf(row), __('{0} booking'), __('{0} bookings'), nf.format(countOf(row))) }}</span>
         </template>
       </UiTable>
     </UiDataState>

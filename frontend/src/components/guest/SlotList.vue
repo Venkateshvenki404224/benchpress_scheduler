@@ -41,7 +41,7 @@ const dayLabel = computed(() => {
 })
 const headingText = computed(() => props.title || (props.date ? __('Times on {0}', [dayLabel.value]) : __('Times')))
 function seats(n: number): string {
-  return plural(n, '{0} seat left', '{0} seats left')
+  return plural(n, __('{0} seat left'), __('{0} seats left'))
 }
 defineExpose({ focus: () => heading.value?.focus(), el: heading })
 </script>

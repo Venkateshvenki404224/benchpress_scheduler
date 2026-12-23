@@ -55,6 +55,8 @@ interface Words {
 }
 
 const words = computed<Words | null>(() => {
+  const thisHost = __('This host')
+  const theHost = __('The host')
   switch (props.kind) {
     case 'notfound':
       return {
@@ -75,7 +77,7 @@ const words = computed<Words | null>(() => {
       return {
         icon: 'lucide-calendar-x',
         title: __('Nothing to book right now'),
-        body: __('{0} has no meeting types open. Check back later.', [props.name || __('This host')]),
+        body: __('{0} has no meeting types open. Check back later.', [props.name || thisHost]),
       }
     case 'nomonth':
       return {
@@ -88,11 +90,7 @@ const words = computed<Words | null>(() => {
       return {
         icon: 'lucide-calendar-range',
         title: __('That date is not open for booking'),
-        body: __('{0} takes bookings from {1} up to {2}. Pick a date in that range.', [
-          props.who || __('The host'),
-          props.earliest,
-          props.latest,
-        ]),
+        body: __('{0} takes bookings from {1} up to {2}. Pick a date in that range.', [props.who || theHost, props.earliest, props.latest]),
         action: __('Show first open date'),
       }
     case 'toosoon':

@@ -148,7 +148,7 @@ function delta(cur: number, prev: number, higherIsBetter: boolean, rate = false)
   if (rate) {
     const pp = Math.round((cur - prev) * 1000) / 10
     if (!pp) return { text: __('No change vs previous'), trend: 'flat', good: null }
-    const amount = plural(Math.abs(pp), '{0} point', '{0} points', nf.format(Math.abs(pp)))
+    const amount = plural(Math.abs(pp), __('{0} point'), __('{0} points'), nf.format(Math.abs(pp)))
     return {
       text: pp > 0 ? __('Up {0} vs previous', [amount]) : __('Down {0} vs previous', [amount]),
       trend: pp > 0 ? 'up' : 'down',
@@ -288,7 +288,7 @@ async function exportCsv() {
   </PageHeader>
   <p v-if="report" class="-mt-4 mb-6 text-sm text-ink-2" data-testid="report-note">
     {{ __('Dates are in {0}. Changes compare with {1}.', [report.period.zone, compareText]) }}
-    <template v-if="clipped">{{ ' ' + plural(report.export_limit, 'The CSV export holds the first {0} booking.', 'The CSV export holds the first {0} bookings.', nf.format(report.export_limit)) }}</template>
+    <template v-if="clipped">{{ ' ' + plural(report.export_limit, __('The CSV export holds the first {0} booking.'), __('The CSV export holds the first {0} bookings.'), nf.format(report.export_limit)) }}</template>
   </p>
 
   <div class="mb-8 flex flex-wrap items-end gap-x-4 gap-y-3" data-testid="report-filters">

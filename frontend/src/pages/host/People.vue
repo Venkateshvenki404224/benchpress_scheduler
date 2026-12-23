@@ -415,7 +415,7 @@ function onSwitch(h: HostRow, active: boolean) {
   } else setActive(h, active)
 }
 const upcomingLine = (n: number) =>
-  plural(n, 'Their {0} upcoming booking stays: the invitee can still reschedule or cancel it.', 'Their {0} upcoming bookings stay: invitees can still reschedule or cancel them.')
+  plural(n, __('Their {0} upcoming booking stays: the invitee can still reschedule or cancel it.'), __('Their {0} upcoming bookings stay: invitees can still reschedule or cancel them.'))
 
 async function setActive(h: HostRow, active: boolean) {
   busy.value = h.name
@@ -636,8 +636,8 @@ async function setActive(h: HostRow, active: boolean) {
             data-testid="invite-many"
           />
           <div v-if="manyDone.length || manyFailed.length" role="status" class="grid gap-1 text-sm" data-testid="invite-many-result">
-            <p v-if="manyDone.length" class="text-ink"><span class="font-medium">{{ plural(manyDone.length, '{0} invited:', '{0} invited:') }}</span> {{ manyDone.join(', ') }}</p>
-            <p v-if="manyFailed.length" class="font-medium text-danger">{{ plural(manyFailed.length, '{0} not invited:', '{0} not invited:') }}</p>
+            <p v-if="manyDone.length" class="text-ink"><span class="font-medium">{{ __('{0} invited:', [manyDone.length]) }}</span> {{ manyDone.join(', ') }}</p>
+            <p v-if="manyFailed.length" class="font-medium text-danger">{{ __('{0} not invited:', [manyFailed.length]) }}</p>
             <ul v-if="manyFailed.length" class="list-disc ps-5 text-danger">
               <li v-for="f in manyFailed" :key="f">{{ f }}</li>
             </ul>

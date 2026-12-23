@@ -195,6 +195,7 @@ const memberColumns = computed(() => [
 
 onMounted(load)
 watch(name, load)
+const removeDescription = __("They stop getting this team's round robin and collective bookings. Their bookings so far stay.")
 </script>
 
 <template>
@@ -235,7 +236,7 @@ watch(name, load)
         <UiPanel :title="__('Members')" data-testid="team-members">
           <div class="max-w-[30rem]" data-testid="team-members-empty">
             <h3 class="text-md font-semibold text-ink">{{ __('No members yet') }}</h3>
-            <p class="mt-1 text-sm text-ink-2">{{ __('Add the hosts who share this team\'s bookings.') }}</p>
+            <p class="mt-1 text-sm text-ink-2">{{ __("Add the hosts who share this team's bookings.") }}</p>
             <UiButton v-if="admin" class="mt-4" icon="lucide-user-plus" :label="__('Add a member')" data-testid="team-members-add" @click="openEdit" />
           </div>
         </UiPanel>
@@ -338,7 +339,7 @@ watch(name, load)
   <UiAlertDialog
     :open="!!removing"
     :title="__('Remove {0} from {1}?', [removing?.display_name || removing?.host || '', team?.title || ''])"
-    :description="__('They stop getting this team\'s round robin and collective bookings. Their bookings so far stay.')"
+    :description="removeDescription"
     :cancel-label="__('Keep member')"
     :confirm-label="__('Remove member')"
     :loading="removeBusy"

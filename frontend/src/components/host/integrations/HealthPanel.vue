@@ -86,9 +86,9 @@ const checks = computed<Check[]>(() => {
       key: 'mail',
       ok: !h.mail_failed_7d && !h.mail_waiting,
       title: h.mail_failed_7d
-        ? plural(h.mail_failed_7d, '{0} booking email was not delivered in the last 7 days', '{0} booking emails were not delivered in the last 7 days')
+        ? plural(h.mail_failed_7d, __('{0} booking email was not delivered in the last 7 days'), __('{0} booking emails were not delivered in the last 7 days'))
         : h.mail_waiting
-          ? plural(h.mail_waiting, '{0} booking email has waited more than an hour', '{0} booking emails have waited more than an hour')
+          ? plural(h.mail_waiting, __('{0} booking email has waited more than an hour'), __('{0} booking emails have waited more than an hour'))
           : __('No booking email failed in the last 7 days'),
       detail: h.mail_failed_7d
         ? __('The Activity log shows why. Once the email account works, retry them there.')
@@ -100,7 +100,7 @@ const checks = computed<Check[]>(() => {
       key: 'calendars',
       ok: !calendars.length,
       title: calendars.length
-        ? plural(calendars.length, '{0} host must connect their calendar again', '{0} hosts must connect their calendar again')
+        ? plural(calendars.length, __('{0} host must connect their calendar again'), __('{0} hosts must connect their calendar again'))
         : __('No host needs to connect a calendar again'),
       detail: calendars.length ? calendars.map((c) => `${c.display_name} (${c.provider})`).join(', ') : '',
     },
@@ -134,7 +134,7 @@ const problems = computed(() => checks.value.filter((c) => !c.ok).length)
         v-if="health"
         :tone="problems ? 'warning' : 'success'"
         :icon="problems ? 'lucide-triangle-alert' : 'lucide-circle-check'"
-        :label="problems ? plural(problems, '{0} problem', '{0} problems') : __('All good')"
+        :label="problems ? plural(problems, __('{0} problem'), __('{0} problems')) : __('All good')"
         data-testid="health-summary"
       />
     </template>

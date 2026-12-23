@@ -133,7 +133,7 @@ async function create() {
             <span class="truncate text-sm text-ink-2">{{ t.slug }}</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-sm tabular-nums text-ink-2">{{ plural(t.member_count, '{0} member', '{0} members') }}</span>
+            <span class="text-sm tabular-nums text-ink-2">{{ plural(t.member_count, __('{0} member'), __('{0} members')) }}</span>
             <UiBadge v-if="t.can_manage && !admin" tone="soft-primary">{{ __('Manager') }}</UiBadge>
             <UiBadge v-if="t.is_active === 0">{{ __('Off') }}</UiBadge>
           </div>
@@ -155,7 +155,7 @@ async function create() {
         data-testid="team-new-title"
       />
       <UiTextarea v-model="draft.description" name="description" optional :rows="3" maxlength="2000" :label="__('Description')" data-testid="team-new-description" />
-      <p class="text-sm text-ink-2">{{ __('You add members on the team\'s page next.') }}</p>
+      <p class="text-sm text-ink-2">{{ __("You add members on the team's page next.") }}</p>
       <p v-if="createFailed" role="alert" class="text-sm font-medium text-danger" data-testid="team-new-error">{{ createFailed }}</p>
       <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
         <UiButton :label="__('Cancel')" data-testid="team-new-cancel" @click="creating = false" />

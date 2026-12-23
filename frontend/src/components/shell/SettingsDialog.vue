@@ -99,7 +99,7 @@ const ITEM =
     size="screen"
     bare
     :title="__('Settings')"
-    :description="section ? __(section.label) : undefined"
+    :description="section?.label"
     data-testid="settings-dialog"
     @update:open="(v: boolean) => !v && close()"
   >
@@ -119,11 +119,11 @@ const ITEM =
           data-testid="settings-strip"
           @scroll.passive="measure"
         >
-          <div v-for="g in groups" :key="g.label" class="flex shrink-0 md:block">
-            <p :id="'settings-group-' + g.label.toLowerCase().replace(/\s+/g, '-')" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
-              {{ __(g.label) }}
+          <div v-for="g in groups" :key="g.key" class="flex shrink-0 md:block">
+            <p :id="'settings-group-' + g.key" class="sr-only px-3 pb-1.5 text-xs font-medium text-ink-2 md:not-sr-only md:block">
+              {{ g.label }}
             </p>
-            <ul class="flex gap-1 md:flex-col md:gap-0.5" :aria-labelledby="'settings-group-' + g.label.toLowerCase().replace(/\s+/g, '-')">
+            <ul class="flex gap-1 md:flex-col md:gap-0.5" :aria-labelledby="'settings-group-' + g.key">
               <li v-for="s in g.sections" :key="s.key" class="shrink-0">
                 <UiLink
                   :to="settingsTo(s.key)"
@@ -135,7 +135,7 @@ const ITEM =
                   :data-testid="'settings-nav-' + s.key"
                 >
                   <span class="size-4 shrink-0" :class="s.icon" aria-hidden="true"></span>
-                  <span>{{ __(s.label) }}</span>
+                  <span>{{ s.label }}</span>
                 </UiLink>
               </li>
             </ul>

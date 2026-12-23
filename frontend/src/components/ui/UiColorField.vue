@@ -114,9 +114,24 @@ const uid = useId()
 const labelId = `ui-colour-${uid}-label`
 const helpId = `ui-colour-${uid}-help`
 
+// swatches.json is data, which Frappe's extractor does not read: each label is marked here. In setup, not at module
+// level: a call at module level would keep this component in every chunk that imports the kit.
+const SWATCH_NAMES: Record<string, string> = {
+  Default: __('Default'),
+  Indigo: __('Indigo'),
+  Purple: __('Purple'),
+  Teal: __('Teal'),
+  Green: __('Green'),
+  Blue: __('Blue'),
+  Amber: __('Amber'),
+  Red: __('Red'),
+  Pink: __('Pink'),
+  Slate: __('Slate'),
+  Orange: __('Orange'),
+}
 const swatches = computed(() => paletteSwatches(props.palette))
 const byValue = computed(() => (props.nameBy ? props.nameBy === 'value' : props.palette === 'branding'))
-const swatchName = (s: UiSwatch) => (byValue.value ? s.value : __(s.label))
+const swatchName = (s: UiSwatch) => (byValue.value ? s.value : SWATCH_NAMES[s.label] || s.label)
 const picked = computed(() => {
   const up = String(props.modelValue || '').toUpperCase()
   return swatches.value.find((s) => s.value.toUpperCase() === up)?.value

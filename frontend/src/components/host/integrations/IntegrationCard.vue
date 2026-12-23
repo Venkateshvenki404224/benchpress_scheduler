@@ -17,7 +17,7 @@ const line = computed(() => props.lineOverride ?? lineOf(props.card, props.isAdm
 const name = computed(() => PROVIDER_NAME[props.card.provider] || props.card.provider)
 // The parts line under the name, left out when it only repeats the name (Webhooks).
 const parts = computed(() => {
-  const t = props.card.parts.map((p) => __(PART_LABEL[p] || p)).join(', ')
+  const t = props.card.parts.map((p) => PART_LABEL[p] || __(p)).join(', ')
   return t === name.value ? '' : t
 })
 const headingId = computed(() => 'ic-' + props.card.provider + (props.card.scope || ''))

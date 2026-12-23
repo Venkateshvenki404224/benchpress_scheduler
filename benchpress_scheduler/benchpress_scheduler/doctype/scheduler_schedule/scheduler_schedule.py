@@ -113,8 +113,8 @@ class SchedulerSchedule(Document):
 			frappe.throw(
 				plural(
 					count,
-					"This schedule is used by {0} event type. Choose another schedule for it first.",
-					"This schedule is used by {0} event types. Choose another schedule for them first.",
+					_("This schedule is used by {0} event type. Choose another schedule for it first."),
+					_("This schedule is used by {0} event types. Choose another schedule for them first."),
 				)
 			)
 
@@ -128,8 +128,8 @@ class SchedulerSchedule(Document):
 			frappe.throw(
 				plural(
 					count,
-					"This is the only schedule, and {0} active event type uses it. Without it, nobody can book that event type. Add another schedule first, or turn the event type off.",
-					"This is the only schedule, and {0} active event types use it. Without it, nobody can book those event types. Add another schedule first, or turn the event types off.",
+					_("This is the only schedule, and {0} active event type uses it. Without it, nobody can book that event type. Add another schedule first, or turn the event type off."),
+					_("This is the only schedule, and {0} active event types use it. Without it, nobody can book those event types. Add another schedule first, or turn the event types off."),
 				)
 			)
 

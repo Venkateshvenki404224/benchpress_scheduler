@@ -69,7 +69,7 @@ const when = (r: BookingRow) => `${dayLong(r.start)} ${time(r.start)}`
         </p>
         <p v-if="showHost && r.hosts?.length" class="break-words text-sm text-ink-2">{{ __('with {0}', [r.hosts.join(', ')]) }}</p>
         <p v-if="r.more.length" class="text-sm tabular-nums text-ink-2" data-testid="seat-count">
-          {{ plural(r.more.length + 1, '{0} seat booked', '{0} seats booked') }}
+          {{ plural(r.more.length + 1, __('{0} seat booked'), __('{0} seats booked')) }}
         </p>
         <div v-if="pending" class="mt-2 flex flex-wrap items-center gap-2">
           <UiButton

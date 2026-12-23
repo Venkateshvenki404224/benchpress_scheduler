@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine.validation import bad, check_https_url
 from benchpress_scheduler.integrations import ssrf
 
@@ -16,7 +17,7 @@ class SchedulerWebhook(Document):
 				bad(_("The URL is too long."))
 			self.url = url
 		else:
-			self.url = check_https_url(url, "Webhook URL", max_len=2000, allow_empty=False)
+			self.url = check_https_url(url, N_("Webhook URL"), max_len=2000, allow_empty=False)
 		if self.scope == "Team":
 			if not self.team:
 				bad(_("Choose a team."))

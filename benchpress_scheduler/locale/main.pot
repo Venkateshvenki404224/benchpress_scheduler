@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Benchpress Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: dev@benchpress.cloud\n"
-"POT-Creation-Date: 2026-12-23 15:24+0553\n"
-"PO-Revision-Date: 2026-12-23 15:24+0553\n"
+"POT-Creation-Date: 2026-12-23 16:34+0553\n"
+"PO-Revision-Date: 2026-12-23 16:34+0553\n"
 "Last-Translator: dev@benchpress.cloud\n"
 "Language-Team: dev@benchpress.cloud\n"
 "MIME-Version: 1.0\n"
@@ -168,12 +168,20 @@ msgstr ""
 msgid "A Scheduler admin in your workspace sets them up."
 msgstr ""
 
+#: frontend/src/components/host/integrations/state.ts:122
+msgid "A System Manager (your site administrator) adds these keys. Until then hosts see Not configured."
+msgstr ""
+
 #: frontend/src/components/host/WorkspaceSetup.vue:89
 msgid "A System Manager adds the Google keys. Until then hosts see Not configured on Google. Jitsi video links work without keys."
 msgstr ""
 
 #: frontend/src/pages/host/Workspace.vue:525
 msgid "A System Manager can turn it on in Settings > System."
+msgstr ""
+
+#: frontend/src/components/host/integrations/state.ts:128
+msgid "A System Manager enters these keys once for the whole workspace. Hosts then connect their own calendars."
 msgstr ""
 
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.py:75
@@ -216,6 +224,7 @@ msgstr ""
 msgid "A host is listed twice."
 msgstr ""
 
+#: benchpress_scheduler/api/host.py:693
 #: frontend/src/components/host/eventtype/TeamTab.vue:38
 msgid "A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host."
 msgstr ""
@@ -266,23 +275,27 @@ msgstr ""
 msgid "A round button stays in the corner of every page and opens the same overlay."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:239
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:240
 msgid "A round robin event type needs at least one rotating host."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:163
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:164
 #, python-brace-format
 msgid "A rule can have at most {0} answers."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:125
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:126
 #, python-brace-format
 msgid "A rule can have at most {0} event types."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:179
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:180
 #, python-brace-format
 msgid "A rule can have at most {0} hosts."
+msgstr ""
+
+#: frontend/src/pages/host/AssignmentRules.vue:329
+msgid "A rule sends round robin bookings to the hosts you choose, by event type, the invitee's answer or the day. Without rules, each round robin event type picks from its own hosts."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/model.ts:43
@@ -299,7 +312,7 @@ msgstr ""
 msgid "A schedule can have at most {0} weekly time ranges."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:239
+#: frontend/src/components/host/signin/CustomProviderPage.vue:240
 #: frontend/src/components/host/signin/ProviderDialog.vue:213
 msgid "A secret is saved. Type a new one only to replace it."
 msgstr ""
@@ -320,13 +333,17 @@ msgstr ""
 msgid "A small square image for the browser tab."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:92
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:93
 #, python-brace-format
 msgid "A team can have at most {0} members."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:152
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:153
 msgid "A team event type must be Round robin or Collective. One-on-one and Group belong to a person."
+msgstr ""
+
+#: frontend/src/lib/tours.ts:222
+msgid "A team lets invitees book whoever is free (round robin) or everyone at once (collective). Create a team, add hosts, then make a team event type."
 msgstr ""
 
 #: frontend/src/pages/host/SystemSettings.vue:354
@@ -361,6 +378,7 @@ msgstr ""
 
 #. Label of the account_label (Data) field in DocType 'Scheduler Connection'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_connection/scheduler_connection.json:53
+#: frontend/src/lib/settings.ts:33
 msgid "Account"
 msgstr ""
 
@@ -404,6 +422,7 @@ msgstr ""
 msgid "Active bookings per email"
 msgstr ""
 
+#: frontend/src/lib/settings.ts:53
 #: frontend/src/pages/host/IntegrationLog.vue:117
 #: frontend/src/pages/host/Integrations.vue:325
 #: frontend/src/pages/host/Workspace.vue:455
@@ -430,8 +449,8 @@ msgstr ""
 msgid "Add a host"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:239
-#: frontend/src/pages/host/TeamDetail.vue:323
+#: frontend/src/pages/host/TeamDetail.vue:240
+#: frontend/src/pages/host/TeamDetail.vue:324
 msgid "Add a member"
 msgstr ""
 
@@ -463,8 +482,8 @@ msgstr ""
 msgid "Add at least one choice."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:177
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:237
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:178
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:238
 #: frontend/src/components/host/assignment/model.ts:222
 #: frontend/src/components/host/eventtype/model.ts:356
 msgid "Add at least one host."
@@ -526,6 +545,10 @@ msgstr ""
 msgid "Add the hosts on the Team tab before you share this link."
 msgstr ""
 
+#: frontend/src/pages/host/TeamDetail.vue:239
+msgid "Add the hosts who share this team's bookings."
+msgstr ""
+
 #: frontend/src/components/host/WorkspaceSetup.vue:83
 msgid "Add the outgoing email account in Settings, Email. Until then no confirmations, reminders or invitations are sent."
 msgstr ""
@@ -562,8 +585,12 @@ msgstr ""
 msgid "Addresses for app developers"
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:391 frontend/src/stores/session.ts:50
+#: benchpress_scheduler/api/host.py:392 frontend/src/stores/session.ts:50
 msgid "Admin"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:146
+msgid "Admin tour"
 msgstr ""
 
 #: frontend/src/pages/host/EventTypes.vue:106
@@ -643,22 +670,30 @@ msgstr ""
 msgid "Always included"
 msgstr ""
 
+#: frontend/src/pages/host/EmailSettings.vue:107
+msgid "Amazon SES"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:126
+msgid "Amber"
+msgstr ""
+
 #: benchpress_scheduler/api/integrations.py:162
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:34
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:35
 msgid "An event is listed twice."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:214
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:215
 #, python-brace-format
 msgid "An event type can have at most {0} hosts."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:244
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:245
 #, python-brace-format
 msgid "An event type can have at most {0} questions."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:263
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:264
 #, python-brace-format
 msgid "An event type can have at most {0} reminders."
 msgstr ""
@@ -672,6 +707,10 @@ msgstr ""
 msgid "An event type is a kind of meeting people can book, like a 30 minute intro call."
 msgstr ""
 
+#: frontend/src/lib/tours.ts:68
+msgid "An event type is a meeting people can book, such as a 30-minute intro call. Each one has its own booking link."
+msgstr ""
+
 #: frontend/src/components/ui/UiEmptyState.vue:11
 msgid "An event type is a meeting people can book: its length, where it happens and when you are free."
 msgstr ""
@@ -680,15 +719,28 @@ msgstr ""
 msgid "Another email account already uses this sender name. Choose another."
 msgstr ""
 
+#: frontend/src/pages/host/EmailSettings.vue:115
+msgid "Another mail server"
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:60
+msgid "Another rule has this name. Choose another."
+msgstr ""
+
 #: frontend/src/components/host/signin/rows.ts:35
 #: frontend/src/components/host/signin/rows.ts:46
 msgid "Another site"
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:219
+msgid "Answer"
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:728
 msgid "Answer includes"
 msgstr ""
 
+#: frontend/src/components/host/assignment/RuleEditor.vue:369
 #: frontend/src/components/host/assignment/RuleEditor.vue:728
 #: frontend/src/components/host/assignment/RuleEditor.vue:752
 msgid "Answer is"
@@ -734,7 +786,7 @@ msgstr ""
 msgid "App"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:228
+#: frontend/src/components/host/signin/OAuthAppPage.vue:230
 msgid "App name"
 msgstr ""
 
@@ -755,11 +807,15 @@ msgstr ""
 msgid "Apps that sign people in here"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:153
+msgid "As the admin you set the workspace up once: its brand, its people and its defaults. Then each host does their own part. This tour shows where each step lives."
+msgstr ""
+
 #: frontend/src/components/ui/UiPanel.vue:11
 msgid "Asia/Kolkata"
 msgstr ""
 
-#: frontend/src/components/ui/UiDataState.vue:166
+#: frontend/src/components/ui/UiDataState.vue:168
 msgid "Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
@@ -803,18 +859,23 @@ msgstr ""
 #: frontend/src/components/host/TeamCounts.vue:107
 #: frontend/src/components/host/assignment/RuleEditor.vue:569
 #: frontend/src/components/host/eventtype/TeamTab.vue:152
-#: frontend/src/pages/host/AssignmentRules.vue:289
-#: frontend/src/pages/host/AssignmentRules.vue:301
-#: frontend/src/pages/host/AssignmentRules.vue:310
-#: frontend/src/pages/host/AssignmentRules.vue:395
+#: frontend/src/lib/settings.ts:45 frontend/src/lib/tours.ts:213
+#: frontend/src/pages/host/AssignmentRules.vue:290
+#: frontend/src/pages/host/AssignmentRules.vue:302
+#: frontend/src/pages/host/AssignmentRules.vue:311
+#: frontend/src/pages/host/AssignmentRules.vue:396
 msgid "Assignment rules"
+msgstr ""
+
+#: benchpress_scheduler/api/host.py:696
+msgid "Assignment rules are checked first. A rule can send the booking to other hosts by the invitee's answer or the day."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/TeamTab.vue:150
 msgid "Assignment rules can send bookings to other hosts by the invitee's answer or the day."
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:344
+#: frontend/src/pages/host/AssignmentRules.vue:345
 msgid "Assignment rules did not load"
 msgstr ""
 
@@ -848,7 +909,8 @@ msgstr ""
 #. Label of the avail_sb (Section Break) field in DocType 'Scheduler Event
 #. Type'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.json:125
-#: frontend/src/pages/host/Availability.vue:250
+#: frontend/src/lib/nav.ts:24 frontend/src/lib/videos.ts:25
+#: frontend/src/pages/host/Availability.vue:250 frontend/src/router.host.ts:37
 msgid "Availability"
 msgstr ""
 
@@ -877,7 +939,7 @@ msgid "Back to sign in"
 msgstr ""
 
 #: frontend/src/components/guest/BookingForm.vue:131
-#: frontend/src/components/guest/StateScreens.vue:140
+#: frontend/src/components/guest/StateScreens.vue:138
 msgid "Back to times"
 msgstr ""
 
@@ -886,7 +948,7 @@ msgid "Back to your dashboard"
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:570
-#: frontend/src/pages/host/AssignmentRules.vue:293
+#: frontend/src/pages/host/AssignmentRules.vue:294
 #, python-brace-format
 msgid "Back to {0}"
 msgstr ""
@@ -910,7 +972,7 @@ msgstr ""
 msgid "Background jobs are running"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:249
+#: frontend/src/components/host/signin/CustomProviderPage.vue:250
 #: frontend/src/components/host/signin/ProviderDialog.vue:197
 msgid "Base address"
 msgstr ""
@@ -929,6 +991,10 @@ msgstr ""
 
 #: frontend/src/pages/host/EventTypes.vue:114
 msgid "Blank"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:125
+msgid "Blue"
 msgstr ""
 
 #: benchpress_scheduler/landing/demo_link.py:130
@@ -956,6 +1022,7 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/workspace/benchpress_scheduler/benchpress_scheduler.json:16
 #: frontend/src/components/host/BookingDrawer.vue:208
 #: frontend/src/components/host/integrations/JobLogTable.vue:58
+#: frontend/src/router.host.ts:43
 msgid "Booking"
 msgstr ""
 
@@ -970,12 +1037,19 @@ msgid "Booking accepted"
 msgstr ""
 
 #: frontend/src/components/host/BookingDrawer.vue:185
+#: frontend/src/components/host/integrations/JobLogTable.vue:84
+#: frontend/src/components/host/integrations/state.ts:151
 msgid "Booking cancelled"
 msgstr ""
 
 #: frontend/src/pages/host/EmailSettings.vue:398
 #, python-brace-format
 msgid "Booking confirmations, reminders and host invitations are sent from {0}."
+msgstr ""
+
+#: frontend/src/components/host/integrations/JobLogTable.vue:82
+#: frontend/src/components/host/integrations/state.ts:149
+msgid "Booking created"
 msgstr ""
 
 #: frontend/src/components/host/BookingDrawer.vue:184
@@ -1041,11 +1115,17 @@ msgstr ""
 msgid "Booking pages and emails show {0}."
 msgstr ""
 
+#: frontend/src/components/host/integrations/JobLogTable.vue:85
+msgid "Booking requested"
+msgstr ""
+
 #: frontend/src/pages/host/SystemSettings.vue:444
 msgid "Booking requests"
 msgstr ""
 
 #: frontend/src/components/host/BookingDrawer.vue:186
+#: frontend/src/components/host/integrations/JobLogTable.vue:83
+#: frontend/src/components/host/integrations/state.ts:150
 msgid "Booking rescheduled"
 msgstr ""
 
@@ -1083,10 +1163,10 @@ msgstr ""
 #: frontend/src/components/host/reports/BookingsChart.vue:151
 #: frontend/src/components/host/reports/BreakdownTable.vue:28
 #: frontend/src/components/ui/UiDataState.vue:11
-#: frontend/src/components/ui/UiTable.vue:10
-#: frontend/src/pages/host/Bookings.vue:266
+#: frontend/src/components/ui/UiTable.vue:10 frontend/src/lib/nav.ts:23
+#: frontend/src/lib/videos.ts:24 frontend/src/pages/host/Bookings.vue:266
 #: frontend/src/pages/host/Bookings.vue:337
-#: frontend/src/pages/host/Reports.vue:171
+#: frontend/src/pages/host/Reports.vue:171 frontend/src/router.host.ts:41
 msgid "Bookings"
 msgstr ""
 
@@ -1113,6 +1193,10 @@ msgstr ""
 msgid "Bookings over time"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:229
+msgid "Bookings over time, the busiest hours, and who and what gets booked. Export any view as a CSV file."
+msgstr ""
+
 #: frontend/src/components/host/reports/BookingsChart.vue:146
 #, python-brace-format
 msgid "Bookings over time: {0} in total, {1} cancelled. Use the arrow keys to read each bar."
@@ -1133,6 +1217,16 @@ msgstr ""
 #: frontend/src/components/ui/UiAlertDialog.vue:9
 #, python-brace-format
 msgid "Bookings stop being sent to {0}."
+msgstr ""
+
+#: frontend/src/components/host/TeamCounts.vue:34
+#, python-brace-format
+msgid "Bookings, last {0} day"
+msgstr ""
+
+#: frontend/src/components/host/TeamCounts.vue:34
+#, python-brace-format
+msgid "Bookings, last {0} days"
 msgstr ""
 
 #: frontend/src/pages/host/SystemSettings.vue:400
@@ -1162,6 +1256,7 @@ msgstr ""
 #. Label of a Link in the Benchpress Scheduler Workspace
 #: benchpress_scheduler/benchpress_scheduler/workspace/benchpress_scheduler/benchpress_scheduler.json:20
 #: frontend/src/components/host/WorkspaceSetup.vue:30
+#: frontend/src/lib/settings.ts:40 frontend/src/lib/tours.ts:175
 #: frontend/src/pages/host/Branding.vue:184
 #: frontend/src/pages/host/Branding.vue:188
 msgid "Branding"
@@ -1195,7 +1290,7 @@ msgstr ""
 msgid "Buffer before (minutes)"
 msgstr ""
 
-#: benchpress_scheduler/compat.py:274
+#: benchpress_scheduler/compat.py:283
 msgid "Bulk role assignment is limited to 500 users at a time."
 msgstr ""
 
@@ -1231,6 +1326,8 @@ msgid "By host"
 msgstr ""
 
 #: frontend/src/components/host/BookingDrawer.vue:97
+#: frontend/src/components/host/integrations/JobLogTable.vue:68
+#: frontend/src/components/host/integrations/state.ts:39
 #: frontend/src/components/ui/UiCalendar.vue:214
 msgid "Calendar"
 msgstr ""
@@ -1265,6 +1362,7 @@ msgstr ""
 msgid "Calendars"
 msgstr ""
 
+#: frontend/src/lib/settings.ts:52 frontend/src/lib/tours.ts:199
 #: frontend/src/pages/host/IntegrationLog.vue:119
 #: frontend/src/pages/host/Integrations.vue:231
 msgid "Calendars and apps"
@@ -1286,13 +1384,13 @@ msgstr ""
 #: frontend/src/components/host/assignment/RuleEditor.vue:919
 #: frontend/src/components/host/integrations/ClientForm.vue:103
 #: frontend/src/components/host/integrations/WebhookDialog.vue:122
-#: frontend/src/components/host/signin/CustomProviderPage.vue:303
-#: frontend/src/components/host/signin/OAuthAppPage.vue:281
+#: frontend/src/components/host/signin/CustomProviderPage.vue:304
+#: frontend/src/components/host/signin/OAuthAppPage.vue:283
 #: frontend/src/components/host/signin/ProviderDialog.vue:235
 #: frontend/src/components/ui/UiAlertDialog.vue:77
 #: frontend/src/pages/host/People.vue:585
 #: frontend/src/pages/host/People.vue:695
-#: frontend/src/pages/host/TeamDetail.vue:332
+#: frontend/src/pages/host/TeamDetail.vue:333
 #: frontend/src/pages/host/Teams.vue:161
 msgid "Cancel"
 msgstr ""
@@ -1396,15 +1494,15 @@ msgstr ""
 msgid "Check the branding"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:55
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:56
 msgid "Check the event type"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:33
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:34
 msgid "Check the profile"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:65
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:66
 msgid "Check the rule"
 msgstr ""
 
@@ -1412,11 +1510,11 @@ msgstr ""
 msgid "Check the schedule"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:47
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:48
 msgid "Check the settings"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:52
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:53
 msgid "Check the team"
 msgstr ""
 
@@ -1438,7 +1536,7 @@ msgstr ""
 msgid "Check your account"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:109
+#: frontend/src/components/guest/StateScreens.vue:107
 msgid "Check your connection and try again."
 msgstr ""
 
@@ -1478,6 +1576,14 @@ msgstr ""
 msgid "Choose"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:75
+msgid "Choose New event type, then pick a template. A template fills in the length and the questions; you can change all of it."
+msgstr ""
+
+#: frontend/src/lib/tours.ts:101
+msgid "Choose Save now, or Next to skip."
+msgstr ""
+
 #: frontend/src/components/host/AccountForm.vue:143
 #: frontend/src/components/host/ProfileForm.vue:60
 #: frontend/src/components/ui/UiFileField.vue:128
@@ -1493,7 +1599,7 @@ msgstr ""
 msgid "Choose a date to see times."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:182
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:183
 msgid "Choose a location."
 msgstr ""
 
@@ -1509,7 +1615,7 @@ msgstr ""
 msgid "Choose a team as the owner to use this."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:22
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:23
 #: frontend/src/components/host/eventtype/model.ts:330
 msgid "Choose a team."
 msgstr ""
@@ -1523,22 +1629,22 @@ msgstr ""
 msgid "Choose an event type first."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:26
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:27
 msgid "Choose an event type."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:160
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:161
 #: frontend/src/components/host/assignment/model.ts:219
 msgid "Choose at least one answer."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:121
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:122
 #: frontend/src/components/host/assignment/model.ts:216
 msgid "Choose at least one event type."
 msgstr ""
 
 #: benchpress_scheduler/api/integrations.py:158
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:32
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:33
 msgid "Choose at least one event."
 msgstr ""
 
@@ -1546,7 +1652,7 @@ msgstr ""
 msgid "Choose how the host is picked."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:107
+#: benchpress_scheduler/api/host.py:108
 msgid "Choose mine, team or all."
 msgstr ""
 
@@ -1554,7 +1660,7 @@ msgstr ""
 msgid "Choose one calendar to receive bookings."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:178
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:179
 msgid "Choose one of your own schedules."
 msgstr ""
 
@@ -1562,23 +1668,23 @@ msgstr ""
 msgid "Choose only one calendar for new bookings."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:79
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:80
 msgid "Choose the first day of the week."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:112
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:113
 msgid "Choose the host this event type belongs to."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:147
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:148
 msgid "Choose the question these answers belong to."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:116
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:117
 msgid "Choose the team this event type belongs to."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:331
+#: benchpress_scheduler/api/host.py:332
 msgid "Choose upcoming, pending, past or cancelled."
 msgstr ""
 
@@ -1612,17 +1718,21 @@ msgid "Clear the {0} date"
 msgstr ""
 
 #: frontend/src/components/host/integrations/ClientForm.vue:92
-#: frontend/src/components/host/signin/CustomProviderPage.vue:232
-#: frontend/src/components/host/signin/OAuthAppPage.vue:222
+#: frontend/src/components/host/signin/CustomProviderPage.vue:233
+#: frontend/src/components/host/signin/OAuthAppPage.vue:224
 #: frontend/src/components/host/signin/ProviderDialog.vue:206
 #: frontend/src/pages/host/OAuthApps.vue:46
 msgid "Client ID"
 msgstr ""
 
+#: benchpress_scheduler/api/integrations.py:67
+msgid "Client saved. Each host connects their own calendar."
+msgstr ""
+
 #: frontend/src/components/host/integrations/ClientForm.vue:93
-#: frontend/src/components/host/signin/CustomProviderPage.vue:237
+#: frontend/src/components/host/signin/CustomProviderPage.vue:238
 #: frontend/src/components/host/signin/ProviderDialog.vue:211
-#: frontend/src/components/host/signin/SecretOnceDialog.vue:27
+#: frontend/src/components/host/signin/SecretOnceDialog.vue:28
 msgid "Client secret"
 msgstr ""
 
@@ -1686,8 +1796,8 @@ msgstr ""
 #: frontend/src/components/host/eventtype/ColorSwatches.vue:30
 #: frontend/src/components/host/eventtype/model.ts:377
 #: frontend/src/components/ui/UiColorField.vue:18
-#: frontend/src/components/ui/UiColorField.vue:176
-#: frontend/src/components/ui/UiColorField.vue:210
+#: frontend/src/components/ui/UiColorField.vue:191
+#: frontend/src/components/ui/UiColorField.vue:225
 msgid "Colour"
 msgstr ""
 
@@ -1756,6 +1866,14 @@ msgstr ""
 
 #: frontend/src/components/host/HostsNextDrawer.vue:26
 msgid "Connect their calendar, in Integrations. This step appears once the Google keys are saved."
+msgstr ""
+
+#: frontend/src/components/host/OnboardingChecklist.vue:31
+msgid "Connect your Google Calendar"
+msgstr ""
+
+#: benchpress_scheduler/integrations/state.py:175
+msgid "Connect your Google Calendar first."
 msgstr ""
 
 #: benchpress_scheduler/api/integrations.py:337
@@ -1858,8 +1976,12 @@ msgstr ""
 msgid "Copy sign-in address"
 msgstr ""
 
-#: frontend/src/components/host/signin/SecretOnceDialog.vue:16
+#: frontend/src/components/host/signin/SecretOnceDialog.vue:17
 msgid "Copy the client secret"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:109
+msgid "Copy the link into an email or your signature, or open Preview to see the page as an invitee does. Share also has the code to put the booking page on a website."
 msgstr ""
 
 #: frontend/src/components/host/integrations/SecretDialog.vue:44
@@ -1944,6 +2066,7 @@ msgid "Create"
 msgstr ""
 
 #: frontend/src/components/host/WorkspaceSetup.vue:123
+#: frontend/src/lib/videos.ts:26
 msgid "Create a team"
 msgstr ""
 
@@ -1955,6 +2078,7 @@ msgstr ""
 msgid "Create an account"
 msgstr ""
 
+#: frontend/src/components/host/OnboardingChecklist.vue:32
 #: frontend/src/pages/host/Bookings.vue:348
 #: frontend/src/pages/host/Dashboard.vue:413
 msgid "Create an event type"
@@ -1968,7 +2092,7 @@ msgstr ""
 msgid "Create an event type, in Event types. A template fills every setting except the title."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:284
+#: frontend/src/components/host/signin/OAuthAppPage.vue:286
 msgid "Create app"
 msgstr ""
 
@@ -1993,7 +2117,7 @@ msgstr ""
 msgid "Create your account"
 msgstr ""
 
-#: frontend/src/components/ui/UiEmptyState.vue:10
+#: frontend/src/components/ui/UiEmptyState.vue:10 frontend/src/lib/tours.ts:74
 #: frontend/src/pages/host/Dashboard.vue:494
 #: frontend/src/pages/host/EventTypes.vue:253
 msgid "Create your first event type"
@@ -2061,7 +2185,8 @@ msgstr ""
 msgid "Dark logo"
 msgstr ""
 
-#: frontend/src/pages/host/Dashboard.vue:259
+#: frontend/src/lib/nav.ts:21 frontend/src/pages/host/Dashboard.vue:259
+#: frontend/src/router.host.ts:33
 msgid "Dashboard"
 msgstr ""
 
@@ -2106,6 +2231,7 @@ msgstr ""
 
 #. Label of the days (Table) field in DocType 'Scheduler Assignment Rule'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.json:83
+#: frontend/src/components/host/assignment/RuleEditor.vue:370
 #: frontend/src/components/host/assignment/RuleEditor.vue:764
 #: frontend/src/components/host/assignment/RuleEditor.vue:772
 #: frontend/src/components/host/eventtype/LimitsTab.vue:24
@@ -2159,6 +2285,14 @@ msgstr ""
 msgid "Decrease"
 msgstr ""
 
+#: frontend/src/components/ui/UiColorField.vue:120
+msgid "Default"
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:27
+msgid "Default booking window"
+msgstr ""
+
 #. Label of the default_window_days (Int) field in DocType 'Scheduler Settings'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.json:50
 msgid "Default booking window (days)"
@@ -2174,13 +2308,17 @@ msgstr ""
 msgid "Default event type was created"
 msgstr ""
 
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:26
+msgid "Default minimum notice"
+msgstr ""
+
 #. Label of the default_min_notice_minutes (Int) field in DocType 'Scheduler
 #. Settings'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.json:44
 msgid "Default minimum notice (minutes)"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:248
+#: frontend/src/components/host/signin/OAuthAppPage.vue:250
 msgid "Default redirect address"
 msgstr ""
 
@@ -2207,8 +2345,8 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:278
-#: frontend/src/components/host/signin/OAuthAppPage.vue:309
+#: frontend/src/components/host/signin/OAuthAppPage.vue:280
+#: frontend/src/components/host/signin/OAuthAppPage.vue:311
 #: frontend/src/pages/host/OAuthApps.vue:168
 msgid "Delete app"
 msgstr ""
@@ -2217,7 +2355,7 @@ msgstr ""
 msgid "Delete event type"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:506
+#: frontend/src/pages/host/AssignmentRules.vue:507
 msgid "Delete rule"
 msgstr ""
 
@@ -2236,15 +2374,15 @@ msgstr ""
 msgid "Delete webhook"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:463
-#: frontend/src/pages/host/AssignmentRules.vue:487
+#: frontend/src/pages/host/AssignmentRules.vue:464
+#: frontend/src/pages/host/AssignmentRules.vue:488
 #: frontend/src/pages/host/OAuthApps.vue:135
 #, python-brace-format
 msgid "Delete {0}"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:307
-#: frontend/src/pages/host/AssignmentRules.vue:504
+#: frontend/src/components/host/signin/OAuthAppPage.vue:309
+#: frontend/src/pages/host/AssignmentRules.vue:505
 #: frontend/src/pages/host/Availability.vue:369
 #: frontend/src/pages/host/EventTypes.vue:331
 #: frontend/src/pages/host/OAuthApps.vue:166
@@ -2296,7 +2434,7 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.json:35
 #: frontend/src/components/host/eventtype/DetailsTab.vue:204
 #: frontend/src/components/host/eventtype/model.ts:373
-#: frontend/src/pages/host/TeamDetail.vue:292
+#: frontend/src/pages/host/TeamDetail.vue:293
 #: frontend/src/pages/host/Teams.vue:157
 msgid "Description"
 msgstr ""
@@ -2315,14 +2453,14 @@ msgid "Disabled"
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:939
-#: frontend/src/components/host/signin/CustomProviderPage.vue:319
-#: frontend/src/components/host/signin/OAuthAppPage.vue:320
+#: frontend/src/components/host/signin/CustomProviderPage.vue:320
+#: frontend/src/components/host/signin/OAuthAppPage.vue:322
 msgid "Discard changes"
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:937
-#: frontend/src/components/host/signin/CustomProviderPage.vue:317
-#: frontend/src/components/host/signin/OAuthAppPage.vue:318
+#: frontend/src/components/host/signin/CustomProviderPage.vue:318
+#: frontend/src/components/host/signin/OAuthAppPage.vue:320
 msgid "Discard your changes?"
 msgstr ""
 
@@ -2354,6 +2492,10 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.json:38
 #: frontend/src/components/host/ProfileForm.vue:76
 msgid "Display name"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:76
+msgid "Do it now, or choose Next to look around first."
 msgstr ""
 
 #: frontend/src/components/shell/GettingStarted.vue:29
@@ -2398,7 +2540,7 @@ msgstr ""
 msgid "Each address starts with https://, or http://localhost while the app is being built."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:123
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:124
 msgid "Each event type can be chosen once."
 msgstr ""
 
@@ -2420,8 +2562,8 @@ msgstr ""
 msgid "Edit event type"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:203
-#: frontend/src/pages/host/TeamDetail.vue:280
+#: frontend/src/pages/host/TeamDetail.vue:204
+#: frontend/src/pages/host/TeamDetail.vue:281
 msgid "Edit team"
 msgstr ""
 
@@ -2430,12 +2572,12 @@ msgid "Edit webhook"
 msgstr ""
 
 #: frontend/src/components/host/signin/WaysList.vue:67
-#: frontend/src/pages/host/AssignmentRules.vue:413
+#: frontend/src/pages/host/AssignmentRules.vue:414
 #, python-brace-format
 msgid "Edit {0}"
 msgstr ""
 
-#: benchpress_scheduler/compat.py:200
+#: benchpress_scheduler/compat.py:209
 msgid "Either key, IP flag, or User flag is required."
 msgstr ""
 
@@ -2445,7 +2587,7 @@ msgstr ""
 #: frontend/src/components/host/eventtype/QuestionEditor.vue:16
 #: frontend/src/components/host/eventtype/QuestionEditor.vue:26
 #: frontend/src/components/host/integrations/JobLogTable.vue:71
-#: frontend/src/components/ui/UiForm.vue:14
+#: frontend/src/components/ui/UiForm.vue:14 frontend/src/lib/settings.ts:42
 #: frontend/src/pages/auth/SignIn.vue:50 frontend/src/pages/auth/SignIn.vue:408
 #: frontend/src/pages/auth/SignIn.vue:444
 #: frontend/src/pages/host/EmailSettings.vue:450
@@ -2593,7 +2735,7 @@ msgid "Enter a JSON object, such as {\"scope\": \"openid email\"}."
 msgstr ""
 
 #: frontend/src/components/host/BrandForm.vue:138
-#: frontend/src/components/ui/UiColorField.vue:144
+#: frontend/src/components/ui/UiColorField.vue:159
 #, python-brace-format
 msgid "Enter a colour as #RRGGBB, for example {0}."
 msgstr ""
@@ -2672,7 +2814,7 @@ msgstr ""
 msgid "Enter a whole number from 0 to 999."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:114
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:115
 #, python-brace-format
 msgid "Enter a whole number from {0} to {1}."
 msgstr ""
@@ -2710,7 +2852,7 @@ msgstr ""
 msgid "Enter an email like name@company.com."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:161
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:162
 #: frontend/src/components/host/assignment/model.ts:220
 msgid "Enter at least one answer."
 msgstr ""
@@ -2801,15 +2943,15 @@ msgstr ""
 msgid "Enter the question."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:131
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:132
 msgid "Enter the secret key too. The bot check needs both keys."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:115
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:116
 msgid "Enter the site key as Cloudflare shows it: letters, digits, - and _."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:133
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:134
 msgid "Enter the site key too. The bot check needs both keys."
 msgstr ""
 
@@ -2900,8 +3042,8 @@ msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'Scheduler Connection'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_connection/scheduler_connection.json:65
-#: benchpress_scheduler/compat.py:73 benchpress_scheduler/compat.py:76
-#: benchpress_scheduler/compat.py:78
+#: benchpress_scheduler/compat.py:82 benchpress_scheduler/compat.py:85
+#: benchpress_scheduler/compat.py:87
 #: frontend/src/components/ui/UiToaster.vue:30
 msgid "Error"
 msgstr ""
@@ -2953,7 +3095,7 @@ msgstr ""
 #: frontend/src/pages/host/EventTypeEditor.vue:505
 #: frontend/src/pages/host/EventTypeEditor.vue:514
 #: frontend/src/pages/host/Reports.vue:309
-#: frontend/src/pages/host/Reports.vue:396
+#: frontend/src/pages/host/Reports.vue:396 frontend/src/router.host.ts:36
 msgid "Event type"
 msgstr ""
 
@@ -2969,21 +3111,26 @@ msgstr ""
 #. Label of the event_types (Table MultiSelect) field in DocType 'Scheduler
 #. Assignment Rule'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.json:61
+#: frontend/src/components/host/assignment/RuleEditor.vue:367
 #: frontend/src/components/host/assignment/RuleEditor.vue:652
 #: frontend/src/components/ui/UiButton.vue:9
 #: frontend/src/components/ui/UiCoachMark.vue:16
-#: frontend/src/components/ui/UiTable.vue:11
-#: frontend/src/pages/host/EventTypeEditor.vue:490
+#: frontend/src/components/ui/UiTable.vue:11 frontend/src/lib/nav.ts:22
+#: frontend/src/lib/tours.ts:67 frontend/src/pages/host/EventTypeEditor.vue:490
 #: frontend/src/pages/host/EventTypeEditor.vue:494
 #: frontend/src/pages/host/EventTypeEditor.vue:505
 #: frontend/src/pages/host/EventTypeEditor.vue:514
 #: frontend/src/pages/host/EventTypeEditor.vue:523
-#: frontend/src/pages/host/EventTypes.vue:206
+#: frontend/src/pages/host/EventTypes.vue:206 frontend/src/router.host.ts:34
 msgid "Event types"
 msgstr ""
 
 #: frontend/src/pages/host/Availability.vue:370
 msgid "Event types that use it switch to your default schedule."
+msgstr ""
+
+#: frontend/src/lib/videos.ts:21
+msgid "Event types, step by step"
 msgstr ""
 
 #. Label of the events_sb (Section Break) field in DocType 'Scheduler Webhook'
@@ -3001,12 +3148,20 @@ msgstr ""
 msgid "Every booking email, calendar step and webhook for the whole workspace, with its result. Finished entries are removed after the days set in Workspace (7 by default)."
 msgstr ""
 
+#: frontend/src/lib/tours.ts:123
+msgid "Every booking lands here. Open one to see the invitee’s answers, reschedule it or cancel it; the invitee gets an email each time. Requests that need your yes wait under Pending."
+msgstr ""
+
 #: frontend/src/components/host/assignment/summary.ts:49
 msgid "Every day"
 msgstr ""
 
 #: frontend/src/pages/host/Availability.vue:334
 msgid "Every day is off, so nobody can book you with this schedule."
+msgstr ""
+
+#: frontend/src/lib/videos.ts:21
+msgid "Every part of an event type: who it is for, the kinds, hours, location and questions."
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:855
@@ -3018,8 +3173,12 @@ msgstr ""
 msgid "Everyone with an account here"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:260
+#: frontend/src/components/host/signin/OAuthAppPage.vue:262
 msgid "Everything the person can see and change"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:168
+msgid "Everything you set for the workspace is in Settings, in this menu: branding, people, assignment rules, workspace defaults and integrations. The next steps open it for you."
 msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'Scheduler Booking'
@@ -3041,11 +3200,11 @@ msgstr ""
 msgid "External records"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:277
+#: frontend/src/components/host/signin/CustomProviderPage.vue:278
 msgid "Extra sign-in parameters (JSON)"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:287
+#: frontend/src/components/host/signin/CustomProviderPage.vue:288
 msgid "Extra user info parameters (JSON)"
 msgstr ""
 
@@ -3092,6 +3251,10 @@ msgstr ""
 msgid "Filters ({0})"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:237
+msgid "Finish the checklist on the dashboard. To see what your hosts do, take the host tour from Getting started."
+msgstr ""
+
 #: frontend/src/components/host/DateOverrides.vue:131
 msgid "First day"
 msgstr ""
@@ -3111,7 +3274,7 @@ msgstr ""
 msgid "Fixed"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:227
+#: frontend/src/components/host/signin/CustomProviderPage.vue:228
 msgid "Fixed once saved: the redirect address is made from it."
 msgstr ""
 
@@ -3121,6 +3284,10 @@ msgstr ""
 
 #: frontend/src/components/host/eventtype/ShareTab.vue:31
 msgid "Floating button code"
+msgstr ""
+
+#: frontend/src/components/host/signin/CustomProviderPage.vue:204
+msgid "For a sign-in service that is not in the list. Your provider's admin has these values."
 msgstr ""
 
 #: frontend/src/components/host/signin/OAuthAppPage.vue:201
@@ -3188,6 +3355,10 @@ msgstr ""
 msgid "From 1 to 90 days. Finished entries older than this are removed every day; entries still being sent or retried are kept."
 msgstr ""
 
+#: frontend/src/lib/videos.ts:19
+msgid "From inviting your team to a customer booking a time."
+msgstr ""
+
 #: frontend/src/components/ui/UiForm.vue:13
 #: frontend/src/pages/auth/SignIn.vue:350
 #: frontend/src/pages/host/People.vue:654
@@ -3216,7 +3387,7 @@ msgstr ""
 msgid "Getting started"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:101
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:102
 #: frontend/src/components/host/assignment/model.ts:215
 msgid "Give the rule a name."
 msgstr ""
@@ -3225,14 +3396,18 @@ msgstr ""
 msgid "Give the schedule a name."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:287
+#: frontend/src/pages/host/TeamDetail.vue:288
 #: frontend/src/pages/host/Teams.vue:152
 msgid "Give the team a name."
 msgstr ""
 
+#: frontend/src/components/host/integrations/state.ts:41
+msgid "Gmail"
+msgstr ""
+
 #: frontend/src/components/common/NoticeCard.vue:19
-#: frontend/src/components/ui/UiDataState.vue:167
-#: frontend/src/pages/host/AssignmentRules.vue:354
+#: frontend/src/components/ui/UiDataState.vue:169
+#: frontend/src/pages/host/AssignmentRules.vue:355
 #: frontend/src/pages/host/Availability.vue:281
 #: frontend/src/pages/host/Bookings.vue:275
 #: frontend/src/pages/host/EventTypeEditor.vue:509
@@ -3246,10 +3421,12 @@ msgstr ""
 
 #. Option for the 'Provider' (Select) field in DocType 'Scheduler Connection'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_connection/scheduler_connection.json:20
+#: frontend/src/components/host/integrations/state.ts:37
 msgid "Google"
 msgstr ""
 
 #: frontend/src/components/guest/Confirmation.vue:157
+#: frontend/src/pages/host/Settings.vue:188
 msgid "Google Calendar"
 msgstr ""
 
@@ -3270,6 +3447,10 @@ msgstr ""
 msgid "Google Meet needs a connection."
 msgstr ""
 
+#: frontend/src/pages/host/EmailSettings.vue:87
+msgid "Google Workspace or Gmail"
+msgstr ""
+
 #: benchpress_scheduler/api/integrations.py:280
 msgid "Google connects per host."
 msgstr ""
@@ -3283,6 +3464,7 @@ msgid "Google is not set up for this workspace yet."
 msgstr ""
 
 #: benchpress_scheduler/api/integrations.py:282
+#: benchpress_scheduler/integrations/state.py:177
 msgid "Google is not set up for this workspace yet. Ask an admin."
 msgstr ""
 
@@ -3295,8 +3477,24 @@ msgstr ""
 msgid "Google keys are saved. Hosts can connect their calendars."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:266
+#: frontend/src/lib/tours.ts:200
+msgid "Google keys let hosts connect their calendars; a System Manager adds them. Jitsi video works with no set-up. Webhooks send each booking to your other systems."
+msgstr ""
+
+#: frontend/src/components/host/integrations/state.ts:124
+msgid "Google sign-in on this site already has keys. A System Manager can use them here too."
+msgstr ""
+
+#: frontend/src/components/host/integrations/state.ts:126
+msgid "Google sign-in on this site already has keys. Use them here too, or add others."
+msgstr ""
+
+#: frontend/src/components/host/signin/OAuthAppPage.vue:268
 msgid "Grant type"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:124
+msgid "Green"
 msgstr ""
 
 #. Option for the 'Kind' (Select) field in DocType 'Scheduler Booking'
@@ -3422,6 +3620,10 @@ msgstr ""
 msgid "Host time zone"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:53
+msgid "Host tour"
+msgstr ""
+
 #: frontend/src/components/host/eventtype/model.ts:366
 #, python-brace-format
 msgid "Host {0}"
@@ -3435,6 +3637,7 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.json:90
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:307
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.json:242
+#: frontend/src/components/host/assignment/RuleEditor.vue:372
 #: frontend/src/components/host/assignment/RuleEditor.vue:809
 #: frontend/src/components/host/assignment/RuleEditor.vue:814
 #: frontend/src/components/host/eventtype/TeamTab.vue:99
@@ -3481,6 +3684,10 @@ msgstr ""
 msgid "How invitees see it"
 msgstr ""
 
+#: frontend/src/lib/videos.ts:19
+msgid "How it all works"
+msgstr ""
+
 #: frontend/src/pages/host/Workspace.vue:436
 msgid "How long before a start time people can still book."
 msgstr ""
@@ -3496,6 +3703,7 @@ msgstr ""
 #. Label of the assignment_method (Select) field in DocType 'Scheduler Event
 #. Type'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.json:224
+#: frontend/src/components/host/assignment/RuleEditor.vue:371
 #: frontend/src/components/host/assignment/RuleEditor.vue:795
 #: frontend/src/components/host/assignment/RuleEditor.vue:799
 #: frontend/src/components/host/eventtype/TeamTab.vue:92
@@ -3509,6 +3717,14 @@ msgstr ""
 msgid "How the host was picked when the booking was made or picked again: the method of the rule that assigned it, or of the event type. Empty for bookings made before 0.3.0."
 msgstr ""
 
+#: frontend/src/pages/host/EmailSettings.vue:93
+msgid "How to create an app password"
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:113
+msgid "How to get SES SMTP credentials"
+msgstr ""
+
 #: frontend/src/pages/host/SystemSettings.vue:411
 msgid "How to get the keys"
 msgstr ""
@@ -3516,6 +3732,10 @@ msgstr ""
 #: frontend/src/components/host/signin/ProviderDialog.vue:228
 #, python-brace-format
 msgid "How to set up {0} sign-in"
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:103
+msgid "How to turn on SMTP sign-in"
 msgstr ""
 
 #: frontend/src/components/common/WatchVideo.vue:30
@@ -3528,7 +3748,7 @@ msgid "I agree to the privacy notice"
 msgstr ""
 
 #: frontend/src/components/host/integrations/SecretDialog.vue:73
-#: frontend/src/components/host/signin/SecretOnceDialog.vue:29
+#: frontend/src/components/host/signin/SecretOnceDialog.vue:30
 msgid "I have saved it"
 msgstr ""
 
@@ -3538,7 +3758,7 @@ msgstr ""
 msgid "IANA name, for example Europe/Berlin"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:272
+#: frontend/src/components/host/signin/CustomProviderPage.vue:273
 msgid "Icon address"
 msgstr ""
 
@@ -3596,12 +3816,26 @@ msgstr ""
 msgid "In progress, {0} of {1}"
 msgstr ""
 
+#: frontend/src/components/host/DashboardWarnings.vue:96
+#, python-brace-format
+msgid "In the last 7 days, {0} booking email to your invitees was not delivered."
+msgstr ""
+
+#: frontend/src/components/host/DashboardWarnings.vue:97
+#, python-brace-format
+msgid "In the last 7 days, {0} booking emails to your invitees were not delivered."
+msgstr ""
+
 #: frontend/src/components/host/DashboardWarnings.vue:183
 msgid "In the last 7 days. The Activity log shows why; once the email account works, retry them there."
 msgstr ""
 
 #: frontend/src/components/ui/UiProvider.vue:57
 msgid "Increase"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:121
+msgid "Indigo"
 msgstr ""
 
 #: frontend/src/components/shell/UserMenu.vue:42
@@ -3614,7 +3848,7 @@ msgid "Integration activity"
 msgstr ""
 
 #: frontend/src/components/host/BookingDrawer.vue:285
-#: frontend/src/pages/host/Integrations.vue:235
+#: frontend/src/lib/settings.ts:50 frontend/src/pages/host/Integrations.vue:235
 msgid "Integrations"
 msgstr ""
 
@@ -3646,7 +3880,7 @@ msgstr ""
 msgid "Invalid token state! Check if the token has been created by the OAuth user."
 msgstr ""
 
-#: benchpress_scheduler/compat.py:73 benchpress_scheduler/compat.py:76
+#: benchpress_scheduler/compat.py:82 benchpress_scheduler/compat.py:85
 msgid "Invitation not found"
 msgstr ""
 
@@ -3668,6 +3902,10 @@ msgstr ""
 #: frontend/src/components/ui/UiDialog.vue:9
 #: frontend/src/pages/host/People.vue:626
 msgid "Invite a host"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:184
+msgid "Invite each person who takes bookings. They get an email to set a password, then they see their own Get ready steps on the dashboard."
 msgstr ""
 
 #: frontend/src/components/ui/UiForm.vue:15
@@ -3696,6 +3934,14 @@ msgstr ""
 msgid "Invite the people who take bookings. Each gets an email to set a password. Until then nobody can be booked."
 msgstr ""
 
+#: frontend/src/lib/tours.ts:183
+msgid "Invite your hosts"
+msgstr ""
+
+#: frontend/src/lib/videos.ts:26
+msgid "Invite your hosts, make a team and choose its manager."
+msgstr ""
+
 #: frontend/src/pages/host/People.vue:562
 msgid "Invited, not accepted yet"
 msgstr ""
@@ -3710,7 +3956,7 @@ msgstr ""
 #. Reminder'
 #. Option for the 'Send to' (Select) field in DocType 'Scheduler Event
 #. Reminder'
-#: benchpress_scheduler/api/host.py:388
+#: benchpress_scheduler/api/host.py:389
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:73
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:121
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking_reminder/scheduler_booking_reminder.json:20
@@ -3748,18 +3994,26 @@ msgstr ""
 msgid "Invitee time zone"
 msgstr ""
 
+#: frontend/src/components/host/assignment/RuleEditor.vue:368
+msgid "Invitee's answer"
+msgstr ""
+
 #: frontend/src/components/host/eventtype/PreviewCard.vue:46
 msgid "Invitees pick a time like this"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:239
+#: frontend/src/lib/tours.ts:84
+msgid "Invitees see this name on your booking page and in their emails. The link is made from it; you can change the link under Share."
+msgstr ""
+
+#: frontend/src/components/host/signin/CustomProviderPage.vue:240
 #: frontend/src/components/host/signin/ProviderDialog.vue:213
 #: frontend/src/pages/host/EmailSettings.vue:444
 #: frontend/src/pages/host/SystemSettings.vue:219
 msgid "It is never shown again after you save."
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:292
+#: frontend/src/pages/host/AssignmentRules.vue:293
 msgid "It may have been deleted. The list shows every rule there is."
 msgstr ""
 
@@ -3771,6 +4025,16 @@ msgstr ""
 msgid "It may have been removed."
 msgstr ""
 
+#: frontend/src/pages/host/EventTypes.vue:130
+#, python-brace-format
+msgid "Its {0} upcoming booking stays: the invitee can still reschedule or cancel it."
+msgstr ""
+
+#: frontend/src/pages/host/EventTypes.vue:130
+#, python-brace-format
+msgid "Its {0} upcoming bookings stay: invitees can still reschedule or cancel them."
+msgstr ""
+
 #. Option for the 'Location' (Select) field in DocType 'Scheduler Booking'
 #. Option for the 'Location' (Select) field in DocType 'Scheduler Event Type'
 #. Option for the 'If the video link fails' (Select) field in DocType
@@ -3778,6 +4042,7 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:274
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.json:200
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.json:213
+#: frontend/src/components/host/integrations/state.ts:37
 msgid "Jitsi"
 msgstr ""
 
@@ -3790,7 +4055,7 @@ msgstr ""
 msgid "Jitsi server"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:94
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:95
 msgid "Jitsi server cannot have a query or fragment."
 msgstr ""
 
@@ -3848,8 +4113,8 @@ msgid "Keep current time"
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:940
-#: frontend/src/components/host/signin/CustomProviderPage.vue:320
-#: frontend/src/components/host/signin/OAuthAppPage.vue:321
+#: frontend/src/components/host/signin/CustomProviderPage.vue:321
+#: frontend/src/components/host/signin/OAuthAppPage.vue:323
 #: frontend/src/pages/host/EventTypeEditor.vue:618
 msgid "Keep editing"
 msgstr ""
@@ -3862,8 +4127,8 @@ msgstr ""
 msgid "Keep invitation"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:331
-#: frontend/src/components/host/signin/OAuthAppPage.vue:310
+#: frontend/src/components/host/signin/CustomProviderPage.vue:332
+#: frontend/src/components/host/signin/OAuthAppPage.vue:312
 #: frontend/src/components/host/signin/ProviderDialog.vue:246
 #: frontend/src/pages/host/Integrations.vue:368
 #: frontend/src/pages/host/OAuthApps.vue:169
@@ -3876,7 +4141,7 @@ msgstr ""
 msgid "Keep it on"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:342
+#: frontend/src/pages/host/TeamDetail.vue:343
 msgid "Keep member"
 msgstr ""
 
@@ -3895,7 +4160,7 @@ msgstr ""
 msgid "Keep request"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:507
+#: frontend/src/pages/host/AssignmentRules.vue:508
 msgid "Keep rule"
 msgstr ""
 
@@ -3911,7 +4176,7 @@ msgstr ""
 msgid "Keep the activity log for"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:299
+#: frontend/src/components/host/signin/OAuthAppPage.vue:301
 msgid "Keep the old one"
 msgstr ""
 
@@ -3975,8 +4240,8 @@ msgstr ""
 msgid "Last 90 days"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:429
-#: frontend/src/pages/host/AssignmentRules.vue:443
+#: frontend/src/pages/host/AssignmentRules.vue:430
+#: frontend/src/pages/host/AssignmentRules.vue:444
 #, python-brace-format
 msgid "Last assigned: {0}"
 msgstr ""
@@ -4123,11 +4388,11 @@ msgstr ""
 msgid "Links in this workspace"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:70
+#: frontend/src/components/guest/StateScreens.vue:72
 msgid "Links stop working after a booking is changed or cancelled, and after the meeting. Use the link in the newest email about this booking."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:106
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:107
 msgid "List at most 20 websites."
 msgstr ""
 
@@ -4150,8 +4415,8 @@ msgstr ""
 msgid "Load balancing"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:186
-#: frontend/src/components/ui/UiDataState.vue:153
+#: frontend/src/components/guest/StateScreens.vue:184
+#: frontend/src/components/ui/UiDataState.vue:155
 #: frontend/src/components/ui/UiSkeleton.vue:45
 msgid "Loading"
 msgstr ""
@@ -4160,8 +4425,8 @@ msgstr ""
 #: frontend/src/components/host/TeamCounts.vue:81
 #: frontend/src/components/host/integrations/HealthPanel.vue:146
 #: frontend/src/components/host/integrations/WebhooksPanel.vue:142
-#: frontend/src/components/ui/UiDataState.vue:153
-#: frontend/src/pages/host/AssignmentRules.vue:313
+#: frontend/src/components/ui/UiDataState.vue:155
+#: frontend/src/pages/host/AssignmentRules.vue:314
 #: frontend/src/pages/host/Availability.vue:262
 #: frontend/src/pages/host/Dashboard.vue:268
 #: frontend/src/pages/host/EmailSettings.vue:454
@@ -4175,7 +4440,7 @@ msgstr ""
 #: frontend/src/pages/host/Settings.vue:224
 #: frontend/src/pages/host/SignInSettings.vue:215
 #: frontend/src/pages/host/SystemSettings.vue:392
-#: frontend/src/pages/host/TeamDetail.vue:209
+#: frontend/src/pages/host/TeamDetail.vue:210
 #: frontend/src/pages/host/Teams.vue:110
 #: frontend/src/pages/host/Workspace.vue:378
 #, python-brace-format
@@ -4240,7 +4505,7 @@ msgstr ""
 msgid "Low"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:267
+#: frontend/src/components/host/signin/CustomProviderPage.vue:268
 msgid "Made from the name on the button, which is fixed once saved."
 msgstr ""
 
@@ -4282,7 +4547,7 @@ msgstr ""
 msgid "Main switch (on)"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:296
+#: frontend/src/components/host/signin/OAuthAppPage.vue:298
 msgid "Make a new secret?"
 msgstr ""
 
@@ -4292,6 +4557,10 @@ msgstr ""
 
 #: frontend/src/components/host/WorkspaceSetup.vue:105
 msgid "Make a team for round robin and collective event types. Without one, hosts can make one-on-one and group event types."
+msgstr ""
+
+#: frontend/src/lib/tours.ts:54
+msgid "Make an event type, share it, set your hours and handle bookings."
 msgstr ""
 
 #: frontend/src/pages/host/Settings.vue:209
@@ -4311,9 +4580,9 @@ msgstr ""
 msgid "Manage webhooks"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:260
-#: frontend/src/pages/host/TeamDetail.vue:299
-#: frontend/src/pages/host/TeamDetail.vue:312
+#: frontend/src/pages/host/TeamDetail.vue:261
+#: frontend/src/pages/host/TeamDetail.vue:300
+#: frontend/src/pages/host/TeamDetail.vue:313
 #: frontend/src/pages/host/Teams.vue:137
 msgid "Manager"
 msgstr ""
@@ -4340,6 +4609,7 @@ msgstr ""
 msgid "Medium"
 msgstr ""
 
+#: frontend/src/components/host/integrations/state.ts:40
 #: frontend/src/components/ui/UiTooltip.vue:10
 msgid "Meet"
 msgstr ""
@@ -4354,6 +4624,8 @@ msgstr ""
 
 #. Label of the loc_sb (Section Break) field in DocType 'Scheduler Booking'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:256
+#: frontend/src/components/host/integrations/JobLogTable.vue:68
+#: frontend/src/components/host/integrations/state.ts:42
 msgid "Meeting"
 msgstr ""
 
@@ -4377,22 +4649,22 @@ msgstr ""
 msgid "Meetings people can book with you."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:261
-#: frontend/src/pages/host/TeamDetail.vue:300
+#: frontend/src/pages/host/TeamDetail.vue:262
+#: frontend/src/pages/host/TeamDetail.vue:301
 msgid "Member"
 msgstr ""
 
 #. Label of the members_sb (Section Break) field in DocType 'Scheduler Team'
 #. Label of the members (Table) field in DocType 'Scheduler Team'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.json:61
-#: frontend/src/pages/host/TeamDetail.vue:235
-#: frontend/src/pages/host/TeamDetail.vue:247
-#: frontend/src/pages/host/TeamDetail.vue:295
-#: frontend/src/pages/host/TeamDetail.vue:305
+#: frontend/src/pages/host/TeamDetail.vue:236
+#: frontend/src/pages/host/TeamDetail.vue:248
+#: frontend/src/pages/host/TeamDetail.vue:296
+#: frontend/src/pages/host/TeamDetail.vue:306
 msgid "Members"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:253
+#: frontend/src/pages/host/TeamDetail.vue:254
 #, python-brace-format
 msgid "Members of {0}"
 msgstr ""
@@ -4411,6 +4683,10 @@ msgstr ""
 #. Label of the rule (Select) field in DocType 'Scheduler Assignment Rule'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.json:47
 msgid "Method"
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:97
+msgid "Microsoft 365 or Outlook"
 msgstr ""
 
 #: frontend/src/components/guest/guestKit.ts:62
@@ -4458,11 +4734,11 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:518 benchpress_scheduler/api/public.py:323
+#: benchpress_scheduler/api/host.py:519 benchpress_scheduler/api/public.py:323
 msgid "Month must look like 2026-12."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:270
+#: frontend/src/components/host/signin/CustomProviderPage.vue:271
 msgid "More settings"
 msgstr ""
 
@@ -4511,7 +4787,11 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:226
+#: frontend/src/lib/tours.ts:83
+msgid "Name it"
+msgstr ""
+
+#: frontend/src/components/host/signin/CustomProviderPage.vue:227
 #: frontend/src/components/host/signin/ProviderDialog.vue:188
 msgid "Name on the button"
 msgstr ""
@@ -4535,6 +4815,10 @@ msgstr ""
 
 #: frontend/src/components/host/eventtype/DetailsTab.vue:209
 msgid "Needs my confirmation"
+msgstr ""
+
+#: benchpress_scheduler/api/integrations.py:181
+msgid "Needs no account. Each booking gets its own meeting room."
 msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'Scheduler Connection'
@@ -4573,7 +4857,7 @@ msgstr ""
 msgid "New bookings go here"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:505
+#: frontend/src/pages/host/AssignmentRules.vue:506
 msgid "New bookings no longer follow this rule. Bookings it already assigned keep their host."
 msgstr ""
 
@@ -4586,7 +4870,7 @@ msgstr ""
 #: frontend/src/pages/host/EventTypes.vue:209
 #: frontend/src/pages/host/EventTypes.vue:211
 #: frontend/src/pages/host/EventTypes.vue:256
-#: frontend/src/pages/host/EventTypes.vue:262
+#: frontend/src/pages/host/EventTypes.vue:262 frontend/src/router.host.ts:35
 msgid "New event type"
 msgstr ""
 
@@ -4603,7 +4887,7 @@ msgstr ""
 msgid "New people"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:245
+#: frontend/src/components/host/signin/CustomProviderPage.vue:246
 msgid "New people can create an account"
 msgstr ""
 
@@ -4621,8 +4905,8 @@ msgid "New people cannot create an account: they join by invite."
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:575
-#: frontend/src/pages/host/AssignmentRules.vue:306
-#: frontend/src/pages/host/AssignmentRules.vue:333
+#: frontend/src/pages/host/AssignmentRules.vue:307
+#: frontend/src/pages/host/AssignmentRules.vue:334
 msgid "New rule"
 msgstr ""
 
@@ -4632,8 +4916,8 @@ msgstr ""
 msgid "New schedule"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:279
-#: frontend/src/components/host/signin/OAuthAppPage.vue:298
+#: frontend/src/components/host/signin/OAuthAppPage.vue:281
+#: frontend/src/components/host/signin/OAuthAppPage.vue:300
 msgid "New secret"
 msgstr ""
 
@@ -4661,7 +4945,7 @@ msgstr ""
 msgid "Next bookings"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:85
+#: frontend/src/components/guest/StateScreens.vue:87
 #: frontend/src/components/ui/UiCalendar.vue:253
 #: frontend/src/components/ui/UiProvider.vue:54
 msgid "Next month"
@@ -4700,7 +4984,7 @@ msgstr ""
 msgid "No app signs in here yet"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:325
+#: frontend/src/pages/host/AssignmentRules.vue:326
 msgid "No assignment rules yet"
 msgstr ""
 
@@ -4787,7 +5071,7 @@ msgstr ""
 msgid "No match"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:237
+#: frontend/src/pages/host/TeamDetail.vue:238
 msgid "No members yet"
 msgstr ""
 
@@ -4816,8 +5100,12 @@ msgstr ""
 msgid "No requests waiting"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:336
+#: frontend/src/pages/host/AssignmentRules.vue:337
 msgid "No round robin event types yet"
+msgstr ""
+
+#: frontend/src/pages/host/Availability.vue:327
+msgid "No schedule yet. We started you with weekday hours, 9 to 5, in your browser's time zone. Change anything, then save."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/LocationTab.vue:21
@@ -4837,12 +5125,12 @@ msgstr ""
 msgid "No teams yet"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:83
+#: frontend/src/components/guest/StateScreens.vue:85
 #, python-brace-format
 msgid "No times in {0}"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:83
+#: frontend/src/components/guest/StateScreens.vue:85
 msgid "No times this month"
 msgstr ""
 
@@ -4914,7 +5202,7 @@ msgstr ""
 msgid "None (only inside a private network)"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:370
+#: frontend/src/pages/host/AssignmentRules.vue:371
 msgid "None of these rules can be used now: no round robin event type is left. Make one, or delete the rules."
 msgstr ""
 
@@ -4923,6 +5211,7 @@ msgid "None yet"
 msgstr ""
 
 #: frontend/src/components/host/signin/signUps.ts:30
+#: frontend/src/router.host.ts:49
 msgid "Not allowed"
 msgstr ""
 
@@ -4952,6 +5241,10 @@ msgstr ""
 msgid "Not changed. {0}"
 msgstr ""
 
+#: benchpress_scheduler/integrations/state.py:87
+msgid "Not checked in the last 24 hours. Test the connection."
+msgstr ""
+
 #: frontend/src/components/host/integrations/state.ts:52
 msgid "Not configured"
 msgstr ""
@@ -4965,7 +5258,7 @@ msgstr ""
 msgid "Not deleted. {0}"
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:366
+#: benchpress_scheduler/api/host.py:367
 #: benchpress_scheduler/api/integrations.py:169
 #: benchpress_scheduler/api/public.py:92
 #: benchpress_scheduler/engine/booking.py:82
@@ -4988,7 +5281,7 @@ msgstr ""
 msgid "Not made yet"
 msgstr ""
 
-#: benchpress_scheduler/compat.py:237
+#: benchpress_scheduler/compat.py:246
 msgid "Not permitted"
 msgstr ""
 
@@ -5033,8 +5326,14 @@ msgstr ""
 msgid "Not saved. {0}"
 msgstr ""
 
+#: frontend/src/pages/host/Workspace.vue:281
+#, python-brace-format
+msgid "Not saved: {0} field needs a change"
+msgstr ""
+
 #: frontend/src/components/host/assignment/RuleEditor.vue:609
 #: frontend/src/pages/host/EventTypeEditor.vue:332
+#: frontend/src/pages/host/Workspace.vue:281
 #, python-brace-format
 msgid "Not saved: {0} fields need a change"
 msgstr ""
@@ -5061,6 +5360,10 @@ msgstr ""
 msgid "Not signed in yet"
 msgstr ""
 
+#: benchpress_scheduler/api/integrations.py:48
+msgid "Not yet tested with a real Google account."
+msgstr ""
+
 #: frontend/src/components/ui/UiToaster.vue:28
 msgid "Note"
 msgstr ""
@@ -5077,7 +5380,7 @@ msgstr ""
 msgid "Nothing matches these filters"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:77
+#: frontend/src/components/guest/StateScreens.vue:79
 msgid "Nothing to book right now"
 msgstr ""
 
@@ -5117,7 +5420,7 @@ msgstr ""
 
 #: frontend/src/components/host/eventtype/EventTypeCard.vue:65
 #: frontend/src/components/host/eventtype/EventTypeCard.vue:83
-#: frontend/src/pages/host/AssignmentRules.vue:417
+#: frontend/src/pages/host/AssignmentRules.vue:418
 #: frontend/src/pages/host/People.vue:505
 #: frontend/src/pages/host/SystemSettings.vue:404
 #: frontend/src/pages/host/Teams.vue:138
@@ -5163,7 +5466,7 @@ msgstr ""
 msgid "One host, one invitee"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:135
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:136
 msgid "One of the chosen event types no longer exists. Remove it."
 msgstr ""
 
@@ -5179,7 +5482,7 @@ msgstr ""
 msgid "One origin per line, like https://www.example.com. Empty means no other site may embed the booking page."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:238
+#: frontend/src/components/host/signin/OAuthAppPage.vue:240
 msgid "One per line."
 msgstr ""
 
@@ -5205,11 +5508,11 @@ msgstr ""
 msgid "One-on-one"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:353
+#: frontend/src/pages/host/AssignmentRules.vue:354
 msgid "Only Scheduler admins can see assignment rules. Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:274
+#: frontend/src/pages/host/TeamDetail.vue:275
 msgid "Only a Scheduler admin can add or remove members or change who is a manager."
 msgstr ""
 
@@ -5237,11 +5540,15 @@ msgstr ""
 msgid "Only for a relay inside your own network. Every public provider needs a sign-in."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:267
+#: frontend/src/components/host/signin/OAuthAppPage.vue:269
 msgid "Only for apps your company runs."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:228
+#: benchpress_scheduler/integrations/ssrf.py:93
+msgid "Only http and https URLs are allowed."
+msgstr ""
+
+#: frontend/src/pages/host/TeamDetail.vue:229
 msgid "Only its members and Scheduler admins can open it. Ask a Scheduler admin in your workspace to add you."
 msgstr ""
 
@@ -5249,7 +5556,7 @@ msgstr ""
 msgid "Only on demo sites"
 msgstr ""
 
-#: benchpress_scheduler/compat.py:78
+#: benchpress_scheduler/compat.py:87
 msgid "Only pending invitations can be resent"
 msgstr ""
 
@@ -5265,11 +5572,11 @@ msgstr ""
 msgid "Only someone with the Website Manager role can change who may create an account."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:217
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:218
 msgid "Only team event types have a host list."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:337
+#: benchpress_scheduler/api/host.py:338
 #, python-brace-format
 msgid "Only the first {0} bookings of a list can be paged through. Narrow the dates to see older ones."
 msgstr ""
@@ -5290,6 +5597,7 @@ msgstr ""
 #: frontend/src/components/host/BookingMiniList.vue:103
 #: frontend/src/components/host/BookingTable.vue:114
 #: frontend/src/components/host/BookingTable.vue:142
+#: frontend/src/components/host/OnboardingChecklist.vue:90
 #: frontend/src/components/ui/UiLink.vue:9
 msgid "Open"
 msgstr ""
@@ -5299,11 +5607,20 @@ msgstr ""
 msgid "Open Activity log"
 msgstr ""
 
+#: frontend/src/components/host/OnboardingChecklist.vue:30
+msgid "Open Availability"
+msgstr ""
+
 #: frontend/src/components/host/WorkspaceSetup.vue:121
 msgid "Open Branding"
 msgstr ""
 
+#: frontend/src/components/host/OnboardingChecklist.vue:32
+msgid "Open Event types"
+msgstr ""
+
 #: frontend/src/components/host/DashboardWarnings.vue:170
+#: frontend/src/components/host/OnboardingChecklist.vue:31
 #: frontend/src/components/host/eventtype/LocationTab.vue:76
 msgid "Open Integrations"
 msgstr ""
@@ -5314,11 +5631,12 @@ msgstr ""
 msgid "Open People"
 msgstr ""
 
+#: frontend/src/components/host/OnboardingChecklist.vue:29
 #: frontend/src/pages/host/Availability.vue:276
 msgid "Open Settings"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:338
+#: frontend/src/pages/host/AssignmentRules.vue:339
 msgid "Open Teams"
 msgstr ""
 
@@ -5384,6 +5702,10 @@ msgstr ""
 msgid "Operations"
 msgstr ""
 
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:295
+msgid "Option"
+msgstr ""
+
 #: frontend/src/components/host/WorkspaceSetup.vue:64
 #: frontend/src/components/host/assignment/RuleEditor.vue:705
 #: frontend/src/components/host/assignment/RuleEditor.vue:765
@@ -5410,6 +5732,10 @@ msgstr ""
 msgid "Or enter other keys"
 msgstr ""
 
+#: frontend/src/components/ui/UiColorField.vue:130
+msgid "Orange"
+msgstr ""
+
 #. Label of the organisation_name (Data) field in DocType 'Scheduler Branding'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_branding/scheduler_branding.json:19
 #: frontend/src/components/host/BrandForm.vue:156
@@ -5430,6 +5756,7 @@ msgid "Other event types are not affected."
 msgstr ""
 
 #: frontend/src/components/host/WorkspaceSetup.vue:43
+#: frontend/src/components/host/integrations/state.ts:131
 #, python-brace-format
 msgid "Our Benchpress Scheduler workspace at {0} needs Google keys so hosts can connect their calendars. Add the client ID and secret on the Integrations page of Benchpress Scheduler. That page lists the redirect addresses to register with the provider."
 msgstr ""
@@ -5461,7 +5788,8 @@ msgid "Owner"
 msgstr ""
 
 #: frontend/src/components/common/NotFoundPage.vue:7
-#: frontend/src/components/guest/StateScreens.vue:62
+#: frontend/src/components/guest/StateScreens.vue:64
+#: frontend/src/router.host.ts:50
 msgid "Page not found"
 msgstr ""
 
@@ -5512,7 +5840,7 @@ msgstr ""
 msgid "Paste this where the booking page should appear."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:256
+#: frontend/src/components/host/signin/CustomProviderPage.vue:257
 msgid "Paths start with / and add to the base address."
 msgstr ""
 
@@ -5552,7 +5880,7 @@ msgid "Pending request expires after (hours)"
 msgstr ""
 
 #: frontend/src/components/host/WorkspaceSetup.vue:31
-#: frontend/src/pages/host/People.vue:442
+#: frontend/src/lib/settings.ts:43 frontend/src/pages/host/People.vue:442
 #: frontend/src/pages/host/People.vue:451
 msgid "People"
 msgstr ""
@@ -5560,6 +5888,10 @@ msgstr ""
 #: frontend/src/components/host/integrations/ClientForm.vue:81
 #, python-brace-format
 msgid "People already sign in to this site with Google, through the client {0}. The same client can serve Calendar, Meet and Gmail."
+msgstr ""
+
+#: frontend/src/lib/tours.ts:116
+msgid "People can book only inside these hours. When you are away on a day, add it under date overrides; that day then shows no times."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/LimitsTab.vue:74
@@ -5620,7 +5952,7 @@ msgstr ""
 msgid "Photo file"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:71
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:72
 msgid "Photo must be a file you uploaded."
 msgstr ""
 
@@ -5656,7 +5988,7 @@ msgstr ""
 msgid "Pick a time zone from the list."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:492
+#: benchpress_scheduler/api/host.py:493
 msgid "Pick a valid start time."
 msgstr ""
 
@@ -5664,7 +5996,7 @@ msgstr ""
 msgid "Pick another time"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:130
+#: frontend/src/components/guest/StateScreens.vue:128
 msgid "Pick another time. Your answers are kept."
 msgstr ""
 
@@ -5676,7 +6008,7 @@ msgstr ""
 msgid "Pick at least one."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:249
+#: frontend/src/components/host/signin/OAuthAppPage.vue:251
 msgid "Pick one of the lines above"
 msgstr ""
 
@@ -5690,6 +6022,10 @@ msgstr ""
 
 #: frontend/src/components/host/DateOverrides.vue:135
 msgid "Pick the last day"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:128
+msgid "Pink"
 msgstr ""
 
 #: benchpress_scheduler/engine/booking.py:457
@@ -5726,6 +6062,10 @@ msgstr ""
 
 #: frontend/src/components/common/ProductCredit.vue:11
 msgid "Powered by"
+msgstr ""
+
+#: benchpress_scheduler/branding.py:82
+msgid "Powered by Benchpress Scheduler"
 msgstr ""
 
 #: frontend/src/components/host/eventtype/EventTypeCard.vue:45
@@ -5774,6 +6114,7 @@ msgstr ""
 #. Label of the priority (Select) field in DocType 'Scheduler Event Host'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.json:39
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_host/scheduler_event_host.json:35
+#: frontend/src/components/host/assignment/RuleEditor.vue:373
 #: frontend/src/components/host/assignment/RuleEditor.vue:881
 #: frontend/src/components/host/assignment/RuleEditor.vue:891
 #: frontend/src/pages/host/AssignmentRules.vue:151
@@ -5817,7 +6158,7 @@ msgstr ""
 msgid "Product webinar"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:198
+#: frontend/src/lib/settings.ts:33 frontend/src/pages/host/Settings.vue:198
 #: frontend/src/pages/host/Settings.vue:233
 msgid "Profile"
 msgstr ""
@@ -5829,6 +6170,14 @@ msgstr ""
 #: frontend/src/components/host/integrations/JobLogTable.vue:57
 #: frontend/src/pages/host/IntegrationLog.vue:124
 msgid "Provider"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:122
+msgid "Purple"
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:256
+msgid "Question"
 msgstr ""
 
 #. Label of the question_key (Data) field in DocType 'Scheduler Assignment
@@ -5903,6 +6252,14 @@ msgstr ""
 msgid "Reconnect mail sent at (UTC)"
 msgstr ""
 
+#: benchpress_scheduler/integrations/state.py:182
+msgid "Reconnect your Google Calendar."
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:127
+msgid "Red"
+msgstr ""
+
 #: frontend/src/pages/host/OAuthApps.vue:47
 msgid "Redirect address"
 msgstr ""
@@ -5912,11 +6269,11 @@ msgstr ""
 msgid "Redirect address to add in {0}"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:265
+#: frontend/src/components/host/signin/CustomProviderPage.vue:266
 msgid "Redirect address to register at the provider"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:237
+#: frontend/src/components/host/signin/OAuthAppPage.vue:239
 msgid "Redirect addresses"
 msgstr ""
 
@@ -5935,6 +6292,10 @@ msgstr ""
 
 #: frontend/src/pages/host/OAuthApps.vue:125
 msgid "Registered itself"
+msgstr ""
+
+#: frontend/src/components/host/integrations/JobLogTable.vue:86
+msgid "Reminder"
 msgstr ""
 
 #. Label of the reminders (Table) field in DocType 'Scheduler Booking'
@@ -5963,15 +6324,15 @@ msgstr ""
 
 #: frontend/src/components/host/BrandForm.vue:215
 #: frontend/src/components/host/ProfileForm.vue:67
-#: frontend/src/components/host/signin/CustomProviderPage.vue:302
-#: frontend/src/components/host/signin/CustomProviderPage.vue:330
+#: frontend/src/components/host/signin/CustomProviderPage.vue:303
+#: frontend/src/components/host/signin/CustomProviderPage.vue:331
 #: frontend/src/components/host/signin/ProviderDialog.vue:233
 #: frontend/src/components/host/signin/ProviderDialog.vue:245
 #: frontend/src/components/ui/UiFileField.vue:13
 #: frontend/src/components/ui/UiProvider.vue:67
 #: frontend/src/pages/host/SystemSettings.vue:504
 #: frontend/src/pages/host/SystemSettings.vue:546
-#: frontend/src/pages/host/TeamDetail.vue:267
+#: frontend/src/pages/host/TeamDetail.vue:268
 msgid "Remove"
 msgstr ""
 
@@ -5980,7 +6341,7 @@ msgstr ""
 msgid "Remove choice {0}"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:343
+#: frontend/src/pages/host/TeamDetail.vue:344
 msgid "Remove member"
 msgstr ""
 
@@ -6026,12 +6387,12 @@ msgstr ""
 msgid "Remove {0} as Scheduler admin?"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:268
+#: frontend/src/pages/host/TeamDetail.vue:269
 #, python-brace-format
 msgid "Remove {0} from {1}"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:340
+#: frontend/src/pages/host/TeamDetail.vue:341
 #, python-brace-format
 msgid "Remove {0} from {1}?"
 msgstr ""
@@ -6041,7 +6402,7 @@ msgstr ""
 msgid "Remove {0} sign-in?"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:328
+#: frontend/src/components/host/signin/CustomProviderPage.vue:329
 #, python-brace-format
 msgid "Remove {0}?"
 msgstr ""
@@ -6063,7 +6424,9 @@ msgstr ""
 msgid "Replace keys"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:286
+#: frontend/src/lib/nav.ts:26 frontend/src/lib/tours.ts:228
+#: frontend/src/lib/videos.ts:28 frontend/src/pages/host/Reports.vue:286
+#: frontend/src/router.host.ts:45
 msgid "Reports"
 msgstr ""
 
@@ -6088,6 +6451,15 @@ msgstr ""
 #. Label of the expires_at_utc (Datetime) field in DocType 'Scheduler Booking'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:251
 msgid "Request expires (UTC)"
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:28
+msgid "Request expiry"
+msgstr ""
+
+#: frontend/src/api.ts:29
+#, python-brace-format
+msgid "Request failed ({0})"
 msgstr ""
 
 #: frontend/src/components/guest/Confirmation.vue:66
@@ -6194,16 +6566,16 @@ msgstr ""
 msgid "Role you are applying for"
 msgstr ""
 
-#: benchpress_scheduler/compat.py:270
+#: benchpress_scheduler/compat.py:279
 msgid "Roles must be a list of string identifiers."
 msgstr ""
 
-#: benchpress_scheduler/compat.py:249
+#: benchpress_scheduler/compat.py:258
 #, python-brace-format
 msgid "Roles successfully added to {0} users."
 msgstr ""
 
-#: benchpress_scheduler/compat.py:258
+#: benchpress_scheduler/compat.py:267
 #, python-brace-format
 msgid "Roles successfully removed from {0} users."
 msgstr ""
@@ -6255,7 +6627,7 @@ msgstr ""
 msgid "Round robin"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:384
+#: frontend/src/pages/host/AssignmentRules.vue:385
 #, python-brace-format
 msgid "Round robin event types: {0}"
 msgstr ""
@@ -6265,7 +6637,7 @@ msgstr ""
 msgid "Route key"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:297
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:298
 #, python-brace-format
 msgid "Row {0}: add at least one option."
 msgstr ""
@@ -6275,12 +6647,12 @@ msgstr ""
 msgid "Row {0}: an override can cover at most {1} days."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:299
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:300
 #, python-brace-format
 msgid "Row {0}: at most {1} options."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:229
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:230
 #, python-brace-format
 msgid "Row {0}: choose Fixed or Rotating."
 msgstr ""
@@ -6290,27 +6662,27 @@ msgstr ""
 msgid "Row {0}: choose a date."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:96
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:97
 #, python-brace-format
 msgid "Row {0}: choose a host."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:257
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:258
 #, python-brace-format
 msgid "Row {0}: choose a question type."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:268
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:269
 #, python-brace-format
 msgid "Row {0}: choose who gets the reminder."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:301
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:302
 #, python-brace-format
 msgid "Row {0}: options must be different."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:250
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:251
 #, python-brace-format
 msgid "Row {0}: the key must start with a letter and use lower-case letters, digits and underscores."
 msgstr ""
@@ -6320,27 +6692,27 @@ msgstr ""
 msgid "Row {0}: the last date is before the first."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:98
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:99
 #, python-brace-format
 msgid "Row {0}: this host is already in the team."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:226
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:227
 #, python-brace-format
 msgid "Row {0}: this host is already listed."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:231
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:232
 #, python-brace-format
 msgid "Row {0}: this host is not in the team."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:253
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:254
 #, python-brace-format
 msgid "Row {0}: this key is used twice."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:271
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:272
 #, python-brace-format
 msgid "Row {0}: this reminder is listed twice."
 msgstr ""
@@ -6350,6 +6722,8 @@ msgstr ""
 msgid "Rule"
 msgstr ""
 
+#: frontend/src/components/host/assignment/RuleEditor.vue:366
+#: frontend/src/components/host/assignment/RuleEditor.vue:376
 #: frontend/src/components/host/assignment/RuleEditor.vue:625
 msgid "Rule name"
 msgstr ""
@@ -6364,7 +6738,11 @@ msgstr ""
 msgid "Rule: {0} (deleted)"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:337
+#: frontend/src/pages/host/AssignmentRules.vue:283
+msgid "Rules send round robin bookings to the hosts you choose, by event type, the invitee's answer or the day."
+msgstr ""
+
+#: frontend/src/pages/host/AssignmentRules.vue:338
 msgid "Rules work on round robin event types. Make a team, then make a round robin event type for it."
 msgstr ""
 
@@ -6376,6 +6754,10 @@ msgstr ""
 #. Option for the 'Status' (Select) field in DocType 'Scheduler Job'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_job/scheduler_job.json:44
 msgid "Running"
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:101
+msgid "SMTP sign-in (SMTP AUTH) must be turned on for this mailbox in Microsoft 365."
 msgstr ""
 
 #: frontend/src/pages/host/EmailSettings.vue:120
@@ -6421,8 +6803,8 @@ msgstr ""
 
 #: frontend/src/components/host/AccountForm.vue:174
 #: frontend/src/components/host/integrations/WebhookDialog.vue:123
-#: frontend/src/components/host/signin/CustomProviderPage.vue:306
-#: frontend/src/components/host/signin/OAuthAppPage.vue:284
+#: frontend/src/components/host/signin/CustomProviderPage.vue:307
+#: frontend/src/components/host/signin/OAuthAppPage.vue:286
 #: frontend/src/components/host/signin/ProviderDialog.vue:236
 #: frontend/src/components/ui/UiButton.vue:8
 #: frontend/src/pages/host/Availability.vue:338
@@ -6430,7 +6812,7 @@ msgstr ""
 #: frontend/src/pages/host/EventTypeEditor.vue:604
 #: frontend/src/pages/host/Settings.vue:260
 #: frontend/src/pages/host/SystemSettings.vue:461
-#: frontend/src/pages/host/TeamDetail.vue:333
+#: frontend/src/pages/host/TeamDetail.vue:334
 #: frontend/src/pages/host/Workspace.vue:589
 msgid "Save"
 msgstr ""
@@ -6439,7 +6821,7 @@ msgstr ""
 msgid "Save and check"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:306
+#: frontend/src/components/host/signin/CustomProviderPage.vue:307
 #: frontend/src/components/host/signin/ProviderDialog.vue:236
 msgid "Save and turn on"
 msgstr ""
@@ -6448,9 +6830,17 @@ msgstr ""
 msgid "Save calendars"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:100
+msgid "Save creates the event type and turns it on. People can book it straight away."
+msgstr ""
+
 #: frontend/src/pages/host/EventTypeEditor.vue:120
 #: frontend/src/pages/host/EventTypeEditor.vue:526
 msgid "Save first"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:99
+msgid "Save it"
 msgstr ""
 
 #: frontend/src/components/host/integrations/ClientForm.vue:104
@@ -6725,7 +7115,7 @@ msgstr ""
 msgid "Security"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:64
+#: frontend/src/components/guest/StateScreens.vue:66
 msgid "See other meeting types"
 msgstr ""
 
@@ -6757,6 +7147,10 @@ msgstr ""
 
 #: frontend/src/pages/auth/SignIn.vue:427
 msgid "Send reset link"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:214
+msgid "Send round robin bookings to the right hosts: by the invitee’s answer, such as which product they ask about, or by the day of the meeting. When no rule fits, the event type picks from its own hosts, by its own method."
 msgstr ""
 
 #: frontend/src/pages/auth/SignIn.vue:463
@@ -6855,9 +7249,17 @@ msgstr ""
 msgid "Set up email"
 msgstr ""
 
+#: frontend/src/lib/videos.ts:22
+msgid "Set up round robin"
+msgstr ""
+
 #: frontend/src/components/host/WorkspaceSetup.vue:192
 #: frontend/src/components/ui/UiStepper.vue:11
 msgid "Set up the workspace"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:147
+msgid "Set up the workspace: brand, people, defaults and integrations."
 msgstr ""
 
 #: frontend/src/components/host/HostsNextDrawer.vue:18
@@ -6871,6 +7273,14 @@ msgstr ""
 #: benchpress_scheduler/api/integrations.py:95
 #: benchpress_scheduler/api/integrations.py:107
 msgid "Set up your host profile first."
+msgstr ""
+
+#: frontend/src/components/host/OnboardingChecklist.vue:29
+msgid "Set up your profile"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:152
+msgid "Set up your workspace"
 msgstr ""
 
 #. Description of the 'Reconnect mail sent at (UTC)' (Datetime) field in
@@ -6887,12 +7297,20 @@ msgstr ""
 msgid "Set your password"
 msgstr ""
 
+#: frontend/src/components/host/OnboardingChecklist.vue:30
+msgid "Set your weekly hours"
+msgstr ""
+
 #. Label of a Link in the Benchpress Scheduler Workspace
 #. Label of a shortcut in the Benchpress Scheduler Workspace
 #: benchpress_scheduler/benchpress_scheduler/workspace/benchpress_scheduler/benchpress_scheduler.json:19
 #: frontend/src/components/shell/SettingsDialog.vue:101
-#: frontend/src/components/shell/UserMenu.vue:47
+#: frontend/src/components/shell/UserMenu.vue:47 frontend/src/lib/tours.ts:167
 msgid "Settings"
+msgstr ""
+
+#: frontend/src/lib/videos.ts:29
+msgid "Settings and the app"
 msgstr ""
 
 #: frontend/src/pages/host/SystemSettings.vue:388
@@ -6901,6 +7319,10 @@ msgstr ""
 
 #: frontend/src/components/shell/SettingsDialog.vue:108
 msgid "Settings sections"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:131
+msgid "Settings, in this menu, holds your name, photo and time zone. Under Calendars and apps, connect Google so busy times there are blocked and new bookings are added to your calendar."
 msgstr ""
 
 #: frontend/src/components/host/integrations/SetupLinks.vue:19
@@ -6928,12 +7350,25 @@ msgstr ""
 msgid "Share"
 msgstr ""
 
+#: frontend/src/lib/videos.ts:23
+msgid "Share and embed"
+msgstr ""
+
+#: frontend/src/lib/videos.ts:22
+msgid "Share one link; each booking goes to the next free host."
+msgstr ""
+
 #: frontend/src/components/host/HostsNextDrawer.vue:34
 msgid "Share their link. People book on it without signing in."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/SharePanel.vue:34
 msgid "Share this link. People book on it without signing in."
+msgstr ""
+
+#: frontend/src/components/host/OnboardingChecklist.vue:33
+#: frontend/src/lib/tours.ts:108
+msgid "Share your link"
 msgstr ""
 
 #. Label of the short_name (Data) field in DocType 'Scheduler Branding'
@@ -6969,7 +7404,7 @@ msgstr ""
 msgid "Show bookings"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:96
+#: frontend/src/components/guest/StateScreens.vue:94
 msgid "Show first open date"
 msgstr ""
 
@@ -6978,8 +7413,8 @@ msgstr ""
 msgid "Show options"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:103
-#: frontend/src/components/guest/StateScreens.vue:131
+#: frontend/src/components/guest/StateScreens.vue:101
+#: frontend/src/components/guest/StateScreens.vue:129
 msgid "Show other times"
 msgstr ""
 
@@ -7057,6 +7492,11 @@ msgstr ""
 msgid "Sign in to link your account."
 msgstr ""
 
+#: benchpress_scheduler/branding.py:92
+#, python-brace-format
+msgid "Sign in to {0}"
+msgstr ""
+
 #: frontend/src/pages/auth/SignIn.vue:290
 msgid "Sign in with LDAP"
 msgstr ""
@@ -7069,13 +7509,14 @@ msgstr ""
 msgid "Sign out"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:211
+#: frontend/src/components/host/signin/CustomProviderPage.vue:212
+#: frontend/src/lib/settings.ts:66
 #: frontend/src/pages/host/SignInSettings.vue:205
 msgid "Sign-in"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:215
-#: frontend/src/pages/host/OAuthApps.vue:101
+#: frontend/src/components/host/signin/OAuthAppPage.vue:217
+#: frontend/src/lib/settings.ts:67 frontend/src/pages/host/OAuthApps.vue:101
 msgid "Sign-in for other apps"
 msgstr ""
 
@@ -7089,7 +7530,7 @@ msgstr ""
 msgid "Sign-in off"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:250
+#: frontend/src/components/host/signin/CustomProviderPage.vue:251
 msgid "Sign-in page (authorize)"
 msgstr ""
 
@@ -7140,8 +7581,16 @@ msgstr ""
 msgid "Site address"
 msgstr ""
 
+#: frontend/src/lib/settings.ts:60
+msgid "Site administration"
+msgstr ""
+
 #: frontend/src/pages/host/SystemSettings.vue:414
 msgid "Site key"
+msgstr ""
+
+#: frontend/src/components/host/signin/OAuthAppPage.vue:212
+msgid "Skip the 'Allow this app?' question"
 msgstr ""
 
 #: frontend/src/components/shell/AppShell.vue:32
@@ -7156,6 +7605,10 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_job/scheduler_job.json:44
 #: frontend/src/components/ui/UiStepper.vue:60
 msgid "Skipped"
+msgstr ""
+
+#: frontend/src/components/ui/UiColorField.vue:129
+msgid "Slate"
 msgstr ""
 
 #. Label of the slug (Data) field in DocType 'Scheduler Event Type'
@@ -7310,8 +7763,9 @@ msgstr ""
 msgid "Switch {0} off?"
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:388
+#: benchpress_scheduler/api/host.py:389
 #: frontend/src/components/shell/UserMenu.vue:54
+#: frontend/src/lib/settings.ts:64
 #: frontend/src/pages/host/SystemSettings.vue:388
 msgid "System"
 msgstr ""
@@ -7348,7 +7802,11 @@ msgstr ""
 msgid "Take it again"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:316
+#: frontend/src/lib/tours.ts:140
+msgid "Take it again from Getting started at any time. Next: open your booking page from Share and book a test meeting with yourself."
+msgstr ""
+
+#: frontend/src/pages/host/TeamDetail.vue:317
 #, python-brace-format
 msgid "Take {0} off the list"
 msgstr ""
@@ -7365,6 +7823,10 @@ msgstr ""
 msgid "Talk to the next available person on the team."
 msgstr ""
 
+#: frontend/src/components/ui/UiColorField.vue:123
+msgid "Teal"
+msgstr ""
+
 #. Option for the 'Owner' (Select) field in DocType 'Scheduler Event Type'
 #. Label of the team (Link) field in DocType 'Scheduler Event Type'
 #. Option for the 'Scope' (Select) field in DocType 'Scheduler Webhook'
@@ -7378,7 +7840,7 @@ msgstr ""
 #: frontend/src/pages/host/EventTypeEditor.vue:119
 #: frontend/src/pages/host/EventTypes.vue:105
 #: frontend/src/pages/host/Reports.vue:303
-#: frontend/src/pages/host/TeamDetail.vue:201
+#: frontend/src/pages/host/TeamDetail.vue:202 frontend/src/router.host.ts:47
 msgid "Team"
 msgstr ""
 
@@ -7413,9 +7875,13 @@ msgstr ""
 msgid "Team members and how bookings are shared"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:288
+#: frontend/src/pages/host/TeamDetail.vue:289
 #: frontend/src/pages/host/Teams.vue:153
 msgid "Team name"
+msgstr ""
+
+#: frontend/src/components/host/eventtype/LimitsTab.vue:63
+msgid "Team types use each host's own weekly hours."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/DetailsTab.vue:45
@@ -7424,14 +7890,16 @@ msgid "Team: {0}"
 msgstr ""
 
 #: frontend/src/components/host/WorkspaceSetup.vue:32
-#: frontend/src/pages/host/People.vue:176
-#: frontend/src/pages/host/TeamDetail.vue:201
-#: frontend/src/pages/host/TeamDetail.vue:229
+#: frontend/src/lib/nav.ts:25 frontend/src/lib/tours.ts:221
+#: frontend/src/lib/videos.ts:27 frontend/src/pages/host/People.vue:176
+#: frontend/src/pages/host/TeamDetail.vue:202
+#: frontend/src/pages/host/TeamDetail.vue:230
 #: frontend/src/pages/host/Teams.vue:95 frontend/src/pages/host/Teams.vue:104
-#: frontend/src/pages/host/Teams.vue:128
+#: frontend/src/pages/host/Teams.vue:128 frontend/src/router.host.ts:46
 msgid "Teams"
 msgstr ""
 
+#: frontend/src/components/host/integrations/JobLogTable.vue:87
 #: frontend/src/pages/host/Integrations.vue:307
 msgid "Test"
 msgstr ""
@@ -7464,8 +7932,12 @@ msgstr ""
 msgid "Thanks. A Scheduler admin checks new accounts. You get an email when yours is ready."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:90
+#: frontend/src/components/guest/StateScreens.vue:92
 msgid "That date is not open for booking"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:139
+msgid "That is the tour"
 msgstr ""
 
 #: benchpress_scheduler/api/public.py:345
@@ -7497,7 +7969,7 @@ msgstr ""
 msgid "That time is too far ahead to book."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:101
+#: frontend/src/components/guest/StateScreens.vue:99
 msgid "That time is too soon"
 msgstr ""
 
@@ -7505,7 +7977,7 @@ msgstr ""
 msgid "That time is too soon to book."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:129
+#: frontend/src/components/guest/StateScreens.vue:127
 msgid "That time was just taken"
 msgstr ""
 
@@ -7529,7 +8001,25 @@ msgstr ""
 msgid "The Administrator account cannot take bookings. Invite yourself from People with your own email address."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:16
+#: frontend/src/pages/host/Reports.vue:291
+#, python-brace-format
+msgid "The CSV export holds the first {0} booking."
+msgstr ""
+
+#: frontend/src/pages/host/Reports.vue:291
+#, python-brace-format
+msgid "The CSV export holds the first {0} bookings."
+msgstr ""
+
+#: benchpress_scheduler/integrations/ssrf.py:96
+msgid "The URL has no host."
+msgstr ""
+
+#: benchpress_scheduler/integrations/ssrf.py:91
+msgid "The URL is not valid."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:17
 msgid "The URL is too long."
 msgstr ""
 
@@ -7554,13 +8044,17 @@ msgstr ""
 msgid "The answers are too long."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:308
+#: frontend/src/components/host/signin/OAuthAppPage.vue:310
 #: frontend/src/pages/host/OAuthApps.vue:167
 msgid "The app can no longer sign people in."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:297
+#: frontend/src/components/host/signin/OAuthAppPage.vue:299
 msgid "The app stops working until it has the new secret."
+msgstr ""
+
+#: frontend/src/lib/videos.ts:23
+msgid "The booking link, and the inline, pop-up and floating embeds for your website."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/LimitsTab.vue:154
@@ -7573,7 +8067,7 @@ msgstr ""
 msgid "The booking's start, copied here so a host's bookings in a window can be read by index."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:222
+#: frontend/src/components/host/signin/CustomProviderPage.vue:223
 msgid "The button and the keys"
 msgstr ""
 
@@ -7591,7 +8085,7 @@ msgstr ""
 msgid "The check did not load. Reload the page and try again."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:229
+#: frontend/src/components/host/signin/OAuthAppPage.vue:231
 msgid "The client ID and secret are made when you create the app."
 msgstr ""
 
@@ -7599,7 +8093,11 @@ msgstr ""
 msgid "The code is not correct. Try again."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:78
+#: frontend/src/lib/tours.ts:161
+msgid "The dashboard lists the set-up steps in order and ticks each one off. Until the required ones are done, hosts see “Waiting for your admin” with what is missing."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:79
 msgid "The default schedule must belong to this host."
 msgstr ""
 
@@ -7607,7 +8105,7 @@ msgstr ""
 msgid "The email or password is not correct."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:236 benchpress_scheduler/api/reports.py:88
+#: benchpress_scheduler/api/host.py:237 benchpress_scheduler/api/reports.py:88
 msgid "The end date is before the start date."
 msgstr ""
 
@@ -7629,6 +8127,10 @@ msgstr ""
 msgid "The export could not be created. Try again."
 msgstr ""
 
+#: frontend/src/lib/videos.ts:28
+msgid "The figures, charts and export."
+msgstr ""
+
 #: benchpress_scheduler/api/integrations.py:439
 msgid "The filter is not valid."
 msgstr ""
@@ -7642,13 +8144,18 @@ msgstr ""
 msgid "The free host with the fewest upcoming meetings gets it. Ties go to the higher host."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:92
+#: frontend/src/components/guest/StateScreens.vue:59
 msgid "The host"
 msgstr ""
 
 #: frontend/src/components/guest/BookingForm.vue:270
 #: frontend/src/pages/guest/BookingPage.vue:230
 msgid "The host confirms each request."
+msgstr ""
+
+#: benchpress_scheduler/integrations/ssrf.py:109
+#: benchpress_scheduler/integrations/ssrf.py:115
+msgid "The host name could not be resolved."
 msgstr ""
 
 #: frontend/src/pages/host/Workspace.vue:612
@@ -7754,6 +8261,10 @@ msgstr ""
 msgid "The product page shows no \"Book a demo\" button."
 msgstr ""
 
+#: frontend/src/components/host/signin/CustomProviderPage.vue:249
+msgid "The provider's addresses"
+msgstr ""
+
 #. Description of the 'Hand-off' (Password) field in DocType 'Scheduler Job'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_job/scheduler_job.json:134
 msgid "The raw manage token of a mail job. Deleted when the job ends (Sent, Skipped, Dead); kept while Failed so Retry still sends the link."
@@ -7796,8 +8307,12 @@ msgstr ""
 msgid "The secret is write-only. It is never shown again after you save."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:122
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:123
 msgid "The secret key is too long."
+msgstr ""
+
+#: frontend/src/components/host/signin/records.ts:123
+msgid "The server did not answer with the saved record."
 msgstr ""
 
 #: frontend/src/components/host/integrations/RedirectUris.vue:64
@@ -7809,14 +8324,14 @@ msgid "The server needs no sign-in"
 msgstr ""
 
 #: frontend/src/components/host/integrations/WebhooksPanel.vue:148
-#: frontend/src/components/ui/UiDataState.vue:159
-#: frontend/src/pages/host/AssignmentRules.vue:345
+#: frontend/src/components/ui/UiDataState.vue:161
+#: frontend/src/pages/host/AssignmentRules.vue:346
 #: frontend/src/pages/host/Dashboard.vue:294
 #: frontend/src/pages/host/EventTypeEditor.vue:498
 #: frontend/src/pages/host/EventTypes.vue:273
 #: frontend/src/pages/host/IntegrationLog.vue:143
 #: frontend/src/pages/host/Reports.vue:349
-#: frontend/src/pages/host/TeamDetail.vue:220
+#: frontend/src/pages/host/TeamDetail.vue:221
 msgid "The server ran into a problem. Trying again may help."
 msgstr ""
 
@@ -7824,7 +8339,7 @@ msgstr ""
 msgid "The sign-in did not finish."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:227
+#: frontend/src/components/host/signin/CustomProviderPage.vue:228
 #, python-brace-format
 msgid "The sign-in page shows Continue with {0}."
 msgstr ""
@@ -7838,7 +8353,7 @@ msgstr ""
 msgid "The sign-in page shows {0}."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:329
+#: frontend/src/components/host/signin/CustomProviderPage.vue:330
 #: frontend/src/components/host/signin/ProviderDialog.vue:244
 msgid "The sign-in page stops showing it. People who signed in with it keep their account and can use another way in."
 msgstr ""
@@ -7850,6 +8365,14 @@ msgstr ""
 
 #: frontend/src/lib/auth.ts:111
 msgid "The sign-in took too long. Sign in again."
+msgstr ""
+
+#: frontend/src/lib/videos.ts:24
+msgid "The tabs, filters and everything in a booking."
+msgstr ""
+
+#: frontend/src/lib/tours.ts:192
+msgid "The time zone, week start and limits every new event type starts from, the consent text invitees see, and the websites allowed to show your booking pages."
 msgstr ""
 
 #. Description of the 'Assignment rule (deleted)' (Data) field in DocType
@@ -7870,7 +8393,7 @@ msgstr ""
 msgid "The weekly hours people can book you in."
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:387
+#: frontend/src/pages/host/AssignmentRules.vue:388
 msgid "Their event types are no longer round robin, so these rules pick no one. Edit them, or delete them."
 msgstr ""
 
@@ -7882,11 +8405,21 @@ msgstr ""
 msgid "Their user account is disabled, so they take no bookings and their pages show Page not found."
 msgstr ""
 
+#: frontend/src/pages/host/People.vue:418
+#, python-brace-format
+msgid "Their {0} upcoming booking stays: the invitee can still reschedule or cancel it."
+msgstr ""
+
+#: frontend/src/pages/host/People.vue:418
+#, python-brace-format
+msgid "Their {0} upcoming bookings stay: invitees can still reschedule or cancel them."
+msgstr ""
+
 #: frontend/src/components/shell/UserMenu.vue:49
 msgid "Theme"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:172
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:173
 #, python-brace-format
 msgid "These days are chosen twice: {0}."
 msgstr ""
@@ -7905,6 +8438,10 @@ msgstr ""
 
 #: frontend/src/pages/host/People.vue:689
 msgid "They get an email invitation. Accepting it sets a password. They see their own bookings and nothing else."
+msgstr ""
+
+#: frontend/src/pages/host/TeamDetail.vue:198
+msgid "They stop getting this team's round robin and collective bookings. Their bookings so far stay."
 msgstr ""
 
 #: frontend/src/pages/host/People.vue:613
@@ -7933,6 +8470,7 @@ msgid "This address already has an invitation waiting."
 msgstr ""
 
 #: benchpress_scheduler/api/integrations.py:178
+#: benchpress_scheduler/integrations/ssrf.py:118
 msgid "This address is not allowed."
 msgstr ""
 
@@ -7969,7 +8507,7 @@ msgstr ""
 msgid "This calendar is not on your account."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:137
+#: frontend/src/components/guest/StateScreens.vue:135
 msgid "This email address already has the most open bookings allowed. Cancel one, or wait until one has passed."
 msgstr ""
 
@@ -7985,8 +8523,18 @@ msgstr ""
 msgid "This event type did not load"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:290
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:291
 msgid "This event type has past bookings and cannot be deleted. Turn it off instead."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:284
+#, python-brace-format
+msgid "This event type has {0} upcoming booking. Cancel it first, or turn the event type off."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:285
+#, python-brace-format
+msgid "This event type has {0} upcoming bookings. Cancel them first, or turn the event type off."
 msgstr ""
 
 #: frontend/src/pages/host/Workspace.vue:321
@@ -7998,33 +8546,55 @@ msgstr ""
 msgid "This event type is off, so the button is hidden. Turn it on, and visitors can book {0}. Their name, photo and free times become public."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:141
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:142
 msgid "This event type is off. Turn it on or choose another."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:126
+#: frontend/src/components/guest/StateScreens.vue:58
+msgid "This host"
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:127
 #, python-brace-format
 msgid "This host cannot be removed: it is the last {0} of: {1}. Change those event types first."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:201
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:202
 msgid "This host no longer exists. Remove them."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_schedule/scheduler_schedule.py:131
+#, python-brace-format
+msgid "This is the only schedule, and {0} active event type uses it. Without it, nobody can book that event type. Add another schedule first, or turn the event type off."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_schedule/scheduler_schedule.py:132
+#, python-brace-format
+msgid "This is the only schedule, and {0} active event types use it. Without it, nobody can book those event types. Add another schedule first, or turn the event types off."
+msgstr ""
+
+#: frontend/src/components/host/signin/SecretOnceDialog.vue:11
+msgid "This is the only time it is shown. Give it to the app's developer. If it is lost, make a new one with New secret."
 msgstr ""
 
 #: frontend/src/components/host/integrations/SecretDialog.vue:45
 msgid "This is the only time the secret is shown. Store it where your receiver can read it. If you lose it, rotate the secret to get a new one."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:63
+#: frontend/src/components/guest/StateScreens.vue:65
 msgid "This link does not lead to an open booking page. Check the address, or ask the person who sent it."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:69
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:49
+msgid "This link is already used by another event type."
+msgstr ""
+
+#: frontend/src/components/guest/StateScreens.vue:71
 #: frontend/src/pages/auth/SetPassword.vue:38
 msgid "This link no longer works"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:186
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:187
 msgid "This location is not available. Connect the account first."
 msgstr ""
 
@@ -8037,7 +8607,7 @@ msgstr ""
 msgid "This meeting is already over."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:102
+#: frontend/src/components/guest/StateScreens.vue:100
 #, python-brace-format
 msgid "This meeting needs at least {0} of notice. Pick a later time."
 msgstr ""
@@ -8046,7 +8616,11 @@ msgstr ""
 msgid "This month"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:108
+#: frontend/src/components/ui/UiDataState.vue:118
+msgid "This page"
+msgstr ""
+
+#: frontend/src/components/guest/StateScreens.vue:106
 msgid "This page did not load"
 msgstr ""
 
@@ -8054,13 +8628,13 @@ msgstr ""
 msgid "This page does not exist, or its address changed. Check the address, or start from your dashboard."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:116
+#: frontend/src/components/guest/StateScreens.vue:114
 msgid "This page needs a connection to load. It loads by itself when you are back online."
 msgstr ""
 
 #: frontend/src/components/host/assignment/RuleEditor.vue:590
-#: frontend/src/components/ui/UiDataState.vue:172
-#: frontend/src/pages/host/AssignmentRules.vue:361
+#: frontend/src/components/ui/UiDataState.vue:174
+#: frontend/src/pages/host/AssignmentRules.vue:362
 #: frontend/src/pages/host/Dashboard.vue:310
 #: frontend/src/pages/host/EventTypeEditor.vue:517
 #: frontend/src/pages/host/EventTypes.vue:290
@@ -8075,7 +8649,7 @@ msgstr ""
 msgid "This person is already a Scheduler Admin."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:157
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:158
 #: frontend/src/components/host/assignment/model.ts:197
 msgid "This question is not on every chosen event type."
 msgstr ""
@@ -8092,7 +8666,7 @@ msgstr ""
 msgid "This request key was already used for a different booking."
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:291
+#: frontend/src/pages/host/AssignmentRules.vue:292
 msgid "This rule is not here"
 msgstr ""
 
@@ -8100,12 +8674,22 @@ msgstr ""
 msgid "This rule is off."
 msgstr ""
 
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_schedule/scheduler_schedule.py:116
+#, python-brace-format
+msgid "This schedule is used by {0} event type. Choose another schedule for it first."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_schedule/scheduler_schedule.py:117
+#, python-brace-format
+msgid "This schedule is used by {0} event types. Choose another schedule for them first."
+msgstr ""
+
 #: frontend/src/components/common/ScreenPlaceholder.vue:9
 #, python-brace-format
 msgid "This screen is being built ({0})."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:354
+#: benchpress_scheduler/api/host.py:355
 msgid "This search took too long. Narrow the dates, or search for more of the name or email."
 msgstr ""
 
@@ -8113,11 +8697,16 @@ msgstr ""
 msgid "This site has no Google sign-in keys to use. Enter the client ID and secret instead."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:207
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:29
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:49
+msgid "This slug is already taken."
+msgstr ""
+
+#: frontend/src/pages/host/TeamDetail.vue:208
 msgid "This team"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:218
+#: frontend/src/pages/host/TeamDetail.vue:219
 msgid "This team did not load"
 msgstr ""
 
@@ -8133,8 +8722,16 @@ msgstr ""
 msgid "This template is for a team. You are not in a team yet, so it starts as one-on-one."
 msgstr ""
 
+#: frontend/src/lib/tours.ts:60
+msgid "This tour shows how people book time with you: your event types, your hours, your link and your bookings. It takes about three minutes. End it at any time and continue later from Getting started."
+msgstr ""
+
 #: frontend/src/components/host/eventtype/ShareTab.vue:58
 msgid "This type is off. Its link shows Page not found until you switch it on."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.py:30
+msgid "This user already has a host profile."
 msgstr ""
 
 #: frontend/src/pages/host/Reports.vue:70
@@ -8177,7 +8774,7 @@ msgstr ""
 msgid "Time format"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:84
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:85
 msgid "Time format must be 12 h or 24 h."
 msgstr ""
 
@@ -8272,7 +8869,7 @@ msgstr ""
 msgid "Token"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:251
+#: frontend/src/components/host/signin/CustomProviderPage.vue:252
 msgid "Token address"
 msgstr ""
 
@@ -8295,7 +8892,7 @@ msgstr ""
 msgid "Too many new accounts right now. Try again in an hour."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:136
+#: frontend/src/components/guest/StateScreens.vue:134
 msgid "Too many open bookings"
 msgstr ""
 
@@ -8308,7 +8905,7 @@ msgstr ""
 msgid "Too many requests. Wait a moment and try again."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:122
+#: frontend/src/components/guest/StateScreens.vue:120
 msgid "Too many tries"
 msgstr ""
 
@@ -8338,20 +8935,20 @@ msgid "Try a longer period or clear the filters. Bookings show here as soon as s
 msgstr ""
 
 #: frontend/src/components/common/StateMessage.vue:34
-#: frontend/src/components/guest/StateScreens.vue:110
-#: frontend/src/components/guest/StateScreens.vue:117
-#: frontend/src/components/guest/StateScreens.vue:124
+#: frontend/src/components/guest/StateScreens.vue:108
+#: frontend/src/components/guest/StateScreens.vue:115
+#: frontend/src/components/guest/StateScreens.vue:122
 #: frontend/src/components/host/assignment/RuleEditor.vue:584
 #: frontend/src/components/host/assignment/RuleEditor.vue:591
 #: frontend/src/components/host/integrations/HealthPanel.vue:143
 #: frontend/src/components/host/integrations/WebhooksPanel.vue:149
-#: frontend/src/components/host/signin/CustomProviderPage.vue:217
-#: frontend/src/components/host/signin/OAuthAppPage.vue:219
+#: frontend/src/components/host/signin/CustomProviderPage.vue:218
+#: frontend/src/components/host/signin/OAuthAppPage.vue:221
 #: frontend/src/components/host/signin/ProviderDialog.vue:179
-#: frontend/src/components/ui/UiDataState.vue:161
-#: frontend/src/components/ui/UiDataState.vue:173
-#: frontend/src/pages/host/AssignmentRules.vue:346
-#: frontend/src/pages/host/AssignmentRules.vue:362
+#: frontend/src/components/ui/UiDataState.vue:163
+#: frontend/src/components/ui/UiDataState.vue:175
+#: frontend/src/pages/host/AssignmentRules.vue:347
+#: frontend/src/pages/host/AssignmentRules.vue:363
 #: frontend/src/pages/host/Dashboard.vue:296
 #: frontend/src/pages/host/Dashboard.vue:311
 #: frontend/src/pages/host/EventTypeEditor.vue:500
@@ -8362,7 +8959,7 @@ msgstr ""
 #: frontend/src/pages/host/Reports.vue:350
 #: frontend/src/pages/host/Reports.vue:365
 #: frontend/src/pages/host/Settings.vue:277
-#: frontend/src/pages/host/TeamDetail.vue:221
+#: frontend/src/pages/host/TeamDetail.vue:222
 msgid "Try again"
 msgstr ""
 
@@ -8370,7 +8967,7 @@ msgstr ""
 msgid "Try other filters."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:84
+#: frontend/src/components/guest/StateScreens.vue:86
 msgid "Try the next month."
 msgstr ""
 
@@ -8442,7 +9039,7 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:324
+#: frontend/src/pages/host/TeamDetail.vue:325
 msgid "Type a name"
 msgstr ""
 
@@ -8468,6 +9065,10 @@ msgstr ""
 #. Override'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_date_override/scheduler_date_override.json:32
 msgid "Unavailable all day"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:92
+msgid "Under Location: Jitsi video works with no set-up. For Google Meet, add your Google calendar first, under Calendars and apps in Settings. In person, phone and your own video link are there too."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/LimitsTab.vue:78
@@ -8528,6 +9129,16 @@ msgstr ""
 msgid "Up to 500 characters."
 msgstr ""
 
+#: frontend/src/components/host/eventtype/LimitsTab.vue:89
+#, python-brace-format
+msgid "Up to {0} day ahead"
+msgstr ""
+
+#: frontend/src/components/host/eventtype/LimitsTab.vue:89
+#, python-brace-format
+msgid "Up to {0} days ahead"
+msgstr ""
+
 #: frontend/src/pages/host/Reports.vue:153
 #: frontend/src/pages/host/Reports.vue:161
 #, python-brace-format
@@ -8539,6 +9150,7 @@ msgstr ""
 msgid "Upcoming"
 msgstr ""
 
+#: benchpress_scheduler/api/host.py:694
 #: frontend/src/components/host/eventtype/TeamTab.vue:39
 msgid "Upcoming meetings are counted across all of a host's event types."
 msgstr ""
@@ -8599,6 +9211,14 @@ msgstr ""
 msgid "Use a password that is not your current one."
 msgstr ""
 
+#: frontend/src/pages/host/EmailSettings.vue:91
+msgid "Use an app password, not the account password. It needs 2-Step Verification on the account."
+msgstr ""
+
+#: benchpress_scheduler/integrations/webhooks.py:52
+msgid "Use an https address. http is accepted only for a local receiver on a test site."
+msgstr ""
+
 #: frontend/src/pages/host/Availability.vue:321
 msgid "Use as my default schedule"
 msgstr ""
@@ -8628,7 +9248,11 @@ msgstr ""
 msgid "Use these keys"
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:474
+#: frontend/src/pages/host/EmailSettings.vue:111
+msgid "Use your SES region in the server name, and the SMTP user name and password from the SES console."
+msgstr ""
+
+#: frontend/src/pages/host/AssignmentRules.vue:475
 #, python-brace-format
 msgid "Use {0}"
 msgstr ""
@@ -8658,7 +9282,7 @@ msgstr ""
 msgid "User"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:273
+#: frontend/src/components/host/signin/CustomProviderPage.vue:274
 msgid "User ID field"
 msgstr ""
 
@@ -8666,7 +9290,7 @@ msgstr ""
 msgid "User info"
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:255
+#: frontend/src/components/host/signin/CustomProviderPage.vue:256
 msgid "User info address"
 msgstr ""
 
@@ -8684,7 +9308,11 @@ msgstr ""
 msgid "User name"
 msgstr ""
 
-#: benchpress_scheduler/compat.py:268
+#: benchpress_scheduler/integrations/ssrf.py:98
+msgid "User names and passwords in the URL are not allowed."
+msgstr ""
+
+#: benchpress_scheduler/compat.py:277
 msgid "Users must be a list of string identifiers."
 msgstr ""
 
@@ -8725,7 +9353,7 @@ msgstr ""
 msgid "Visitors who are not signed in then see the product page at {0}, with a Sign in link and a \"Book a demo\" button. Off: they see the sign-in page. Signed-in people always open Scheduler."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:123
+#: frontend/src/components/guest/StateScreens.vue:121
 msgid "Wait a few minutes, then try again."
 msgstr ""
 
@@ -8834,6 +9462,10 @@ msgstr ""
 msgid "Webhook"
 msgstr ""
 
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.py:20
+msgid "Webhook URL"
+msgstr ""
+
 #: benchpress_scheduler/api/integrations.py:142
 msgid "Webhook not found."
 msgstr ""
@@ -8842,6 +9474,8 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/workspace/benchpress_scheduler/benchpress_scheduler.json:22
 #: frontend/src/components/host/integrations/WebhooksDialog.vue:15
 #: frontend/src/components/host/integrations/WebhooksPanel.vue:140
+#: frontend/src/components/host/integrations/state.ts:37
+#: frontend/src/components/host/integrations/state.ts:43
 #: frontend/src/pages/host/IntegrationLog.vue:38
 msgid "Webhooks"
 msgstr ""
@@ -8901,6 +9535,10 @@ msgstr ""
 msgid "Weekly hours"
 msgstr ""
 
+#: frontend/src/lib/videos.ts:25
+msgid "Weekly hours, time zone, date overrides and several schedules."
+msgstr ""
+
 #: frontend/src/components/host/eventtype/LimitsTab.vue:118
 #: frontend/src/components/host/eventtype/model.ts:384
 msgid "Weekly limit"
@@ -8911,12 +9549,24 @@ msgstr ""
 msgid "Weight"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:59
+msgid "Welcome to Benchpress Scheduler"
+msgstr ""
+
 #: frontend/src/components/guest/Confirmation.vue:108
 msgid "What"
 msgstr ""
 
+#: frontend/src/lib/videos.ts:27
+msgid "What a team is and how its bookings are shared."
+msgstr ""
+
 #: frontend/src/lib/templates.ts:82
 msgid "What do you need help with?"
+msgstr ""
+
+#: frontend/src/lib/videos.ts:20
+msgid "What each part of the dashboard tells you."
 msgstr ""
 
 #: frontend/src/components/host/HostsNextDrawer.vue:11
@@ -8929,7 +9579,7 @@ msgstr ""
 msgid "What invitees see"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:256
+#: frontend/src/components/host/signin/OAuthAppPage.vue:258
 msgid "What the app may read"
 msgstr ""
 
@@ -8986,7 +9636,7 @@ msgstr ""
 msgid "When filled in, invitees must tick a box with this text before they book."
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:497
+#: frontend/src/pages/host/AssignmentRules.vue:498
 msgid "When no rule fits, or none that fits has a host free, the event type picks from its own hosts."
 msgstr ""
 
@@ -9047,6 +9697,10 @@ msgstr ""
 msgid "Where do you meet?"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:91
+msgid "Where you meet"
+msgstr ""
+
 #: frontend/src/components/host/assignment/RuleEditor.vue:634
 msgid "Which bookings"
 msgstr ""
@@ -9064,16 +9718,20 @@ msgstr ""
 msgid "Who gets the meeting"
 msgstr ""
 
+#: benchpress_scheduler/api/host.py:685
+msgid "Who gets the meeting: assignment rules are checked first, highest priority first. A rule fits by event type, the day of the meeting and the invitee's answer, and picks one of its own hosts who is free at that time. If no rule fits, the event type picks from its own rotating hosts: Round robin takes turns in list order, Load balancing picks the free host with the fewest upcoming meetings."
+msgstr ""
+
 #: frontend/src/components/host/eventtype/DetailsTab.vue:162
 #: frontend/src/components/host/eventtype/model.ts:370
 msgid "Who is this for?"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:268
+#: frontend/src/components/host/signin/OAuthAppPage.vue:270
 msgid "Who may sign in with it"
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:257
+#: frontend/src/components/host/signin/OAuthAppPage.vue:259
 msgid "Who the person is: name and email"
 msgstr ""
 
@@ -9112,13 +9770,17 @@ msgstr ""
 #. Option for the 'Scope' (Select) field in DocType 'Scheduler Webhook'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_connection/scheduler_connection.json:28
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_webhook/scheduler_webhook.json:27
-#: frontend/src/pages/host/Integrations.vue:324
+#: frontend/src/lib/settings.ts:39 frontend/src/pages/host/Integrations.vue:324
 #: frontend/src/pages/host/Workspace.vue:374
 msgid "Workspace"
 msgstr ""
 
-#: frontend/src/components/shell/AppNav.vue:42
+#: frontend/src/components/shell/AppNav.vue:42 frontend/src/lib/settings.ts:36
 msgid "Workspace admin"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:191
+msgid "Workspace defaults"
 msgstr ""
 
 #: frontend/src/components/host/WorkspaceSetup.vue:262
@@ -9146,6 +9808,10 @@ msgstr ""
 msgid "You accept or decline each request before it is booked."
 msgstr ""
 
+#: frontend/src/pages/host/Teams.vue:158
+msgid "You add members on the team's page next."
+msgstr ""
+
 #: benchpress_scheduler/api/admin.py:101
 msgid "You already have a host profile."
 msgstr ""
@@ -9154,7 +9820,7 @@ msgstr ""
 msgid "You already have a seat in this session."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:125
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:126
 msgid "You already have an event type with this slug."
 msgstr ""
 
@@ -9182,14 +9848,14 @@ msgstr ""
 msgid "You are not in a team yet."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:227
+#: frontend/src/pages/host/TeamDetail.vue:228
 msgid "You are not in this team"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:115
+#: frontend/src/components/guest/StateScreens.vue:113
 #: frontend/src/components/host/assignment/RuleEditor.vue:589
-#: frontend/src/components/ui/UiDataState.vue:171
-#: frontend/src/pages/host/AssignmentRules.vue:360
+#: frontend/src/components/ui/UiDataState.vue:173
+#: frontend/src/pages/host/AssignmentRules.vue:361
 #: frontend/src/pages/host/Dashboard.vue:309
 #: frontend/src/pages/host/EventTypeEditor.vue:516
 #: frontend/src/pages/host/EventTypes.vue:289
@@ -9212,7 +9878,7 @@ msgstr ""
 msgid "You are offline. Connect to the internet, then try again."
 msgstr ""
 
-#: frontend/src/pages/host/AssignmentRules.vue:367
+#: frontend/src/pages/host/AssignmentRules.vue:368
 msgid "You are offline. Rules can be changed again when you are back online."
 msgstr ""
 
@@ -9241,6 +9907,10 @@ msgstr ""
 msgid "You are rescheduled"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:236
+msgid "You are set"
+msgstr ""
+
 #: frontend/src/pages/auth/AccountReady.vue:52
 #, python-brace-format
 msgid "You are signed in as {0}."
@@ -9262,8 +9932,8 @@ msgstr ""
 msgid "You cannot see these bookings. Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
-#: frontend/src/components/ui/UiDataState.vue:165
-#: frontend/src/pages/host/AssignmentRules.vue:352
+#: frontend/src/components/ui/UiDataState.vue:167
+#: frontend/src/pages/host/AssignmentRules.vue:353
 #: frontend/src/pages/host/Availability.vue:279
 #: frontend/src/pages/host/Bookings.vue:273
 #: frontend/src/pages/host/Dashboard.vue:302
@@ -9288,7 +9958,7 @@ msgstr ""
 msgid "You do not have access to Benchpress Scheduler"
 msgstr ""
 
-#: benchpress_scheduler/api/_common.py:123 benchpress_scheduler/api/host.py:369
+#: benchpress_scheduler/api/_common.py:123 benchpress_scheduler/api/host.py:370
 msgid "You do not have access to this."
 msgstr ""
 
@@ -9314,7 +9984,7 @@ msgstr ""
 msgid "You get an email when {0} answers."
 msgstr ""
 
-#: benchpress_scheduler/compat.py:210
+#: benchpress_scheduler/compat.py:219
 msgid "You hit the rate limit because of too many requests. Please try after sometime."
 msgstr ""
 
@@ -9377,7 +10047,7 @@ msgstr ""
 msgid "Your booking was not sent. Check your connection and try again. Your answers are kept."
 msgstr ""
 
-#: frontend/src/components/auth/AuthArt.vue:45
+#: frontend/src/components/auth/AuthArt.vue:45 frontend/src/lib/tours.ts:122
 msgid "Your bookings"
 msgstr ""
 
@@ -9393,11 +10063,11 @@ msgstr ""
 msgid "Your calendars did not load."
 msgstr ""
 
-#: frontend/src/components/host/signin/OAuthAppPage.vue:319
+#: frontend/src/components/host/signin/OAuthAppPage.vue:321
 msgid "Your changes to this app are lost."
 msgstr ""
 
-#: frontend/src/components/host/signin/CustomProviderPage.vue:318
+#: frontend/src/components/host/signin/CustomProviderPage.vue:319
 msgid "Your changes to this provider are lost."
 msgstr ""
 
@@ -9418,6 +10088,10 @@ msgstr ""
 msgid "Your current password is not correct."
 msgstr ""
 
+#: frontend/src/lib/videos.ts:20
+msgid "Your dashboard"
+msgstr ""
+
 #: frontend/src/components/guest/BookingForm.vue:138
 msgid "Your details"
 msgstr ""
@@ -9432,6 +10106,10 @@ msgstr ""
 
 #: frontend/src/components/host/BrandForm.vue:152
 msgid "Your organisation"
+msgstr ""
+
+#: frontend/src/lib/tours.ts:176
+msgid "Your organisation’s name, logo and colour. Booking pages, emails and this app use them. The preview beside the form shows a booking page as you type."
 msgstr ""
 
 #: frontend/src/pages/host/Integrations.vue:271
@@ -9451,8 +10129,16 @@ msgstr ""
 msgid "Your photo"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:130
+msgid "Your profile and calendar"
+msgstr ""
+
 #: frontend/src/pages/host/Settings.vue:198
 msgid "Your profile and preferences"
+msgstr ""
+
+#: frontend/src/lib/videos.ts:29
+msgid "Your profile, the workspace settings, and installing the app."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/QuestionEditor.vue:96
@@ -9506,12 +10192,20 @@ msgstr ""
 msgid "Your schedule"
 msgstr ""
 
+#: frontend/src/lib/tours.ts:160
+msgid "Your set-up checklist"
+msgstr ""
+
 #: frontend/src/pages/host/Settings.vue:218
 msgid "Your settings"
 msgstr ""
 
 #: frontend/src/pages/host/EmailSettings.vue:472
 msgid "Your site administrator sets up the sending account. Ask them to add one in Settings, Email, and tell them the address mail should come from."
+msgstr ""
+
+#: frontend/src/lib/tours.ts:115
+msgid "Your weekly hours"
 msgstr ""
 
 #: frontend/src/pages/host/EmailSettings.vue:397
@@ -9530,6 +10224,10 @@ msgstr ""
 #: frontend/src/components/host/signin/guard.ts:54
 #: frontend/src/components/host/signin/sentence.ts:15
 msgid "a sign-in link by email"
+msgstr ""
+
+#: frontend/src/components/host/signin/OAuthAppPage.vue:211
+msgid "all. Only for your own company's apps."
 msgstr ""
 
 #: frontend/src/components/host/assignment/summary.ts:189
@@ -9646,7 +10344,7 @@ msgstr ""
 msgid "has errors"
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:127
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_team/scheduler_team.py:128
 msgid "host"
 msgstr ""
 
@@ -9662,6 +10360,36 @@ msgstr ""
 msgid "in 7 days"
 msgstr ""
 
+#: benchpress_scheduler/notify/mail.py:195
+#, python-brace-format
+msgid "in about {0} hour"
+msgstr ""
+
+#: benchpress_scheduler/notify/mail.py:195
+#, python-brace-format
+msgid "in about {0} hours"
+msgstr ""
+
+#: benchpress_scheduler/notify/mail.py:198
+#, python-brace-format
+msgid "in {0} day"
+msgstr ""
+
+#: benchpress_scheduler/notify/mail.py:198
+#, python-brace-format
+msgid "in {0} days"
+msgstr ""
+
+#: benchpress_scheduler/notify/mail.py:192
+#, python-brace-format
+msgid "in {0} minute"
+msgstr ""
+
+#: benchpress_scheduler/notify/mail.py:192
+#, python-brace-format
+msgid "in {0} minutes"
+msgstr ""
+
 #. Option for the 'Type' (Select) field in DocType 'Scheduler Event Question'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_question/scheduler_event_question.json:34
 msgid "long text"
@@ -9675,6 +10403,16 @@ msgstr ""
 #. Option for the 'Kind' (Select) field in DocType 'Scheduler Job'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_job/scheduler_job.json:20
 msgid "meeting"
+msgstr ""
+
+#: frontend/src/pages/host/Dashboard.vue:362
+#: frontend/src/pages/host/Dashboard.vue:376
+msgid "meeting held"
+msgstr ""
+
+#: frontend/src/pages/host/Dashboard.vue:362
+#: frontend/src/pages/host/Dashboard.vue:376
+msgid "meetings held"
 msgstr ""
 
 #: frontend/src/components/host/eventtype/DetailsTab.vue:193
@@ -9725,6 +10463,14 @@ msgstr ""
 #. Option for the 'Action' (Select) field in DocType 'Scheduler Job'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_job/scheduler_job.json:36
 msgid "reminder"
+msgstr ""
+
+#: frontend/src/pages/host/Dashboard.vue:350
+msgid "request to answer"
+msgstr ""
+
+#: frontend/src/pages/host/Dashboard.vue:350
+msgid "requests to answer"
 msgstr ""
 
 #: frontend/src/components/ui/UiCheckbox.vue:69
@@ -9793,6 +10539,11 @@ msgstr ""
 msgid "with {0}"
 msgstr ""
 
+#: frontend/src/pages/host/EventTypes.vue:157
+#, python-brace-format
+msgid "{0} (copy)"
+msgstr ""
+
 #: frontend/src/components/host/assignment/RuleEditor.vue:253
 #, python-brace-format
 msgid "{0} (no longer a choice)"
@@ -9803,7 +10554,7 @@ msgstr ""
 msgid "{0} (off)"
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:171
+#: frontend/src/components/guest/StateScreens.vue:169
 #, python-brace-format
 msgid "{0} ({1} s)"
 msgstr ""
@@ -9841,12 +10592,84 @@ msgstr ""
 msgid "{0} and {1} more"
 msgstr ""
 
+#: frontend/src/components/host/assignment/RuleEditor.vue:596
+#, python-brace-format
+msgid "{0} are no longer round robin. Untick them, then save."
+msgstr ""
+
+#: frontend/src/components/host/assignment/RuleEditor.vue:162
+#, python-brace-format
+msgid "{0} are unticked."
+msgstr ""
+
+#: frontend/src/components/host/integrations/JobLogTable.vue:106
+#, python-brace-format
+msgid "{0} attempt"
+msgstr ""
+
+#: frontend/src/components/host/integrations/JobLogTable.vue:106
+#, python-brace-format
+msgid "{0} attempts"
+msgstr ""
+
 #: frontend/src/components/host/WeeklyHours.vue:103
 #, python-brace-format
 msgid "{0} available"
 msgstr ""
 
+#: frontend/src/components/host/TeamCounts.vue:101
+#: frontend/src/components/host/reports/BookingsChart.vue:108
+#: frontend/src/components/host/reports/Heatmap.vue:38
+#: frontend/src/pages/host/Bookings.vue:119
+#, python-brace-format
+msgid "{0} booking"
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:440
+#, python-brace-format
+msgid "{0} booking email failed in the last 7 days."
+msgstr ""
+
+#: frontend/src/components/host/integrations/HealthPanel.vue:91
+#, python-brace-format
+msgid "{0} booking email has waited more than an hour"
+msgstr ""
+
+#: frontend/src/components/host/DashboardWarnings.vue:182
+#, python-brace-format
+msgid "{0} booking email was not delivered"
+msgstr ""
+
+#: frontend/src/components/host/integrations/HealthPanel.vue:89
+#, python-brace-format
+msgid "{0} booking email was not delivered in the last 7 days"
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:440
+#, python-brace-format
+msgid "{0} booking emails failed in the last 7 days."
+msgstr ""
+
+#: frontend/src/components/host/integrations/HealthPanel.vue:91
+#, python-brace-format
+msgid "{0} booking emails have waited more than an hour"
+msgstr ""
+
+#: frontend/src/components/host/DashboardWarnings.vue:182
+#, python-brace-format
+msgid "{0} booking emails were not delivered"
+msgstr ""
+
+#: frontend/src/components/host/integrations/HealthPanel.vue:89
+#, python-brace-format
+msgid "{0} booking emails were not delivered in the last 7 days"
+msgstr ""
+
+#: frontend/src/components/host/TeamCounts.vue:101
 #: frontend/src/components/host/assignment/summary.ts:170
+#: frontend/src/components/host/reports/BookingsChart.vue:108
+#: frontend/src/components/host/reports/Heatmap.vue:38
+#: frontend/src/pages/host/Bookings.vue:119
 #, python-brace-format
 msgid "{0} bookings"
 msgstr ""
@@ -9878,16 +10701,36 @@ msgid "{0} copies"
 msgstr ""
 
 #: frontend/src/components/host/integrations/WebhooksPanel.vue:147
-#: frontend/src/components/ui/UiDataState.vue:158
+#: frontend/src/components/ui/UiDataState.vue:160
 #: frontend/src/pages/host/Dashboard.vue:293
 #: frontend/src/pages/host/EventTypes.vue:272
 #, python-brace-format
 msgid "{0} did not load"
 msgstr ""
 
+#: frontend/src/pages/host/EmailSettings.vue:439
+#, python-brace-format
+msgid "{0} email is waiting and goes out once email works."
+msgstr ""
+
+#: frontend/src/pages/host/EmailSettings.vue:439
+#, python-brace-format
+msgid "{0} emails are waiting and go out once email works."
+msgstr ""
+
 #: frontend/src/components/host/WeeklyHours.vue:126
 #, python-brace-format
 msgid "{0} end"
+msgstr ""
+
+#: frontend/src/components/host/integrations/WebhooksPanel.vue:168
+#, python-brace-format
+msgid "{0} failed deliveries in a row"
+msgstr ""
+
+#: frontend/src/components/host/integrations/WebhooksPanel.vue:168
+#, python-brace-format
+msgid "{0} failed delivery in a row"
 msgstr ""
 
 #: frontend/src/components/host/BrandForm.vue:202
@@ -9917,7 +10760,7 @@ msgstr ""
 msgid "{0} has no host profile, so the Get ready list does not show here."
 msgstr ""
 
-#: frontend/src/components/guest/StateScreens.vue:78
+#: frontend/src/components/guest/StateScreens.vue:80
 #, python-brace-format
 msgid "{0} has no meeting types open. Check back later."
 msgstr ""
@@ -9942,9 +10785,36 @@ msgstr ""
 msgid "{0} home"
 msgstr ""
 
+#: frontend/src/components/host/WorkspaceSetup.vue:97
+#, python-brace-format
+msgid "{0} host"
+msgstr ""
+
+#: frontend/src/components/host/DashboardWarnings.vue:202
+#: frontend/src/components/host/integrations/HealthPanel.vue:103
+#, python-brace-format
+msgid "{0} host must connect their calendar again"
+msgstr ""
+
+#: frontend/src/components/host/WorkspaceSetup.vue:97
+#, python-brace-format
+msgid "{0} hosts"
+msgstr ""
+
+#: frontend/src/components/host/DashboardWarnings.vue:202
+#: frontend/src/components/host/integrations/HealthPanel.vue:103
+#, python-brace-format
+msgid "{0} hosts must connect their calendar again"
+msgstr ""
+
 #: frontend/src/components/host/WorkspaceSetup.vue:99
 #, python-brace-format
 msgid "{0} invited, not signed in yet"
+msgstr ""
+
+#: frontend/src/pages/host/People.vue:639
+#, python-brace-format
+msgid "{0} invited:"
 msgstr ""
 
 #: benchpress_scheduler/demo/load.py:938
@@ -9952,7 +10822,7 @@ msgstr ""
 msgid "{0} is a command-line tool."
 msgstr ""
 
-#: frontend/src/pages/host/TeamDetail.vue:313
+#: frontend/src/pages/host/TeamDetail.vue:314
 #, python-brace-format
 msgid "{0} is a manager"
 msgstr ""
@@ -9962,7 +10832,7 @@ msgstr ""
 msgid "{0} is already a host."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:203
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:204
 #, python-brace-format
 msgid "{0} is already in the list."
 msgstr ""
@@ -9982,13 +10852,18 @@ msgstr ""
 msgid "{0} is invited as a Scheduler Admin. They become one when they accept the email invitation."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:207
+#: frontend/src/components/host/assignment/RuleEditor.vue:596
+#, python-brace-format
+msgid "{0} is no longer round robin. Untick it, then save."
+msgstr ""
+
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:208
 #: frontend/src/components/host/assignment/model.ts:203
 #, python-brace-format
 msgid "{0} is not a rotating host on the chosen event types. Remove them, or choose an event type they rotate on."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:137
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:138
 #: frontend/src/components/host/assignment/model.ts:229
 #, python-brace-format
 msgid "{0} is not a round robin event type any more. Remove it."
@@ -10010,7 +10885,7 @@ msgstr ""
 msgid "{0} is not a valid time. Use 09:00 or 17:30."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:109
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.py:110
 #, python-brace-format
 msgid "{0} is not a website address. Use https://example.com without a path."
 msgstr ""
@@ -10075,9 +10950,30 @@ msgstr ""
 msgid "{0} is too long."
 msgstr ""
 
+#: frontend/src/components/host/assignment/RuleEditor.vue:162
+#, python-brace-format
+msgid "{0} is unticked."
+msgstr ""
+
 #: frontend/src/components/host/BookingDrawer.vue:99
+#: frontend/src/pages/host/Bookings.vue:121
 #, python-brace-format
 msgid "{0} meeting"
+msgstr ""
+
+#: frontend/src/pages/host/Bookings.vue:121
+#, python-brace-format
+msgid "{0} meetings"
+msgstr ""
+
+#: frontend/src/pages/host/Teams.vue:136
+#, python-brace-format
+msgid "{0} member"
+msgstr ""
+
+#: frontend/src/pages/host/Teams.vue:136
+#, python-brace-format
+msgid "{0} members"
 msgstr ""
 
 #: frontend/src/components/host/eventtype/DetailsTab.vue:117
@@ -10094,12 +10990,22 @@ msgstr ""
 msgid "{0} min, {1}"
 msgstr ""
 
+#: frontend/src/components/host/eventtype/DetailsTab.vue:139
+#, python-brace-format
+msgid "{0} minute before"
+msgstr ""
+
+#: frontend/src/components/host/eventtype/DetailsTab.vue:139
+#, python-brace-format
+msgid "{0} minutes before"
+msgstr ""
+
 #: benchpress_scheduler/engine/validation.py:166
 #, python-brace-format
 msgid "{0} must be 3 to 50 characters: lower-case letters, digits and hyphens, not starting or ending with a hyphen."
 msgstr ""
 
-#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:160
+#: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_event_type/scheduler_event_type.py:161
 #, python-brace-format
 msgid "{0} must be a multiple of 5 minutes."
 msgstr ""
@@ -10135,7 +11041,7 @@ msgstr ""
 msgid "{0} must look like #1A2B3C."
 msgstr ""
 
-#: benchpress_scheduler/api/host.py:208 benchpress_scheduler/api/reports.py:60
+#: benchpress_scheduler/api/host.py:209 benchpress_scheduler/api/reports.py:60
 #, python-brace-format
 msgid "{0} must look like 2026-12-31."
 msgstr ""
@@ -10143,6 +11049,11 @@ msgstr ""
 #: frontend/src/components/host/integrations/state.ts:94
 #, python-brace-format
 msgid "{0} no longer accepts the saved sign-in. Sign in again to continue."
+msgstr ""
+
+#: frontend/src/pages/host/People.vue:640
+#, python-brace-format
+msgid "{0} not invited:"
 msgstr ""
 
 #: benchpress_scheduler/landing/demo_link.py:281
@@ -10202,14 +11113,60 @@ msgstr ""
 msgid "{0} pending"
 msgstr ""
 
+#: frontend/src/pages/host/Reports.vue:151
+#, python-brace-format
+msgid "{0} point"
+msgstr ""
+
+#: frontend/src/pages/host/Reports.vue:151
+#, python-brace-format
+msgid "{0} points"
+msgstr ""
+
+#: frontend/src/components/host/integrations/HealthPanel.vue:137
+#, python-brace-format
+msgid "{0} problem"
+msgstr ""
+
+#: frontend/src/components/host/integrations/HealthPanel.vue:137
+#, python-brace-format
+msgid "{0} problems"
+msgstr ""
+
+#: frontend/src/components/host/eventtype/PreviewCard.vue:58
+#, python-brace-format
+msgid "{0} question before booking"
+msgstr ""
+
+#: frontend/src/components/host/eventtype/PreviewCard.vue:58
+#, python-brace-format
+msgid "{0} questions before booking"
+msgstr ""
+
 #: frontend/src/components/ui/UiOrderedList.vue:139
 #, python-brace-format
 msgid "{0} removed."
 msgstr ""
 
+#: frontend/src/components/host/BookingMiniList.vue:72
+#, python-brace-format
+msgid "{0} seat booked"
+msgstr ""
+
+#: frontend/src/components/guest/SlotList.vue:44
+#, python-brace-format
+msgid "{0} seat left"
+msgstr ""
+
+#: frontend/src/components/host/BookingMiniList.vue:72
 #: frontend/src/components/host/BookingTable.vue:70
 #, python-brace-format
 msgid "{0} seats booked"
+msgstr ""
+
+#: frontend/src/components/guest/SlotList.vue:44
+#, python-brace-format
+msgid "{0} seats left"
 msgstr ""
 
 #: frontend/src/components/host/signin/ProviderDialog.vue:36
@@ -10230,6 +11187,21 @@ msgstr ""
 #: frontend/src/components/shell/GettingStarted.vue:29
 #, python-brace-format
 msgid "{0} steps"
+msgstr ""
+
+#: frontend/src/components/guest/StateScreens.vue:93
+#, python-brace-format
+msgid "{0} takes bookings from {1} up to {2}. Pick a date in that range."
+msgstr ""
+
+#: frontend/src/components/host/WorkspaceSetup.vue:104
+#, python-brace-format
+msgid "{0} team"
+msgstr ""
+
+#: frontend/src/components/host/WorkspaceSetup.vue:104
+#, python-brace-format
+msgid "{0} teams"
 msgstr ""
 
 #: frontend/src/components/guest/Confirmation.vue:43

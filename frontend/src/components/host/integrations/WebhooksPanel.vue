@@ -43,7 +43,7 @@ const rows = computed(() => {
 })
 const results = ref<Record<string, { ok: boolean; text: string }>>({})
 const EVENT_LABEL: Record<string, string> = Object.fromEntries(WEBHOOK_EVENTS.map((e) => [e.value, e.label]))
-const eventsOf = (h: Webhook) => h.events.map((e) => (EVENT_LABEL[e] ? __(EVENT_LABEL[e]) : e)).join(', ')
+const eventsOf = (h: Webhook) => h.events.map((e) => EVENT_LABEL[e] || e).join(', ')
 
 async function load() {
   loading.value = true
@@ -165,7 +165,7 @@ async function confirmDelete() {
           </div>
           <p class="text-sm text-ink-2">{{ eventsOf(h) }}</p>
           <p v-if="h.paused_reason" class="break-words text-sm text-warn" data-testid="webhook-paused">{{ __('Paused: {0}', [h.paused_reason]) }}</p>
-          <p v-if="h.failure_count" class="text-sm tabular-nums text-ink-2">{{ plural(h.failure_count, '{0} failed delivery in a row', '{0} failed deliveries in a row') }}</p>
+          <p v-if="h.failure_count" class="text-sm tabular-nums text-ink-2">{{ plural(h.failure_count, __('{0} failed delivery in a row'), __('{0} failed deliveries in a row')) }}</p>
           <p
             v-if="results[h.name]"
             role="status"

@@ -128,7 +128,7 @@ export const TOURS: Record<TourId, Tour> = {
         target: [id('user-menu')],
         side: 'bottom',
         title: __('Your profile and calendar'),
-        body: __('Settings, in this menu, holds your name, photo and time zone. Under Calendars and apps, connect Google so busy times there are blocked and new bookings are added to your calendar.'),
+        body: __('Settings, in this menu, holds your name, photo, language and time zone. Under Calendars and apps, connect Google so busy times there are blocked and new bookings are added to your calendar.'),
       },
       {
         id: 'done',

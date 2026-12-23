@@ -6,6 +6,7 @@ Translations are temporary Translation records with a value nothing else can pro
 changed. Each record, user and session is removed by addCleanup, which also runs when a test fails.
 """
 
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
@@ -206,3 +207,35 @@ class TestTranslationsOverARequest(_TranslationCase):
 		self.assertIn(f'<html lang="{site}">', html)
 		self.assertEqual(_boot(html)["lang"], site)
 		self.assertNotIn(value, html)
+
+	def test_a_language_the_host_saves_is_on_the_next_page_of_the_same_session(self):
+		site = frappe.get_system_settings("language") or "en"
+		old, new = [code for code in ("de", "fr", "es") if not site.startswith(code)][:2]
+		email = self._host(old)
+		# saving a language also writes the person's date and number defaults
+		self.addCleanup(frappe.db.delete, "DefaultValue", {"parent": email})
+		old_value, new_value = self._translate(old, TEXT), self._translate(new, TEXT)
+		sid = self._sign_in(email)
+		frappe.db.commit()  # nosemgrep - the request has its own connection; all of it is removed by the cleanups
+
+		html = self._get("/scheduler", sid)
+		self.assertIn(f'<html lang="{old}">', html)
+		self.assertEqual(_boot(html, "__messages").get(TEXT), old_value)
+
+		token = re.search(r'window\["csrf_token"\]\s*=\s*"([^"]+)"', html).group(1)
+		client = get_test_client()
+		response = make_request(
+			target=client.post,
+			args=("/api/method/frappe.client.set_value",),
+			kwargs={
+				"json": {"doctype": "User", "name": email, "fieldname": {"language": new}, "sid": sid},
+				"headers": {"X-Frappe-CSRF-Token": token},
+			},
+		)
+		self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+
+		html = self._get("/scheduler", sid)
+		self.assertIn(f'<html lang="{new}">', html)
+		self.assertEqual(_boot(html)["lang"], new)
+		self.assertEqual(_boot(html, "__messages").get(TEXT), new_value)
+		self.assertNotIn(old_value, html)

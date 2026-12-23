@@ -8,6 +8,8 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 
 ### Added
 
+- **You choose your own language in Settings > Profile (part of #27).** The list holds the languages enabled on your
+  site. After you save a new one, the page reloads in it. Booking pages and emails keep the site's language.
 - **The product page carries your name, logo, headline, intro and button label, and books a "Book a demo" event type
   you can change under Workspace > Product page.** The app makes that event type once and never brings it back after
   you remove it. It stays Off until the product page is turned on; Settings > System says first who takes the bookings.
@@ -32,7 +34,7 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
   cover common words such as "Save", "Cancel" and "Email", and they show on booking pages too. Add Translation records
   for the rest, or keep the site in English until a language ships.
 - **Hosts keep their own language after a site language change.** Frappe copies the site language to each user when
-  the user is made. A System Manager changes it on the User.
+  the user is made. Each host changes it in Settings > Profile.
 - **After the upgrade, a site with a host has one new event type, "Book a demo".** It is unlisted, and the upgrade makes
   nobody newly bookable and adds no weekly hours: the event type is Off, unless the product page is already on and its
   host already has hours and another active event type. Where the button is hidden for this, Workspace > Product page

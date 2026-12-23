@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Benchpress Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: dev@benchpress.cloud\n"
-"POT-Creation-Date: 2026-12-23 19:04+0553\n"
-"PO-Revision-Date: 2026-12-23 19:04+0553\n"
+"POT-Creation-Date: 2026-12-23 20:49+0553\n"
+"PO-Revision-Date: 2026-12-23 20:49+0553\n"
 "Last-Translator: dev@benchpress.cloud\n"
 "Language-Team: dev@benchpress.cloud\n"
 "MIME-Version: 1.0\n"
@@ -80,7 +80,7 @@ msgstr ""
 msgid "12 h"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:185
+#: frontend/src/pages/host/Settings.vue:225
 #: frontend/src/pages/host/Workspace.vue:284
 msgid "12 hour"
 msgstr ""
@@ -105,7 +105,7 @@ msgstr ""
 msgid "24 h"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:186
+#: frontend/src/pages/host/Settings.vue:226
 #: frontend/src/pages/host/Workspace.vue:285
 msgid "24 hour"
 msgstr ""
@@ -1302,7 +1302,7 @@ msgstr ""
 msgid "Busiest times"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:274
+#: frontend/src/pages/host/Settings.vue:315
 msgid "Busy times here block your booking page"
 msgstr ""
 
@@ -1463,7 +1463,7 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:139
+#: frontend/src/components/host/AccountForm.vue:150
 #: frontend/src/components/host/ProfileForm.vue:56
 msgid "Change photo"
 msgstr ""
@@ -1536,7 +1536,7 @@ msgstr ""
 msgid "Check this field."
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:34
+#: benchpress_scheduler/user_account.py:36
 msgid "Check your account"
 msgstr ""
 
@@ -1588,7 +1588,7 @@ msgstr ""
 msgid "Choose Save now, or Next to skip."
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:143
+#: frontend/src/components/host/AccountForm.vue:154
 #: frontend/src/components/host/ProfileForm.vue:60
 #: frontend/src/components/ui/UiFileField.vue:128
 msgid "Choose a PNG, JPG or GIF image under 2 MB."
@@ -2060,7 +2060,7 @@ msgstr ""
 msgid "Could not upload the image. Try again."
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:94
+#: frontend/src/components/host/AccountForm.vue:97
 #: frontend/src/components/host/ProfileForm.vue:42
 msgid "Could not upload the photo. Try again."
 msgstr ""
@@ -2590,7 +2590,7 @@ msgid "Either key, IP flag, or User flag is required."
 msgstr ""
 
 #: frontend/src/components/guest/BookingForm.vue:158
-#: frontend/src/components/host/AccountForm.vue:158
+#: frontend/src/components/host/AccountForm.vue:169
 #: frontend/src/components/host/BookingDrawer.vue:95
 #: frontend/src/components/host/eventtype/QuestionEditor.vue:16
 #: frontend/src/components/host/eventtype/QuestionEditor.vue:26
@@ -2753,7 +2753,7 @@ msgstr ""
 msgid "Enter a colour like {0}."
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:65
+#: benchpress_scheduler/user_account.py:67
 msgid "Enter a first name."
 msgstr ""
 
@@ -3022,7 +3022,7 @@ msgstr ""
 
 #: frontend/src/components/guest/BookingForm.vue:79
 #: frontend/src/components/ui/UiField.vue:130
-#: frontend/src/pages/host/Settings.vue:152 frontend/src/stores/booking.ts:394
+#: frontend/src/pages/host/Settings.vue:175 frontend/src/stores/booking.ts:394
 msgid "Enter your name."
 msgstr ""
 
@@ -3267,7 +3267,7 @@ msgstr ""
 msgid "First day"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:154
+#: frontend/src/components/host/AccountForm.vue:165
 msgid "First name"
 msgstr ""
 
@@ -3446,7 +3446,7 @@ msgid "Google"
 msgstr ""
 
 #: frontend/src/components/guest/Confirmation.vue:157
-#: frontend/src/pages/host/Settings.vue:188
+#: frontend/src/pages/host/Settings.vue:228
 msgid "Google Calendar"
 msgstr ""
 
@@ -4260,6 +4260,14 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
+#: frontend/src/components/host/LanguageSelect.vue:56
+msgid "Language"
+msgstr ""
+
+#: frontend/src/pages/host/Settings.vue:277
+msgid "Language and time"
+msgstr ""
+
 #: frontend/src/pages/host/Reports.vue:68
 msgid "Last 30 days"
 msgstr ""
@@ -4302,7 +4310,7 @@ msgstr ""
 msgid "Last month"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:155
+#: frontend/src/components/host/AccountForm.vue:166
 msgid "Last name"
 msgstr ""
 
@@ -4449,7 +4457,7 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:129
+#: frontend/src/components/host/AccountForm.vue:140
 #: frontend/src/components/host/TeamCounts.vue:81
 #: frontend/src/components/host/integrations/HealthPanel.vue:146
 #: frontend/src/components/host/integrations/WebhooksPanel.vue:142
@@ -4465,7 +4473,7 @@ msgstr ""
 #: frontend/src/pages/host/OAuthApps.vue:112
 #: frontend/src/pages/host/People.vue:454
 #: frontend/src/pages/host/Reports.vue:339
-#: frontend/src/pages/host/Settings.vue:224
+#: frontend/src/pages/host/Settings.vue:264
 #: frontend/src/pages/host/SignInSettings.vue:215
 #: frontend/src/pages/host/SystemSettings.vue:392
 #: frontend/src/pages/host/TeamDetail.vue:210
@@ -4591,11 +4599,11 @@ msgstr ""
 msgid "Make an event type, share it, set your hours and handle bookings."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:209
+#: frontend/src/pages/host/Settings.vue:249
 msgid "Make me a host"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:297
+#: frontend/src/pages/host/Settings.vue:338
 msgid "Manage connections"
 msgstr ""
 
@@ -4800,11 +4808,11 @@ msgstr ""
 msgid "Move {0} up"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:274
+#: frontend/src/pages/host/Settings.vue:315
 msgid "My calendars"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:300
+#: frontend/src/pages/host/Settings.vue:341
 msgid "My mailbox"
 msgstr ""
 
@@ -5032,7 +5040,7 @@ msgstr ""
 msgid "No bookings yet"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:279
+#: frontend/src/pages/host/Settings.vue:320
 msgid "No calendar service is available yet."
 msgstr ""
 
@@ -5255,7 +5263,7 @@ msgstr ""
 msgid "Not allowed, Benchpress Scheduler"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:311
+#: frontend/src/pages/host/Settings.vue:352
 msgid "Not available."
 msgstr ""
 
@@ -5326,8 +5334,9 @@ msgstr ""
 msgid "Not saved yet. Save to keep it."
 msgstr ""
 
+#: frontend/src/components/host/AccountForm.vue:104
 #: frontend/src/pages/host/Branding.vue:289
-#: frontend/src/pages/host/Settings.vue:180
+#: frontend/src/pages/host/Settings.vue:220
 #: frontend/src/pages/host/Workspace.vue:278
 msgid "Not saved. Fix the fields marked above."
 msgstr ""
@@ -5342,6 +5351,7 @@ msgstr ""
 msgid "Not saved. The sign-in settings changed in another window, so {0} is the only way in now. It stays on."
 msgstr ""
 
+#: frontend/src/components/host/AccountForm.vue:104
 #: frontend/src/components/host/assignment/RuleEditor.vue:465
 #: frontend/src/components/host/integrations/CalendarSelect.vue:71
 #: frontend/src/components/host/integrations/WebhookDialog.vue:84
@@ -5350,7 +5360,7 @@ msgstr ""
 #: frontend/src/pages/host/EventTypeEditor.vue:395
 #: frontend/src/pages/host/People.vue:431
 #: frontend/src/pages/host/People.vue:432
-#: frontend/src/pages/host/Settings.vue:181
+#: frontend/src/pages/host/Settings.vue:221
 #: frontend/src/pages/host/TeamDetail.vue:159
 #: frontend/src/pages/host/Teams.vue:87
 #: frontend/src/pages/host/Workspace.vue:279
@@ -5379,7 +5389,7 @@ msgstr ""
 msgid "Not set up for this workspace yet."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:190
+#: frontend/src/pages/host/Settings.vue:230
 msgid "Not set up yet"
 msgstr ""
 
@@ -5622,8 +5632,8 @@ msgstr ""
 msgid "Only way in"
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:50
-msgid "Only your name, photo and time zone can be changed here."
+#: benchpress_scheduler/user_account.py:52
+msgid "Only your name, photo, time zone and language can be changed here."
 msgstr ""
 
 #: frontend/src/components/host/BookingMiniList.vue:103
@@ -5659,7 +5669,7 @@ msgstr ""
 
 #: frontend/src/components/host/OnboardingChecklist.vue:108
 #: frontend/src/components/host/WorkspaceSetup.vue:122
-#: frontend/src/pages/host/Settings.vue:210
+#: frontend/src/pages/host/Settings.vue:250
 msgid "Open People"
 msgstr ""
 
@@ -5979,7 +5989,7 @@ msgstr ""
 msgid "Photo"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:140
+#: frontend/src/components/host/AccountForm.vue:151
 #: frontend/src/components/host/ProfileForm.vue:57
 msgid "Photo file"
 msgstr ""
@@ -5994,6 +6004,10 @@ msgstr ""
 
 #: benchpress_scheduler/engine/booking.py:650
 msgid "Pick a different time."
+msgstr ""
+
+#: benchpress_scheduler/user_account.py:88
+msgid "Pick a language from the list."
 msgstr ""
 
 #: frontend/src/components/host/ReschedulePicker.vue:95
@@ -6016,7 +6030,7 @@ msgstr ""
 msgid "Pick a team to use round robin or collective."
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:78
+#: benchpress_scheduler/user_account.py:80
 msgid "Pick a time zone from the list."
 msgstr ""
 
@@ -6190,9 +6204,14 @@ msgstr ""
 msgid "Product webinar"
 msgstr ""
 
-#: frontend/src/lib/settings.ts:33 frontend/src/pages/host/Settings.vue:198
-#: frontend/src/pages/host/Settings.vue:233
+#: frontend/src/lib/settings.ts:33 frontend/src/pages/host/Settings.vue:238
+#: frontend/src/pages/host/Settings.vue:273
 msgid "Profile"
+msgstr ""
+
+#: frontend/src/pages/host/Settings.vue:218
+#, python-brace-format
+msgid "Profile saved. Language not saved. {0}"
 msgstr ""
 
 #. Label of the provider (Select) field in DocType 'Scheduler Connection'
@@ -6382,7 +6401,7 @@ msgstr ""
 msgid "Remove override for {0}"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:150
+#: frontend/src/components/host/AccountForm.vue:161
 msgid "Remove photo"
 msgstr ""
 
@@ -6833,7 +6852,7 @@ msgstr ""
 msgid "Saturday"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:174
+#: frontend/src/components/host/AccountForm.vue:186
 #: frontend/src/components/host/integrations/WebhookDialog.vue:123
 #: frontend/src/components/host/signin/CustomProviderPage.vue:307
 #: frontend/src/components/host/signin/OAuthAppPage.vue:286
@@ -6842,7 +6861,7 @@ msgstr ""
 #: frontend/src/pages/host/Availability.vue:338
 #: frontend/src/pages/host/Branding.vue:281
 #: frontend/src/pages/host/EventTypeEditor.vue:604
-#: frontend/src/pages/host/Settings.vue:260
+#: frontend/src/pages/host/Settings.vue:301
 #: frontend/src/pages/host/SystemSettings.vue:461
 #: frontend/src/pages/host/TeamDetail.vue:334
 #: frontend/src/pages/host/Workspace.vue:589
@@ -6895,12 +6914,12 @@ msgstr ""
 msgid "Save to use this event type."
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:177
+#: frontend/src/components/host/AccountForm.vue:189
 #: frontend/src/components/host/integrations/CalendarSelect.vue:74
 #: frontend/src/pages/host/Availability.vue:344
 #: frontend/src/pages/host/EventTypeEditor.vue:602
 #: frontend/src/pages/host/OAuthApps.vue:62
-#: frontend/src/pages/host/Settings.vue:264
+#: frontend/src/pages/host/Settings.vue:305
 #: frontend/src/pages/host/SignInSettings.vue:70
 #: frontend/src/pages/host/SignInSettings.vue:192
 #: frontend/src/pages/host/SignInSettings.vue:261
@@ -6916,7 +6935,7 @@ msgstr ""
 
 #: frontend/src/pages/auth/SetPassword.vue:179
 #: frontend/src/pages/host/Branding.vue:283
-#: frontend/src/pages/host/Settings.vue:262
+#: frontend/src/pages/host/Settings.vue:303
 #: frontend/src/pages/host/Workspace.vue:591
 msgid "Saving"
 msgstr ""
@@ -7300,7 +7319,7 @@ msgid "Set up the workspace: brand, people, defaults and integrations."
 msgstr ""
 
 #: frontend/src/components/host/HostsNextDrawer.vue:18
-msgid "Set up their profile: name, photo and time zone, in Settings."
+msgid "Set up their profile: name, photo, language and time zone, in Settings."
 msgstr ""
 
 #: frontend/src/pages/host/Integrations.vue:340
@@ -7359,7 +7378,7 @@ msgid "Settings sections"
 msgstr ""
 
 #: frontend/src/lib/tours.ts:131
-msgid "Settings, in this menu, holds your name, photo and time zone. Under Calendars and apps, connect Google so busy times there are blocked and new bookings are added to your calendar."
+msgid "Settings, in this menu, holds your name, photo, language and time zone. Under Calendars and apps, connect Google so busy times there are blocked and new bookings are added to your calendar."
 msgstr ""
 
 #: frontend/src/components/host/integrations/SetupLinks.vue:19
@@ -7418,12 +7437,12 @@ msgstr ""
 msgid "Short text"
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:67
+#: benchpress_scheduler/user_account.py:69
 #, python-brace-format
 msgid "Shorten the first name to {0} characters or fewer."
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:73
+#: benchpress_scheduler/user_account.py:75
 #, python-brace-format
 msgid "Shorten the last name to {0} characters or fewer."
 msgstr ""
@@ -7624,6 +7643,10 @@ msgstr ""
 
 #: frontend/src/pages/host/SystemSettings.vue:414
 msgid "Site key"
+msgstr ""
+
+#: frontend/src/components/host/LanguageSelect.vue:57
+msgid "Site language"
 msgstr ""
 
 #: frontend/src/components/host/signin/OAuthAppPage.vue:212
@@ -7852,7 +7875,7 @@ msgstr ""
 msgid "Takes bookings"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:204
+#: frontend/src/pages/host/Settings.vue:244
 msgid "Taking bookings"
 msgstr ""
 
@@ -7985,7 +8008,7 @@ msgstr ""
 msgid "That month is outside the booking window."
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:88
+#: benchpress_scheduler/user_account.py:98
 msgid "That photo is not on this site any more. Upload it again."
 msgstr ""
 
@@ -8209,6 +8232,10 @@ msgstr ""
 
 #: frontend/src/pages/host/Integrations.vue:158
 msgid "The keys are added under Workspace below. Then you connect your own calendar here."
+msgstr ""
+
+#: frontend/src/components/host/LanguageSelect.vue:43
+msgid "The languages did not load. Reload the page to try again."
 msgstr ""
 
 #: frontend/src/components/host/integrations/state.ts:96
@@ -8802,15 +8829,11 @@ msgstr ""
 msgid "Tick this box to book."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:237
-msgid "Time"
-msgstr ""
-
 #. Label of the time_format (Select) field in DocType 'Scheduler Host'
 #. Label of the time_format (Select) field in DocType 'Scheduler Settings'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.json:66
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_settings/scheduler_settings.json:32
-#: frontend/src/pages/host/Settings.vue:250
+#: frontend/src/pages/host/Settings.vue:291
 #: frontend/src/pages/host/Workspace.vue:407
 msgid "Time format"
 msgstr ""
@@ -8824,11 +8847,11 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_host/scheduler_host.json:59
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_schedule/scheduler_schedule.json:35
 #: frontend/src/components/guest/ZonePicker.vue:163
-#: frontend/src/components/host/AccountForm.vue:164
+#: frontend/src/components/host/AccountForm.vue:175
 #: frontend/src/components/ui/UiCombobox.vue:12
 #: frontend/src/pages/host/Availability.vue:310
 #: frontend/src/pages/host/People.vue:672
-#: frontend/src/pages/host/Settings.vue:242
+#: frontend/src/pages/host/Settings.vue:283
 msgid "Time zone"
 msgstr ""
 
@@ -8845,7 +8868,7 @@ msgstr ""
 msgid "Times in"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:165
+#: frontend/src/components/host/AccountForm.vue:176
 msgid "Times in this app show in this zone."
 msgstr ""
 
@@ -8999,7 +9022,7 @@ msgstr ""
 #: frontend/src/pages/host/IntegrationLog.vue:145
 #: frontend/src/pages/host/Reports.vue:355
 #: frontend/src/pages/host/Reports.vue:370
-#: frontend/src/pages/host/Settings.vue:277
+#: frontend/src/pages/host/Settings.vue:318
 #: frontend/src/pages/host/TeamDetail.vue:222
 msgid "Try again"
 msgstr ""
@@ -9137,11 +9160,11 @@ msgstr ""
 msgid "Unknown status."
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:179
+#: frontend/src/components/host/AccountForm.vue:194
 #: frontend/src/pages/host/Availability.vue:341
 #: frontend/src/pages/host/Branding.vue:291
 #: frontend/src/pages/host/EventTypeEditor.vue:601
-#: frontend/src/pages/host/Settings.vue:269
+#: frontend/src/pages/host/Settings.vue:310
 #: frontend/src/pages/host/Workspace.vue:598
 msgid "Unsaved changes"
 msgstr ""
@@ -9202,16 +9225,16 @@ msgstr ""
 msgid "Upload"
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:139
+#: frontend/src/components/host/AccountForm.vue:150
 #: frontend/src/components/host/ProfileForm.vue:56
 msgid "Upload photo"
 msgstr ""
 
-#: benchpress_scheduler/user_account.py:86
+#: benchpress_scheduler/user_account.py:96
 msgid "Upload the photo from your device. A link to another site is not used."
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:142
+#: frontend/src/components/host/AccountForm.vue:153
 #: frontend/src/components/host/BrandForm.vue:205
 #: frontend/src/components/host/ProfileForm.vue:59
 #: frontend/src/components/ui/UiFileField.vue:11
@@ -9236,7 +9259,7 @@ msgstr ""
 msgid "Use 3 to 50 letters, numbers and dashes. Start and end with a letter or number."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:153
+#: frontend/src/pages/host/Settings.vue:176
 msgid "Use 3 to 50 lower-case letters, numbers and hyphens, not starting or ending with a hyphen."
 msgstr ""
 
@@ -9729,7 +9752,7 @@ msgstr ""
 msgid "Where"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:300
+#: frontend/src/pages/host/Settings.vue:341
 msgid "Where booking emails come from"
 msgstr ""
 
@@ -9991,7 +10014,7 @@ msgstr ""
 msgid "You cannot sign in from this network."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:123
+#: frontend/src/pages/host/Settings.vue:142
 msgid "You do not have a host profile yet. Ask an admin to invite you as a host."
 msgstr ""
 
@@ -10008,11 +10031,11 @@ msgstr ""
 msgid "You do not take bookings with this account"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:205
+#: frontend/src/pages/host/Settings.vue:245
 msgid "You do not take bookings with this account yet. Make yourself a host to get a booking link, hours and calendars."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:206
+#: frontend/src/pages/host/Settings.vue:246
 msgid "You do not take bookings with this account. To take bookings, invite yourself from People with your own email address and sign in as that person."
 msgstr ""
 
@@ -10054,8 +10077,8 @@ msgstr ""
 msgid "You sign in on {0}'s page, then come back here."
 msgstr ""
 
-#: frontend/src/components/host/AccountForm.vue:127
-#: frontend/src/components/host/AccountForm.vue:133
+#: frontend/src/components/host/AccountForm.vue:138
+#: frontend/src/components/host/AccountForm.vue:144
 msgid "Your account"
 msgstr ""
 
@@ -10100,7 +10123,7 @@ msgstr ""
 msgid "Your brand"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:276
+#: frontend/src/pages/host/Settings.vue:317
 msgid "Your calendars did not load."
 msgstr ""
 
@@ -10137,11 +10160,15 @@ msgstr ""
 msgid "Your details"
 msgstr ""
 
+#: frontend/src/components/host/LanguageSelect.vue:42
+msgid "Your language did not load. Reload the page to try again."
+msgstr ""
+
 #: frontend/src/pages/host/Dashboard.vue:467
 msgid "Your links"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:301
+#: frontend/src/pages/host/Settings.vue:342
 msgid "Your mailbox did not load."
 msgstr ""
 
@@ -10174,7 +10201,7 @@ msgstr ""
 msgid "Your profile and calendar"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:198
+#: frontend/src/pages/host/Settings.vue:238
 msgid "Your profile and preferences"
 msgstr ""
 
@@ -10201,7 +10228,7 @@ msgstr ""
 msgid "Your role cannot change availability. Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:219
+#: frontend/src/pages/host/Settings.vue:259
 msgid "Your role cannot change these settings. Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
@@ -10237,7 +10264,7 @@ msgstr ""
 msgid "Your set-up checklist"
 msgstr ""
 
-#: frontend/src/pages/host/Settings.vue:218
+#: frontend/src/pages/host/Settings.vue:258
 msgid "Your settings"
 msgstr ""
 

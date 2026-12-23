@@ -1,20 +1,21 @@
 <script setup lang="ts">
-// The signed-in person's own account (owner, 12 Dec 2026): photo, first and last name, email (read only) and time
-// zone, read and saved on their own User through frappe.client (the app's User validate hook names each wrong field,
+// The signed-in person's own account (owner, 12 Dec 2026): photo, first and last name, email (read only), time zone
+// and language, read and saved on their own User through frappe.client (the app's User validate hook names each wrong field,
 // user_account.check_own_account). Settings > Profile shows it to an
 // admin with no host profile (the site's Administrator), who before saw only "You do not take bookings with this
 // account". One UiForm; "Saved" beside Save until the next edit (no toast, ux spec 44 section 10); errors by their
-// field. The header's name and avatar follow a save.
+// field. The header's name and avatar follow a save; a new language reloads the page.
 import { computed, onMounted, ref } from 'vue'
 import { createResource } from 'frappe-ui'
 import { __ } from '@/i18n'
+import LanguageSelect from '@/components/host/LanguageSelect.vue'
 import { UiAvatar, UiButton, UiCombobox, UiDataState, UiFileField, UiForm, UiInput, UiPanel, UiSkeleton, UiVisuallyHidden, stateOf } from '@/components/ui'
 import { errorMessage } from '@/lib/errors'
 import { browserZone, zoneOptions } from '@/lib/zones'
 import { session } from '@/stores/session'
 
 const USER = 'User'
-const KEYS = ['first_name', 'last_name', 'user_image', 'time_zone'] as const
+const KEYS = ['first_name', 'last_name', 'user_image', 'time_zone', 'language'] as const
 const userValues = createResource<Partial<Account> | null>({ url: 'frappe.client.get_value', method: 'GET' })
 const setUser = createResource<Partial<Account>>({ url: 'frappe.client.set_value' })
 
@@ -27,6 +28,7 @@ function accountFrom(row: Partial<Account> | null): Account {
     full_name: row?.full_name || session.user,
     user_image: row?.user_image || '',
     time_zone: row?.time_zone || browserZone(),
+    language: row?.language || '',
   }
 }
 
@@ -37,6 +39,7 @@ interface Account {
   full_name: string
   user_image: string
   time_zone: string
+  language: string
 }
 
 const data = ref<Account | null>(null)
@@ -46,7 +49,7 @@ const loadError = ref<unknown>(null)
 const saving = ref(false)
 const errors = ref<Record<string, string>>({})
 const serverError = ref<unknown>(null)
-const status = ref<'idle' | 'saved'>('idle')
+const status = ref<'idle' | 'saved' | 'error'>('idle')
 const uploading = ref(false)
 const uploadError = ref('')
 
@@ -72,7 +75,7 @@ onMounted(load)
 function edit<K extends keyof Account>(k: K, v: Account[K]) {
   if (!form.value) return
   form.value = { ...form.value, [k]: v }
-  if (status.value === 'saved') status.value = 'idle'
+  if (status.value !== 'idle') status.value = 'idle'
 }
 
 async function onFile(f: File) {
@@ -97,6 +100,10 @@ async function onFile(f: File) {
   }
 }
 
+const notSaved = computed(() =>
+  serverError.value ? __('Not saved. {0}', [errorMessage(serverError.value)]) : __('Not saved. Fix the fields marked above.'),
+)
+
 async function save() {
   if (!form.value) return
   errors.value = {}
@@ -105,18 +112,22 @@ async function save() {
   try {
     const values: Record<string, string> = { first_name: form.value.first_name, last_name: form.value.last_name, user_image: form.value.user_image }
     if (form.value.time_zone) values.time_zone = form.value.time_zone
+    const languageChanged = form.value.language !== data.value?.language
+    if (languageChanged) values.language = form.value.language
     const a = accountFrom(await setUser.submit({ doctype: USER, name: session.user, fieldname: values }))
     data.value = a
     form.value = { ...a }
     status.value = 'saved'
     session.fullName = a.full_name || session.fullName
     session.image = a.user_image || ''
+    if (languageChanged) window.location.reload()
   } catch (e: unknown) {
     const fields = (e as { data?: { fields?: unknown } })?.data?.fields
     if (Array.isArray(fields) && fields.length) errors.value = Object.fromEntries(fields.map((f) => [String(f), errorMessage(e)]))
     else if (fields && typeof fields === 'object' && Object.keys(fields).length)
       errors.value = Object.fromEntries(Object.entries(fields as Record<string, unknown>).map(([k, m]) => [k, String(m)]))
     else serverError.value = e
+    status.value = 'error'
   } finally {
     saving.value = false
   }
@@ -168,6 +179,7 @@ async function save() {
             data-testid="account-timezone"
             @update:model-value="(v) => v && edit('time_zone', String(v))"
           />
+          <LanguageSelect :model-value="form.language" :error="errors.language" :disabled="saving" @update:model-value="(v: string) => edit('language', v)" />
         </div>
       </UiPanel>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -175,6 +187,9 @@ async function save() {
         <p role="status" aria-live="polite" class="text-sm">
           <span v-if="status === 'saved' && !dirty" class="inline-flex items-center gap-1.5 text-ink-2" data-testid="account-saved"
             ><span class="lucide-check size-4 shrink-0 text-ok" aria-hidden="true"></span>{{ __('Saved') }}</span
+          >
+          <span v-else-if="status === 'error'" class="inline-flex items-start gap-1.5 font-medium text-danger" data-testid="account-not-saved"
+            ><span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true"></span>{{ notSaved }}</span
           >
           <span v-else-if="dirty" class="text-ink-2" data-testid="account-unsaved">{{ __('Unsaved changes') }}</span>
         </p>

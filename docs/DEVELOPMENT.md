@@ -71,7 +71,8 @@ Which language a page uses:
 | `/book`, `/login`, `/update-password` from an email link | The site's (System Settings > Language) |
 
 Frappe copies the site language to each user when the user is made. After you change the site language, existing
-hosts keep the old one until a System Manager changes it on their User.
+hosts keep the old one until they change it in Settings > Profile, or a System Manager changes it on their User.
+The list there holds the languages enabled in Desk (Language).
 
 ## Branches and releases
 

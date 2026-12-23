@@ -34,13 +34,13 @@ export interface MailState {
   address?: string
 }
 
-export const PROVIDER_NAME: Record<string, string> = { google: 'Google', jitsi: 'Jitsi', webhooks: 'Webhooks' }
+export const PROVIDER_NAME: Record<string, string> = { google: __('Google'), jitsi: __('Jitsi'), webhooks: __('Webhooks') }
 export const PART_LABEL: Record<string, string> = {
-  calendar: 'Calendar',
-  meet: 'Meet',
-  mail: 'Gmail',
-  meeting: 'Meeting',
-  webhooks: 'Webhooks',
+  calendar: __('Calendar'),
+  meet: __('Meet'),
+  mail: __('Gmail'),
+  meeting: __('Meeting'),
+  webhooks: __('Webhooks'),
 }
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger'
@@ -111,24 +111,24 @@ export function plainBadge(card: Card): { label: string; tone: Tone } {
 /** Kept for reference: the 0.2 line on a plain card before the keys were in (replaced by ADMIN_KEYS_NOTE, T-35). */
 export const ONBOARDING_LINE = 'Benchpress connects this with you during onboarding.'
 export function plainLine(card: Card): string {
-  if (card.state === 'not_configured' && card.sign_in_keys) return __(SIGN_IN_KEYS_NOTE)
-  if (card.state === 'not_configured') return __(ADMIN_KEYS_NOTE)
+  if (card.state === 'not_configured' && card.sign_in_keys) return SIGN_IN_KEYS_NOTE
+  if (card.state === 'not_configured') return ADMIN_KEYS_NOTE
   if (card.state === 'not_connected') return __('Each host connects their own Google account on this page.')
   return lineOf(card, false)
 }
 
 // Admin first (ux spec 44 sections 3.5 and 3.6; plan 40 D-06, D-30). No sentence here names a person: "who" is a role.
 /** The Google card of a Scheduler Admin who is not a System Manager, keys missing. */
-export const ADMIN_KEYS_NOTE = 'A System Manager (your site administrator) adds these keys. Until then hosts see Not configured.'
+export const ADMIN_KEYS_NOTE = __('A System Manager (your site administrator) adds these keys. Until then hosts see Not configured.')
 /** The same card when "Sign in with Google" already has a client a System Manager can reuse (#45). */
-export const SIGN_IN_KEYS_NOTE = 'Google sign-in on this site already has keys. A System Manager can use them here too.'
+export const SIGN_IN_KEYS_NOTE = __('Google sign-in on this site already has keys. A System Manager can use them here too.')
 /** A System Manager's card in that case. */
-export const STAFF_SIGN_IN_KEYS_LINE = 'Google sign-in on this site already has keys. Use them here too, or add others.'
+export const STAFF_SIGN_IN_KEYS_LINE = __('Google sign-in on this site already has keys. Use them here too, or add others.')
 /** The key dialog's description. */
-export const KEYS_DIALOG_NOTE = 'A System Manager enters these keys once for the whole workspace. Hosts then connect their own calendars.'
-/** What "Copy request" puts on the clipboard (the step 2 message of ux spec 44 section 3.2); {0} is the site address. */
-export const KEYS_REQUEST =
-  'Our Benchpress Scheduler workspace at {0} needs Google keys so hosts can connect their calendars. Add the client ID and secret on the Integrations page of Benchpress Scheduler. That page lists the redirect addresses to register with the provider.'
+export const KEYS_DIALOG_NOTE = __('A System Manager enters these keys once for the whole workspace. Hosts then connect their own calendars.')
+/** What "Copy request" puts on the clipboard (the step 2 message of ux spec 44 section 3.2). */
+export const keysRequest = (site: string) =>
+  __('Our Benchpress Scheduler workspace at {0} needs Google keys so hosts can connect their calendars. Add the client ID and secret on the Integrations page of Benchpress Scheduler. That page lists the redirect addresses to register with the provider.', [site])
 
 /** A host's Google card while the keys are missing: the three lines of ux spec 44 section 3.5. */
 export function waitingLines(): { label: string; line: string; ask: string } {
@@ -146,7 +146,7 @@ export function connectLine(card: Card): string {
 }
 
 export const WEBHOOK_EVENTS = [
-  { value: 'booking.created', label: 'Booking created' },
-  { value: 'booking.rescheduled', label: 'Booking rescheduled' },
-  { value: 'booking.cancelled', label: 'Booking cancelled' },
+  { value: 'booking.created', label: __('Booking created') },
+  { value: 'booking.rescheduled', label: __('Booking rescheduled') },
+  { value: 'booking.cancelled', label: __('Booking cancelled') },
 ]

@@ -34,7 +34,7 @@ const ITEM =
           @click="$emit('navigate')"
         >
           <span class="size-[18px] shrink-0" :class="s.icon" aria-hidden="true"></span>
-          <span class="min-w-0 truncate">{{ __(s.label) }}</span>
+          <span class="min-w-0 truncate">{{ s.label }}</span>
         </UiLink>
       </li>
     </ul>
@@ -52,7 +52,7 @@ const ITEM =
             @click="$emit('navigate')"
           >
             <span class="size-[18px] shrink-0" :class="s.icon" aria-hidden="true"></span>
-            <span class="min-w-0 truncate">{{ __(s.label) }}</span>
+            <span class="min-w-0 truncate">{{ s.label }}</span>
           </UiLink>
         </li>
       </ul>

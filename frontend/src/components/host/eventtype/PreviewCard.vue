@@ -55,7 +55,7 @@ const times = computed(() => {
       </div>
       <span class="rounded-control bg-accent px-3 py-2 text-center text-sm font-semibold text-accent-ink" aria-hidden="true">{{ __('Confirm booking') }}</span>
       <p v-if="form.questions && form.questions.length" class="text-sm text-ink-2">
-        {{ plural(form.questions.length, '{0} question before booking', '{0} questions before booking') }}
+        {{ plural(form.questions.length, __('{0} question before booking'), __('{0} questions before booking')) }}
       </p>
     </div>
   </div>

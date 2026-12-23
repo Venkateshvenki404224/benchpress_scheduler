@@ -35,7 +35,7 @@ const range = computed(() => {
 })
 const label = (h: number) => (hour12() ? `${h % 12 || 12}${h < 12 ? 'a' : 'p'}` : String(h).padStart(2, '0'))
 const nf = new Intl.NumberFormat()
-const bookingsText = (n: number) => plural(n, '{0} booking', '{0} bookings', nf.format(n))
+const bookingsText = (n: number) => plural(n, __('{0} booking'), __('{0} bookings'), nf.format(n))
 
 /** The ramp step of a count: 1 to 5, the busiest cell always on step 5; 0 for an empty cell. */
 const step = (v: number) => (v ? Math.min(5, Math.max(1, Math.ceil((5 * v) / max.value))) : 0)

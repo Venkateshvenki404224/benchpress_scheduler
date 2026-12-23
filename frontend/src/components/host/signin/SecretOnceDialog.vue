@@ -8,13 +8,14 @@ import CopyAddress from './CopyAddress.vue'
 
 defineProps<{ open: boolean; secret: string }>()
 const emit = defineEmits<{ 'update:open': [boolean] }>()
+const description = __("This is the only time it is shown. Give it to the app's developer. If it is lost, make a new one with New secret.")
 </script>
 
 <template>
   <UiDialog
     :open="open"
     :title="__('Copy the client secret')"
-    :description="__('This is the only time it is shown. Give it to the app\'s developer. If it is lost, make a new one with New secret.')"
+    :description="description"
     icon="lucide-key-round"
     tone="warning"
     :dismissible="false"

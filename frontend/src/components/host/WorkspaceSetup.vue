@@ -94,14 +94,14 @@ function lines(s: SetupStep): string[] {
         : [__('Set your name, logo and colour. Until then booking pages and emails show the default name, Benchpress Scheduler.')]
     case 'people': {
       if (kind !== 'done') return [__('Invite the people who take bookings. Each gets an email to set a password. Until then nobody can be booked.')]
-      const out = [plural(num(s.detail.hosts), '{0} host', '{0} hosts')]
+      const out = [plural(num(s.detail.hosts), __('{0} host'), __('{0} hosts'))]
       const invited = num(s.detail.invited)
       if (invited > 0) out.push(__('{0} invited, not signed in yet', [invited]))
       return out
     }
     case 'teams':
       return kind === 'done'
-        ? [plural(num(s.detail.teams), '{0} team', '{0} teams')]
+        ? [plural(num(s.detail.teams), __('{0} team'), __('{0} teams'))]
         : [__('Make a team for round robin and collective event types. Without one, hosts can make one-on-one and group event types.')]
   }
   return []

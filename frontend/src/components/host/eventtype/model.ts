@@ -98,7 +98,7 @@ export const QUESTION_TYPES: QuestionType[] = ['short text', 'long text', 'email
 export const CHOICE_TYPES: QuestionType[] = ['dropdown', 'radio', 'checkboxes']
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/
 export const HEX_RE = /^#[0-9a-fA-F]{6}$/
-/** Event type colours, from design/swatches.json `event_type`. Labels are English source strings: show them via __(). */
+/** Event type colours, from design/swatches.json `event_type`. Labels are English source strings: UiColorField translates them. */
 export const SWATCHES: { key: string; value: string; label: string }[] = swatchData.event_type.map((s) => ({ key: s.key, value: s.value.toUpperCase(), label: s.label }))
 
 /** An event type colour by its swatches.json key ('indigo', 'teal' ...). An unknown key falls back to the first swatch. */

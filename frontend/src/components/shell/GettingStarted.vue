@@ -23,8 +23,8 @@ const tours = computed(() => {
     const running = tour.id === id
     return {
       id,
-      label: __(TOURS[id].label),
-      blurb: __(TOURS[id].blurb),
+      label: TOURS[id].label,
+      blurb: TOURS[id].blurb,
       running,
       status: running ? __('In progress, {0} of {1}', [tour.step + 1, s.total]) : s.done ? __('Done') : s.started ? __('{0} of {1}', [s.step, s.total]) : __('{0} steps', [s.total]),
       action: s.done ? __('Take it again') : s.started ? __('Continue') : __('Start'),

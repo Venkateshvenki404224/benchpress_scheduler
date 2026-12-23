@@ -31,6 +31,20 @@ The app uses Frappe's translation system. Mark text with `__()` in the frontend 
 translator a context) and `_()` in Python. `benchpress_scheduler/locale/main.pot` lists every marked string, and only
 those strings are sent to the pages.
 
+Frappe's extractor reads only a literal written inside the call, so:
+
+- **A label kept in a table** (menus, settings, tours, videos, page titles): wrap it where it is defined,
+  `label: __('Teams')`, and show `item.label` as it is. In Python, mark a module or class constant with
+  `N_('...')` from `benchpress_scheduler.compat` and call `_()` on it where it is shown.
+- **A plural:** translate both forms at the call, `plural(n, __('{0} booking'), __('{0} bookings'))`, and
+  `plural(n, _('{0} booking'), _('{0} bookings'))` in Python.
+- **An apostrophe in a `.vue` file:** Frappe cannot read `\'` there. Use double quotes, `{{ __("The team's page") }}`;
+  for an attribute, put `const title = __("The team's page")` in `<script setup>` and bind it.
+- **A `__()` inside another `__()` call's values** can hide the outer text from the extractor. Make the inner one
+  a `const` first.
+
+`yarn test` fails for a literal `__()` that `main.pot` does not have.
+
 **After you add, change or remove text**, run this in the `frappe-bench` folder (it needs no site) and commit the file:
 
 ```sh

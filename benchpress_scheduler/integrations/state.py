@@ -84,7 +84,7 @@ def connection_state(provider: str, scope: str, user: str | None = None, now=Non
 	else:
 		# A token is stored but no call has confirmed it lately: do not call it connected.
 		out["state"] = "not_connected"
-		out["reason"] = out["reason"] or "Not checked in the last 24 hours. Test the connection."
+		out["reason"] = out["reason"] or frappe._("Not checked in the last 24 hours. Test the connection.")
 	return out
 
 
@@ -172,13 +172,13 @@ def location_options(host: str | None = None) -> list[dict]:
 		# `message` is the sentence a tooltip may show.
 		return {"type": type_, "selectable": bool(ok), "reason": "" if ok else reason, "message": "" if ok else message}
 
-	g_ok, g_reason, g_msg = False, "connect_first", "Connect your Google Calendar first."
+	g_ok, g_reason, g_msg = False, "connect_first", frappe._("Connect your Google Calendar first.")
 	if not google_client_configured():
-		g_reason, g_msg = "not_configured", "Google is not set up for this workspace yet. Ask an admin."
+		g_reason, g_msg = "not_configured", frappe._("Google is not set up for this workspace yet. Ask an admin.")
 	else:
 		conn = get_connection("Google", "Host", user) if user else None
 		if conn and conn["has_refresh_token"]:
 			g_ok = conn["status"] == "Active"
-			g_reason, g_msg = "reconnect", "Reconnect your Google Calendar."
+			g_reason, g_msg = "reconnect", frappe._("Reconnect your Google Calendar.")
 	options.append(entry("Google Meet", g_ok, g_reason, g_msg))
 	return options

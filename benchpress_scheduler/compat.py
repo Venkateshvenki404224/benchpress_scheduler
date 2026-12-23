@@ -3,7 +3,7 @@ takes Frappe's own when the running release has it and gives an older one the sa
 release that brought it; nothing outside this module asks which Frappe it runs on.
 
 - 16.28: `sendmail(redact_message_after_send=...)` and `EmailQueue.redact_message` (notify/redact.py),
-  `user_invitation.resend_invitation`.
+  `user_invitation.resend_invitation`; `frappe.N_`, which marks a text for translation where it is defined.
 - 16.50: `print_language` settles a background job's own language before it switches; `sendmail` and
   `get_formatted_html` take `wrapper` (`whole_html`).
 - 16.32: CSV cells that start a formula are escaped (`csvutils.escape_formula_injection`).
@@ -55,6 +55,15 @@ def frappe_invite_by_email(emails: str, roles: list[str], redirect_to_path: str,
 
 
 # 16.28 ------------------------------------------------------------------------------------------------------------
+try:
+	from frappe import N_
+except ImportError:
+
+	def N_(msg: str, context: str | None = None) -> str:
+		"""Mark a text for Frappe's extractor; `_()` translates it where it is shown."""
+		return msg
+
+
 MAIL_REDACTION = hasattr(_email_queue.EmailQueue, "redact_message")
 """Frappe drops the stored body of a mail queued with `redact_message_after_send` once it is sent."""
 REDACTED_MESSAGE: str | None = getattr(_email_queue, "REDACTED_MESSAGE", None)

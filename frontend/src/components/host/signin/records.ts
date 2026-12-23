@@ -7,6 +7,7 @@
 //   Google Settings  client_id (the Calendars and apps keys, reusable for Google sign-in)
 //   Website Settings disable_signup (inverted; Website Manager may change it)
 // All but Website Settings are System Manager only, as is the section (lib/settings.ts `staff`).
+import { __ } from '@/i18n'
 import { reactive } from 'vue'
 import { createListResource, createResource } from 'frappe-ui'
 import { applyChange, judge, raceText, refusalText, waysIn, type Change, type LoginKey, type WaysState } from './guard'
@@ -119,7 +120,7 @@ export async function saveSignup(on: boolean) {
 }
 
 function keepKey(doc: Record<string, any> | null): LoginKey {
-  if (!doc) throw new Error('The server did not answer with the saved record.')
+  if (!doc) throw new Error(__('The server did not answer with the saved record.'))
   const key = Object.fromEntries(KEY_FIELDS.map((field) => [field, doc[field] ?? null])) as unknown as LoginKey
   const others = records.keys.filter((row) => row.name !== key.name)
   records.keys = [...others, key].sort((first, second) => first.name.localeCompare(second.name))

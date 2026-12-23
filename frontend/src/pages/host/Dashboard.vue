@@ -347,7 +347,7 @@ async function confirmDecline() {
             data-testid="count-pending"
           >
             <p class="text-xl font-semibold tabular-nums" data-testid="count-pending-value">{{ data.pending.length }}</p>
-            <p class="text-sm text-ink-2">{{ plural(data.pending.length, 'request to answer', 'requests to answer') }}</p>
+            <p class="text-sm text-ink-2">{{ plural(data.pending.length, __('request to answer'), __('requests to answer')) }}</p>
           </UiLink>
           <UiLink
             :to="{ path: '/reports', query: last7 }"
@@ -359,7 +359,7 @@ async function confirmDecline() {
           >
             <p class="text-xl font-semibold tabular-nums" data-testid="count-d7-value">{{ data.counts.d7 }}</p>
             <p class="text-sm text-ink-2">
-              <span data-testid="count-d7-label">{{ plural(data.counts.d7, 'meeting held', 'meetings held') }}</span>
+              <span data-testid="count-d7-label">{{ plural(data.counts.d7, __('meeting held'), __('meetings held')) }}</span>
               {{ __('in 7 days') }}
             </p>
           </UiLink>
@@ -373,7 +373,7 @@ async function confirmDecline() {
           >
             <p class="text-xl font-semibold tabular-nums" data-testid="count-d30-value">{{ data.counts.d30 }}</p>
             <p class="text-sm text-ink-2">
-              <span data-testid="count-d30-label">{{ plural(data.counts.d30, 'meeting held', 'meetings held') }}</span>
+              <span data-testid="count-d30-label">{{ plural(data.counts.d30, __('meeting held'), __('meetings held')) }}</span>
               {{ __('in 30 days') }}
             </p>
           </UiLink>

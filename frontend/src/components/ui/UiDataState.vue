@@ -76,6 +76,7 @@ export function stateOf<T extends UiResourceLike>(
 </script>
 
 <script setup lang="ts">
+import { __ } from '@/i18n'
 import { computed, onUnmounted, ref, useSlots, watch } from 'vue'
 import { Primitive, type AsTag } from 'reka-ui'
 import type { Component } from 'vue'
@@ -114,6 +115,7 @@ const props = withDefaults(
   },
 )
 
+const thisPage = __('This page')
 const slots = useSlots()
 const own = computed(() => props.state !== 'ready' && !!slots[props.state])
 const home = computed<RouteLocationRaw | null>(() => (props.homeTo !== undefined ? props.homeTo : boot.kind === 'host' ? '/' : null))
@@ -155,7 +157,7 @@ onUnmounted(() => timer && window.clearTimeout(timer))
     </template>
 
     <div v-else-if="state === 'error'" role="alert" class="max-w-[30rem] py-2" data-part="error">
-      <component :is="heading" class="text-md font-semibold text-ink">{{ __('{0} did not load', [label || __('This page')]) }}</component>
+      <component :is="heading" class="text-md font-semibold text-ink">{{ __('{0} did not load', [label || thisPage]) }}</component>
       <p class="mt-1 text-sm text-ink-2">{{ __('The server ran into a problem. Trying again may help.') }}</p>
       <p v-if="detail" class="mt-1 text-sm text-ink-2">{{ detail }}</p>
       <UiButton v-if="onRetry" class="mt-4" variant="secondary" :label="__('Try again')" data-part="retry" @click="retry" />

@@ -15,7 +15,7 @@ import BrandMark from './BrandMark.vue'
 import UserMenu from './UserMenu.vue'
 
 const route = useRoute()
-const pageName = computed(() => (route.meta.title ? __(route.meta.title as string) : orgName()))
+const pageName = computed(() => ((route.meta.title as string) || orgName()))
 const themeLabel = computed(() => (theme.dark ? __('Switch to light') : __('Switch to dark')))
 </script>
 

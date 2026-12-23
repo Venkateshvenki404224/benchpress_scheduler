@@ -31,7 +31,7 @@ const groups = computed<UiMenuGroup[]>(() => [
     items: list.value.map((id) => ({
       key: id,
       testid: 'watch-item-' + id,
-      label: __(VIDEOS[id].title),
+      label: VIDEOS[id].title,
       icon: 'lucide-circle-play',
       onSelect: () => play(id),
     })),
@@ -46,7 +46,7 @@ const groups = computed<UiMenuGroup[]>(() => [
     :size="size"
     icon="lucide-circle-play"
     :label="label || __('Watch how')"
-    :aria-label="__('Watch how: {0}', [__(VIDEOS[list[0]].title)])"
+    :aria-label="__('Watch how: {0}', [VIDEOS[list[0]].title])"
     :data-testid="'watch-' + list[0]"
     @click="play(list[0])"
   />
@@ -55,7 +55,7 @@ const groups = computed<UiMenuGroup[]>(() => [
       <UiButton variant="quiet" :size="size" icon="lucide-circle-play" icon-right="lucide-chevron-down" :label="label || __('Watch how')" data-testid="watch-menu" />
     </template>
   </UiMenu>
-  <UiDialog v-model:open="open" :title="meta ? __(meta.title) : ''" :description="meta ? __(meta.description) : undefined" size="wide" :data-testid="'watch-dialog-' + (current || '')">
+  <UiDialog v-model:open="open" :title="meta ? meta.title : ''" :description="meta?.description" size="wide" :data-testid="'watch-dialog-' + (current || '')">
     <video
       v-if="open && src"
       class="aspect-video w-full rounded-control bg-sunk"

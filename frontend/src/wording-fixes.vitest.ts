@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { reactive } from 'vue'
-import { plural } from '@/i18n'
+import { __, plural } from '@/i18n'
 import { browserZone, canonicalZone, zoneOptions } from '@/lib/zones'
 import { badgeOf, lineOf, plainBadge, plainLine, type Card } from '@/components/host/integrations/state'
 import { blankForm, ownableTeams } from '@/components/host/eventtype/model'
@@ -18,6 +18,18 @@ describe('plural', () => {
     expect(plural(2, '{0} question before booking', '{0} questions before booking')).toBe('2 questions before booking')
     expect(plural(1, '{0} question before booking', '{0} questions before booking')).toBe('1 question before booking')
     expect(plural(3000, '{0} booking', '{0} bookings', '3,000')).toBe('3,000 bookings')
+  })
+  it('shows the translated form, with the count and the other values filled in', () => {
+    window.__messages = { '{0} seat on {1}': '{1}: {0} Platz', '{0} seats on {1}': '{1}: {0} Plätze' }
+    const seats = (n: number, shown?: string) => plural(n, __('{0} seat on {1}'), __('{0} seats on {1}'), shown, ['Mo'])
+    expect(seats(1)).toBe('Mo: 1 Platz')
+    expect(seats(1000, '1.000')).toBe('Mo: 1.000 Plätze')
+    delete window.__messages
+  })
+  it('takes forms that are already translated: it does not look them up again', () => {
+    window.__messages = { '{0} booking': 'Buchung {0}', 'Buchung {0}': 'looked up twice' }
+    expect(plural(1, __('{0} booking'), __('{0} bookings'))).toBe('Buchung 1')
+    delete window.__messages
   })
 })
 

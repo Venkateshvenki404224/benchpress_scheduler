@@ -6,6 +6,8 @@ from unittest import mock
 
 import frappe
 import frappe.client
+from frappe import _
+from frappe.core.doctype.translation.translation import clear_user_translation_cache
 from frappe.tests import IntegrationTestCase
 
 from benchpress_scheduler.api import host as api
@@ -22,6 +24,30 @@ class TestPlural(IntegrationTestCase):
 		self.assertEqual(plural(1, "{0} booking", "{0} bookings"), "1 booking")
 		self.assertEqual(plural(0, "{0} booking", "{0} bookings"), "0 bookings")
 		self.assertEqual(plural(4, "{0} booking", "{0} bookings"), "4 bookings")
+
+	def _translate(self, source: str, value: str) -> None:
+		doc = frappe.get_doc(
+			{"doctype": "Translation", "language": "de", "source_text": source, "translated_text": value}
+		).insert(ignore_permissions=True)
+
+		def remove():
+			frappe.delete_doc(
+				"Translation", doc.name, force=True, ignore_permissions=True, delete_permanently=True
+			)
+			clear_user_translation_cache("de")
+
+		self.addCleanup(remove)
+
+	def test_plural_fills_in_translated_forms_without_looking_them_up_again(self):
+		tag = frappe.generate_hash(length=10)
+		one, many = f"{{0}} seat {tag}", f"{{0}} seats {tag}"
+		self._translate(one, f"{{0}} Platz {tag}")
+		self._translate(many, f"{{0}} Plaetze {tag}")
+		# what a second lookup of the translated form would find
+		self._translate(f"{{0}} Platz {tag}", "looked up twice")
+		with mock.patch.object(frappe.local, "lang", "de"):
+			self.assertEqual(plural(1, _(one), _(many)), f"1 Platz {tag}")
+			self.assertEqual(plural(3, _(one), _(many)), f"3 Plaetze {tag}")
 
 	def test_reminder_relative_text(self):
 		now = datetime(2026, 12, 7, 10, 0)

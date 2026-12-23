@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine.validation import (
 	HOST_PHOTO_PREFIXES,
 	FieldErrors,
@@ -25,8 +26,8 @@ TIME_FORMATS = {"12h": "12 h", "24h": "24 h"}
 
 class SchedulerHost(UniqueFieldErrors, Document):
 	UNIQUE_FIELD_MESSAGES = {
-		"slug": "This slug is already taken.",
-		"user": "This user already has a host profile.",
+		"slug": N_("This slug is already taken."),
+		"user": N_("This user already has a host profile."),
 	}
 
 	def validate(self):

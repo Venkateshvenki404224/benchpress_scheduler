@@ -116,9 +116,9 @@ const meetings = computed(() => groupBySlot(rows.value as never[]).length)
 const totalText = computed(() => {
   const bookings = capped.value
     ? __('{0}+ bookings', [total.value.toLocaleString()])
-    : plural(total.value, '{0} booking', '{0} bookings')
+    : plural(total.value, __('{0} booking'), __('{0} bookings'))
   if (meetings.value === rows.value.length) return bookings
-  const shown = plural(meetings.value, '{0} meeting', '{0} meetings')
+  const shown = plural(meetings.value, __('{0} meeting'), __('{0} meetings'))
   return total.value > rows.value.length ? __('{0} on this page, {1} in all', [shown, bookings]) : __('{0}, {1}', [shown, bookings])
 })
 

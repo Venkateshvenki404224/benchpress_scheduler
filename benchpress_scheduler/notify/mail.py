@@ -189,13 +189,13 @@ def relative_text(start, now, tz_name: str) -> str:
 	minutes = int((start - now).total_seconds() // 60)
 	if minutes < 60:
 		n = max(minutes, 1)
-		return plural(n, "in {0} minute", "in {0} minutes")
+		return plural(n, frappe._("in {0} minute"), frappe._("in {0} minutes"))
 	if minutes < 24 * 60:
 		n = round(minutes / 60)
-		return plural(n, "in about {0} hour", "in about {0} hours")
+		return plural(n, frappe._("in about {0} hour"), frappe._("in about {0} hours"))
 	zone = _tz.zone(tz_name)
 	days = (_tz.utc_to_local(start, zone).date() - _tz.utc_to_local(now, zone).date()).days
-	return "tomorrow" if days <= 1 else plural(days, "in {0} day", "in {0} days")
+	return "tomorrow" if days <= 1 else plural(days, frappe._("in {0} day"), frappe._("in {0} days"))
 
 
 # --------------------------------------------------------------------------- context

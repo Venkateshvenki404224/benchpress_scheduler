@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine.validation import FieldErrors, check_slug, plain, safe_file_url
 from benchpress_scheduler.unique_fields import UniqueFieldErrors
 
@@ -45,7 +46,7 @@ def get_locked_event_hosts(event_types: list) -> list:
 
 
 class SchedulerTeam(UniqueFieldErrors, Document):
-	UNIQUE_FIELD_MESSAGES = {"slug": "This slug is already taken."}
+	UNIQUE_FIELD_MESSAGES = {"slug": N_("This slug is already taken.")}
 
 	def validate(self):
 		self.removed_hosts = self.get_removed_hosts()

@@ -65,7 +65,7 @@ const exact = (r: JobRow) => {
   return Number.isNaN(t) ? r.modified : new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(t)
 }
 // The service in words. A job with no linked account reports only its kind ("calendar"): it reads "Calendar".
-const KIND_PART: Record<string, string> = { calendar: 'Calendar', meeting: 'Meeting' }
+const KIND_PART: Record<string, string> = { calendar: __('Calendar'), meeting: __('Meeting') }
 const providerName = (r: JobRow) => {
   const kind = (r.kind || '').toLowerCase()
   if (kind === 'mail') return r.audience === 'host' ? __('Email to the host') : r.audience === 'invitee' ? __('Email to the invitee') : __('Email')
@@ -73,20 +73,20 @@ const providerName = (r: JobRow) => {
   const p = (r.provider || '').toLowerCase()
   const name = PROVIDER_NAME[p]
   const part = KIND_PART[kind] || PART_LABEL[kind]
-  if (!name) return part ? __(part) : __(PART_LABEL[p] || r.provider || r.kind)
-  if (!part) return __(name)
+  if (!name) return part || PART_LABEL[p] || __(r.provider || r.kind)
+  if (!part) return name
   // Google's meeting product is called Meet, not "Google Meeting".
-  return p === 'google' && kind === 'meeting' ? __('Google Meet') : __('{0} {1}', [__(name), __(part)])
+  return p === 'google' && kind === 'meeting' ? __('Google Meet') : __('{0} {1}', [name, part])
 }
 const EVENT: Record<string, string> = {
-  created: 'Booking created',
-  rescheduled: 'Booking rescheduled',
-  cancelled: 'Booking cancelled',
-  pending: 'Booking requested',
-  reminder: 'Reminder',
-  test: 'Test',
+  created: __('Booking created'),
+  rescheduled: __('Booking rescheduled'),
+  cancelled: __('Booking cancelled'),
+  pending: __('Booking requested'),
+  reminder: __('Reminder'),
+  test: __('Test'),
 }
-const eventOf = (r: JobRow) => (EVENT[r.action] ? __(EVENT[r.action]) : '')
+const eventOf = (r: JobRow) => EVENT[r.action] || ''
 const capital = (t: string) => (t ? t.charAt(0).toLocaleUpperCase() + t.slice(1) : '')
 const reasonOf = (r: JobRow) => capital(r.reason || '') || (r.response_code ? __('Answered {0}', [r.response_code]) : '')
 // The mail queue reference is an internal id; a webhook receiver's body on a delivered row is its own noise.
@@ -103,7 +103,7 @@ const excerptOf = (r: JobRow) => {
   <UiTable :columns="COLUMNS" :rows="rows" row-key="name" :caption="__('Integration activity')" :row-testid="(r: JobRow) => 'job-' + r.name">
     <template #cell-status="{ row }">
       <UiBadge :tone="TONE[row.status] || 'neutral'" :icon="ICON[row.status]" :label="__(row.status)" :data-status="row.status" data-testid="job-status" />
-      <span v-if="row.attempts > 1" class="ms-2 text-sm tabular-nums text-ink-2">{{ plural(row.attempts, '{0} attempt', '{0} attempts') }}</span>
+      <span v-if="row.attempts > 1" class="ms-2 text-sm tabular-nums text-ink-2">{{ plural(row.attempts, __('{0} attempt'), __('{0} attempts')) }}</span>
     </template>
     <template #cell-modified="{ row }"><time class="tabular-nums" :datetime="row.modified" :title="exact(row)">{{ when(row) }}</time></template>
     <template #cell-provider="{ row }">

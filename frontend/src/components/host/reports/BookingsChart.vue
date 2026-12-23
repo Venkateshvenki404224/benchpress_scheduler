@@ -105,7 +105,7 @@ const short = (iso: string) => fmt(iso, { day: 'numeric', month: 'short' })
 const long = (iso: string) =>
   props.grain === 'week' ? __('Week of {0}', [fmt(iso, { day: 'numeric', month: 'short', year: 'numeric' })]) : fmt(iso, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
 const nf = new Intl.NumberFormat()
-const bookingsText = (n: number) => plural(n, '{0} booking', '{0} bookings', nf.format(n))
+const bookingsText = (n: number) => plural(n, __('{0} booking'), __('{0} bookings'), nf.format(n))
 const cancelledText = (n: number) => __('{0} cancelled', [nf.format(n)])
 
 // about one label per 64 px

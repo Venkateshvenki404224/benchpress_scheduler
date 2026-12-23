@@ -127,7 +127,7 @@ const newMenu = computed<UiMenuGroup[]>(() => [
 const turningOff = ref<EventTypeRowData | null>(null)
 const turnOffOpen = ref(false)
 const upcomingLine = (n: number) =>
-  plural(n, 'Its {0} upcoming booking stays: the invitee can still reschedule or cancel it.', 'Its {0} upcoming bookings stay: invitees can still reschedule or cancel them.')
+  plural(n, __('Its {0} upcoming booking stays: the invitee can still reschedule or cancel it.'), __('Its {0} upcoming bookings stay: invitees can still reschedule or cancel them.'))
 function onToggle(r: EventTypeRowData, on: boolean) {
   if (!on && (r.upcoming || 0) > 0) {
     turningOff.value = r
@@ -154,7 +154,7 @@ async function duplicate(r: EventTypeRowData) {
   busy.value = r.name
   try {
     const source = await getDocumentCopy<Record<string, any>>(EVENT_TYPE, r.name)
-    const doc: Record<string, any> = { ...source, doctype: EVENT_TYPE, title: `${String(source.title || r.title).slice(0, 130)} (copy)`, slug: '', is_active: 0, is_demo: 0 }
+    const doc: Record<string, any> = { ...source, doctype: EVENT_TYPE, title: __('{0} (copy)', [String(source.title || r.title).slice(0, 130)]), slug: '', is_active: 0, is_demo: 0 }
     for (const key of NOT_COPIED) delete doc[key]
     const copy = await insertDoc.submit({ doc })
     toast.success(__('{0} is created. It is off until you switch it on.', [copy?.title || r.title]))

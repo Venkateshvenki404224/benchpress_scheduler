@@ -278,7 +278,7 @@ const notSaved = computed(() =>
     ? __('Not saved. Fix the fields marked above.')
     : __('Not saved. {0}', [errorMessage(saveError.value)]),
 )
-const summaryTitle = computed(() => plural(fieldErrorCount.value || 1, 'Not saved: {0} field needs a change', 'Not saved: {0} fields need a change'))
+const summaryTitle = computed(() => plural(fieldErrorCount.value || 1, __('Not saved: {0} field needs a change'), __('Not saved: {0} fields need a change')))
 
 const formatOptions = computed(() => [
   { value: '12 h', label: __('12 hour') },

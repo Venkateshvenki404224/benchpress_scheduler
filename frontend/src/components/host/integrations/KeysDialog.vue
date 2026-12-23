@@ -21,7 +21,7 @@ function onSaved(card: Card) {
   <UiDialog
     :open="open && !!card"
     :title="__('Google keys')"
-    :description="__(KEYS_DIALOG_NOTE)"
+    :description="KEYS_DIALOG_NOTE"
     size="lg"
     :data-testid="card ? 'keys-dialog-' + card.provider : undefined"
     @update:open="(v: boolean) => emit('update:open', v)"

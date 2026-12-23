@@ -24,9 +24,9 @@ ADMIN_ROLES = ("Scheduler Admin", "System Manager")
 
 
 def plural(n: int, one: str, many: str) -> str:
-	"""A count with its noun in the right form, translated: plural(1, "{0} booking", "{0} bookings") is
-	"1 booking". Both forms are whole sentences for the translator; {0} is the count."""
-	return _(one if n == 1 else many).format(n)
+	"""A count with its noun in the right form: plural(1, _("{0} booking"), _("{0} bookings")) is "1 booking".
+	Both forms are whole sentences, translated at the call so that Frappe's extractor reads them; {0} is the count."""
+	return (one if n == 1 else many).format(n)
 
 
 def bad(message: str):

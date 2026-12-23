@@ -8,7 +8,7 @@ from frappe.query_builder import Order
 from frappe.query_builder.functions import Count, Lower
 
 from benchpress_scheduler.api._common import ADMIN_ROLE, HOST_ROLE, invalid, is_admin, is_system_manager, require_role, sched_error
-from benchpress_scheduler.compat import rate_limit
+from benchpress_scheduler.compat import N_, rate_limit
 from benchpress_scheduler.engine import ratelimit
 from benchpress_scheduler.integrations import busy, gmail, google, state, store, webhooks
 from benchpress_scheduler.integrations.base import ProviderError, redact_text
@@ -45,7 +45,7 @@ def _calendar_rows(conn: dict | None) -> list[dict]:
 	]
 
 
-GOOGLE_NOTE = "Not yet tested with a real Google account."
+GOOGLE_NOTE = N_("Not yet tested with a real Google account.")
 
 
 def google_card(scope: str = "host", user: str | None = None) -> dict:
@@ -64,9 +64,9 @@ def google_card(scope: str = "host", user: str | None = None) -> dict:
 			"state": "not_connected" if configured else "not_configured",
 			"account_label": "",
 			"verified_at": None,
-			"reason": "Client saved. Each host connects their own calendar." if configured else "",
+			"reason": frappe._("Client saved. Each host connects their own calendar.") if configured else "",
 			"redirect_uris": google.redirect_uris() if staff else [],
-			"notes": GOOGLE_NOTE,
+			"notes": frappe._(GOOGLE_NOTE),
 			"client_id": (frappe.db.get_single_value("Google Settings", "client_id") or "").strip() if configured and staff else "",
 			"sign_in_keys": bool(sign_in),
 			"sign_in_client_id": (frappe.db.get_value(google.SOCIAL_LOGIN_KEY, sign_in, "client_id") or "").strip() if sign_in and staff else "",
@@ -83,7 +83,7 @@ def google_card(scope: str = "host", user: str | None = None) -> dict:
 		"verified_at": _iso(st["verified_at"]),
 		"reason": st["reason"],
 		"redirect_uris": [],
-		"notes": GOOGLE_NOTE,
+		"notes": frappe._(GOOGLE_NOTE),
 		"calendars": calendars,
 	}
 
@@ -175,10 +175,10 @@ def _check_webhook_url(url: str) -> None:
 	try:
 		webhooks.check_target(url)
 	except ProviderError as e:
-		invalid(e.message or frappe._("This address is not allowed."), ["url"])
+		invalid(frappe._(e.message) if e.message else frappe._("This address is not allowed."), ["url"])
 
 
-JITSI_NOTE = "Needs no account. Each booking gets its own meeting room."
+JITSI_NOTE = N_("Needs no account. Each booking gets its own meeting room.")
 
 
 def jitsi_card() -> dict:
@@ -192,7 +192,7 @@ def jitsi_card() -> dict:
 		"verified_at": None,
 		"reason": "",
 		"redirect_uris": [],
-		"notes": JITSI_NOTE,
+		"notes": frappe._(JITSI_NOTE),
 	}
 
 

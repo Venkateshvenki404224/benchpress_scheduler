@@ -143,7 +143,7 @@ function workspaceBadge(c: Card) {
 }
 function workspaceLine(c: Card) {
   if (c.provider === 'webhooks') return webhookLine()
-  if (keyed(c) && staff.value && c.state === 'not_configured' && c.sign_in_client_id) return __(STAFF_SIGN_IN_KEYS_LINE)
+  if (keyed(c) && staff.value && c.state === 'not_configured' && c.sign_in_client_id) return STAFF_SIGN_IN_KEYS_LINE
   if (keyed(c) && (!staff.value || c.state === 'not_connected')) return plainLine(c)
   return undefined
 }

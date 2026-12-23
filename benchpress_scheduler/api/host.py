@@ -14,6 +14,7 @@ from frappe.query_builder.functions import Count
 
 from benchpress_scheduler.api import booking_reads as reads
 from benchpress_scheduler.api._common import email_ready, invalid, is_admin, require_role, sched_error
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine import booking as engine
 from benchpress_scheduler.engine import history
 from benchpress_scheduler.engine import slots as slots_engine
@@ -680,7 +681,7 @@ def list_teams():
 
 # Words of docs/assignment-rules/44-ux.md §3 (assignment rules plan §4, engine/assign.py). The frontend keeps the
 # same words as its fallback. No admin is named in any of them.
-RULE_TEXT = (
+RULE_TEXT = N_(
 	"Who gets the meeting: assignment rules are checked first, highest priority first. A rule fits by event type, "
 	"the day of the meeting and the invitee's answer, and picks one of its own hosts who is free at that time. "
 	"If no rule fits, the event type picks from its own rotating hosts: Round robin takes turns in list order, "
@@ -689,10 +690,10 @@ RULE_TEXT = (
 # RULE_TEXTS: words of 53-design-review §2 (ux ruling, replaces 44-ux §3). The Team tab's order note already says the
 # turn order, so each line adds only the one new fact (DR1-02).
 RULE_TEXTS = {
-	"Round Robin": "A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host.",
-	"Load Balancing": "Upcoming meetings are counted across all of a host's event types.",
+	"Round Robin": N_("A host who is busy at the time the invitee picks is skipped, and the turn goes to the next free host."),
+	"Load Balancing": N_("Upcoming meetings are counted across all of a host's event types."),
 }
-RULES_TEXT = "Assignment rules are checked first. A rule can send the booking to other hosts by the invitee's answer or the day."
+RULES_TEXT = N_("Assignment rules are checked first. A rule can send the booking to other hosts by the invitee's answer or the day.")
 RR_COUNTED = ("Pending", "Confirmed", "Completed", "No-show")
 
 
@@ -745,7 +746,12 @@ def get_team_counts(name: str, days: int = 30):
 	labels = _host_display_names(members)
 	rows = [{"host": h, "display_name": labels.get(h, ""), "confirmed": counts[h]} for h in members]
 	rows.sort(key=lambda r: (r["display_name"] or "", r["host"]))
-	return {"rule_text": RULE_TEXT, "rule_texts": dict(RULE_TEXTS), "rules_text": RULES_TEXT, "rows": rows}
+	return {
+		"rule_text": frappe._(RULE_TEXT),
+		"rule_texts": {method: frappe._(text) for method, text in RULE_TEXTS.items()},
+		"rules_text": frappe._(RULES_TEXT),
+		"rows": rows,
+	}
 
 
 # -- admin-first setup state (plan §3.1; T-06 contract, T-18 computes it) --------------------------------

@@ -24,6 +24,7 @@ import secrets
 import frappe
 from frappe.utils import get_url
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.engine import history
 from benchpress_scheduler.engine.validation import get_json_field, utcnow
 from benchpress_scheduler.integrations import signing, ssrf
@@ -48,7 +49,7 @@ def check_target(url: str) -> ssrf.CheckedTarget:
 	target = ssrf.check_url(url)
 	if target.scheme == "http":
 		if not ssrf.local_allowed() or any(ssrf.ip_allowed(a, False) for a in target.addresses):
-			raise ssrf.BlockedURL("Use an https address. http is accepted only for a local receiver on a test site.")
+			raise ssrf.BlockedURL(N_("Use an https address. http is accepted only for a local receiver on a test site."))
 	return target
 
 
@@ -264,7 +265,7 @@ def send_test(webhook_name: str) -> dict:
 	delivery_id = "evt_" + frappe.generate_hash(length=20)
 	now = utcnow()
 	body = encode(test_payload(delivery_id, now))
-	code, text, status, reason = 0, "", "Sent", ""
+	code, text, status, reason, shown = 0, "", "Sent", "", None
 	try:
 		response = post(hook.url, hook.get_password("secret", raise_exception=False) or "", body, TEST_EVENT, delivery_id)
 		code, text = response.status_code, excerpt(response)
@@ -272,8 +273,9 @@ def send_test(webhook_name: str) -> dict:
 			status, reason = "Failed", f"Receiver answered {code}."
 	except ProviderError as e:
 		status, reason, text = "Failed", f"{e.code}: {e.message}", e.message
+		shown = frappe._(e.message)  # the log keeps the English text
 	_log_test(hook.name, delivery_id, status, reason, code, text, now)
-	return {"status_code": code, "excerpt": text}
+	return {"status_code": code, "excerpt": text if shown is None else shown}
 
 
 def _log_test(webhook_name, delivery_id, status, reason, code, text, now) -> None:

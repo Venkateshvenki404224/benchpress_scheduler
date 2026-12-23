@@ -136,7 +136,7 @@ const BEFORE = [
   { value: 60, label: __('1 hour before') },
   { value: 30, label: __('30 minutes before') },
 ]
-const beforeOptions = (current: number) => (BEFORE.some((b) => b.value === current) ? BEFORE : [...BEFORE, { value: current, label: plural(current, '{0} minute before', '{0} minutes before') }])
+const beforeOptions = (current: number) => (BEFORE.some((b) => b.value === current) ? BEFORE : [...BEFORE, { value: current, label: plural(current, __('{0} minute before'), __('{0} minutes before')) }])
 const WHO = [
   { value: 'Invitee', label: __('Invitee') },
   { value: 'Host', label: __('Host') },

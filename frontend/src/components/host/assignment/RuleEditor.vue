@@ -159,7 +159,7 @@ const teamAskText = computed(() => {
   const a = teamAsk.value
   if (!a) return ''
   const titles = a.dropped.map(titleOf)
-  return plural(titles.length, '{0} is unticked.', '{0} are unticked.', typesText(titles))
+  return plural(titles.length, __('{0} is unticked.'), __('{0} are unticked.'), typesText(titles))
 })
 
 // -- event types: the team's round robin types; "Several teams" lists them under each team's name --
@@ -363,17 +363,17 @@ watch(() => form.value.hosts.map((h) => h.host).join(','), () => drop(isHostKey)
 watch(() => form.value.priority, () => drop((k) => k === 'priority'))
 
 const LABELS: Record<string, string> = {
-  title: 'Rule name',
-  event_types: 'Event types',
-  question_key: "Invitee's answer",
-  answer_values: 'Answer is',
-  days: 'Days',
-  rule: 'How the host is picked',
-  hosts: 'Hosts',
-  priority: 'Priority',
+  title: __('Rule name'),
+  event_types: __('Event types'),
+  question_key: __("Invitee's answer"),
+  answer_values: __('Answer is'),
+  days: __('Days'),
+  rule: __('How the host is picked'),
+  hosts: __('Hosts'),
+  priority: __('Priority'),
 }
 const baseKey = (k: string) => (k.startsWith('hosts.') ? 'hosts' : k)
-const labelOf = (k: string) => __(LABELS[baseKey(k)] || 'Rule name')
+const labelOf = (k: string) => LABELS[baseKey(k)] || __('Rule name')
 const fieldId = (k: string) => 'rf-field-' + baseKey(k)
 
 const FOCUS: Record<string, string> = {
@@ -593,7 +593,7 @@ const ERR = 'flex items-start gap-1.5 text-sm font-medium text-danger'
       </template>
 
       <p v-if="staleTitles.length" class="mt-3 text-sm text-ink-2" data-testid="rf-stale-note">
-        {{ plural(staleTitles.length, '{0} is no longer round robin. Untick it, then save.', '{0} are no longer round robin. Untick them, then save.', typesText(staleTitles)) }}
+        {{ plural(staleTitles.length, __('{0} is no longer round robin. Untick it, then save.'), __('{0} are no longer round robin. Untick them, then save.'), typesText(staleTitles)) }}
       </p>
 
       <UiForm :summary="false" autocomplete="off" class="mt-2 border-t border-line pt-3" data-testid="rf-form" @submit="save" @invalid="save">
@@ -707,7 +707,7 @@ const ERR = 'flex items-start gap-1.5 text-sm font-medium text-danger'
                 id="rf-field-question_key"
                 :model-value="form.question_key"
                 :options="questionOptions"
-                :label="__('Invitee\'s answer')"
+                :label="LABELS.question_key"
                 :help="questionHelp"
                 :disabled="questionDisabled || saving"
                 :error="errors.question_key"

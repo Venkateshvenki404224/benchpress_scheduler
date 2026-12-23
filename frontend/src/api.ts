@@ -11,6 +11,8 @@
 // Reads use GET, writes POST (JSON body). X-Frappe-CSRF-Token is sent only when window.csrf_token exists (a Guest
 // has none). Nothing here sets allow_guest or skips CSRF; the server decides what a Guest may call.
 
+import { __ } from '@/i18n'
+
 const PREFIX = '/api/method/benchpress_scheduler.api.'
 
 export class ApiError extends Error {
@@ -24,7 +26,7 @@ export class ApiError extends Error {
 
   constructor(status: number, body: any) {
     const messages = serverMessages(body)
-    super(messages[0] || `Request failed (${status})`)
+    super(messages[0] || __('Request failed ({0})', [status]))
     this.name = 'ApiError'
     this.status = status
     this.code = body?.sched_error?.code || null

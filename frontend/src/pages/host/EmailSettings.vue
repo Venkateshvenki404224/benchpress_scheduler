@@ -84,37 +84,37 @@ const ACCOUNT = 'Email Account'
 const PROVIDERS: Provider[] = [
   {
     value: 'google',
-    label: 'Google Workspace or Gmail',
+    label: __('Google Workspace or Gmail'),
     server: 'smtp.gmail.com',
     port: 587,
     security: 'starttls',
-    help: 'Use an app password, not the account password. It needs 2-Step Verification on the account.',
+    help: __('Use an app password, not the account password. It needs 2-Step Verification on the account.'),
     link: 'https://support.google.com/accounts/answer/185833',
-    linkLabel: 'How to create an app password',
+    linkLabel: __('How to create an app password'),
   },
   {
     value: 'microsoft',
-    label: 'Microsoft 365 or Outlook',
+    label: __('Microsoft 365 or Outlook'),
     server: 'smtp.office365.com',
     port: 587,
     security: 'starttls',
-    help: 'SMTP sign-in (SMTP AUTH) must be turned on for this mailbox in Microsoft 365.',
+    help: __('SMTP sign-in (SMTP AUTH) must be turned on for this mailbox in Microsoft 365.'),
     link: 'https://learn.microsoft.com/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission',
-    linkLabel: 'How to turn on SMTP sign-in',
+    linkLabel: __('How to turn on SMTP sign-in'),
   },
   {
     value: 'ses',
-    label: 'Amazon SES',
+    label: __('Amazon SES'),
     server: 'email-smtp.us-east-1.amazonaws.com',
     port: 587,
     security: 'starttls',
-    help: 'Use your SES region in the server name, and the SMTP user name and password from the SES console.',
+    help: __('Use your SES region in the server name, and the SMTP user name and password from the SES console.'),
     link: 'https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html',
-    linkLabel: 'How to get SES SMTP credentials',
+    linkLabel: __('How to get SES SMTP credentials'),
   },
-  { value: 'other', label: 'Another mail server', server: '', port: 587, security: 'starttls' },
+  { value: 'other', label: __('Another mail server'), server: '', port: 587, security: 'starttls' },
 ]
-const providerOptions = PROVIDERS.map((option) => ({ value: option.value, label: __(option.label) }))
+const providerOptions = PROVIDERS.map((option) => ({ value: option.value, label: option.label }))
 const securityOptions = [
   { value: 'starttls', label: __('STARTTLS (usually port 587)') },
   { value: 'ssl', label: __('SSL/TLS (usually port 465)') },
@@ -436,8 +436,8 @@ const waitingLine = computed(() => {
   const outgoing = data.value
   if (!outgoing) return ''
   const parts: string[] = []
-  if (outgoing.mail_waiting) parts.push(plural(outgoing.mail_waiting, '{0} email is waiting and goes out once email works.', '{0} emails are waiting and go out once email works.'))
-  if (outgoing.mail_failed_7d) parts.push(plural(outgoing.mail_failed_7d, '{0} booking email failed in the last 7 days.', '{0} booking emails failed in the last 7 days.'))
+  if (outgoing.mail_waiting) parts.push(plural(outgoing.mail_waiting, __('{0} email is waiting and goes out once email works.'), __('{0} emails are waiting and go out once email works.')))
+  if (outgoing.mail_failed_7d) parts.push(plural(outgoing.mail_failed_7d, __('{0} booking email failed in the last 7 days.'), __('{0} booking emails failed in the last 7 days.')))
   return parts.join(' ')
 })
 const passwordHelp = computed(() =>
@@ -509,8 +509,8 @@ const passwordHelp = computed(() =>
                   @update:model-value="pickProvider"
                 />
                 <p v-if="current.help" class="text-sm text-ink-2" data-testid="email-provider-help">
-                  {{ __(current.help) }}
-                  <UiLink v-if="current.link" :href="current.link" external>{{ __(current.linkLabel || '') }}</UiLink>
+                  {{ current.help }}
+                  <UiLink v-if="current.link" :href="current.link" external>{{ current.linkLabel }}</UiLink>
                 </p>
               </div>
               <div class="grid gap-5 sm:grid-cols-[minmax(0,1fr)_8rem]">

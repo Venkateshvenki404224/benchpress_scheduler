@@ -4,15 +4,9 @@
 // template string in a .vue file, a __() nested in another, which Frappe reads as its context).
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
-import { parse } from 'vue/compiler-sfc'
 import swatches from '../../benchpress_scheduler/design/swatches.json'
 import POT from '../../benchpress_scheduler/locale/main.pot?raw'
-
-const SOURCES = import.meta.glob(
-  ['./**/*.{vue,ts}', '!./**/*.vitest.ts', '!./**/*.test.ts', '!./**/*.spec.ts', '!./**/__tests__/**', '!./**/*.d.ts',
-    '!./test-setup.ts'],
-  { query: '?raw', import: 'default', eager: true },
-) as Record<string, string>
+import { type Block, codeBlocks, parseBlock, SOURCES, unwrap } from './__tests__/guard-sources'
 
 const REGENERATE = 'Run in the frappe-bench folder: bench generate-pot-file --app benchpress_scheduler'
 
@@ -64,9 +58,6 @@ interface Read {
   bare: Problem[]
 }
 
-const unwrap = (n: ts.Expression): ts.Expression =>
-  ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) || ts.isSatisfiesExpression(n) ? unwrap(n.expression) : n
-
 /** The literal texts an expression can give: a literal, literals joined by +, or either side of ?:, || and ??. */
 function literals(node: ts.Expression): string[] {
   const n = unwrap(node)
@@ -92,11 +83,9 @@ function isMarked(node: ts.Expression): boolean {
   return isCall(n, '__') && !!n.arguments[0] && literals(n.arguments[0]).length > 0
 }
 
-function readScript(code: string, firstLine: number, table: boolean, out: Read, isExpression = false) {
-  const parsed = (text: string) => ts.createSourceFile('x.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-  // A template expression such as `{ a: __('x') }` is a block unless it is in brackets; `a(); b()` is not one expression.
-  let sf = parsed(isExpression ? `(${code})` : code)
-  if (isExpression && (sf as unknown as { parseDiagnostics: unknown[] }).parseDiagnostics.length) sf = parsed(code)
+function readScript(block: Block, table: boolean, out: Read) {
+  const sf = parseBlock(block)
+  const firstLine = block.line
   const lineOf = (n: ts.Node) => firstLine + sf.getLineAndCharacterOfPosition(n.getStart(sf)).line
   const visit = (n: ts.Node) => {
     if (isCall(n, '__') && n.arguments[0]) {
@@ -130,28 +119,8 @@ function readScript(code: string, firstLine: number, table: boolean, out: Read, 
 function read(file: string, source: string): Read {
   const out: Read = { marked: [], built: [], plural: [], bare: [] }
   const table = TABLES.includes(file)
-  if (!file.endsWith('.vue')) {
-    readScript(source, 1, table, out)
-    return out
-  }
-  const { descriptor, errors } = parse(source, { filename: file })
-  if (errors.length) throw new Error(`${file}: ${errors[0].message}`)
-  for (const block of [descriptor.script, descriptor.scriptSetup]) {
-    if (block) readScript(block.content, block.loc.start.line, table, out)
-  }
-  const expression = (exp: any) => {
-    if (exp?.content && !exp.isStatic) readScript(exp.content, exp.loc.start.line, false, out, true)
-  }
-  const walk = (node: any) => {
-    if (node.type === 5) expression(node.content) // {{ }}
-    for (const prop of node.props ?? []) {
-      if (prop.type !== 7) continue // only bound attributes and directives hold code
-      expression(prop.exp)
-      expression(prop.arg)
-    }
-    for (const child of node.children ?? []) walk(child)
-  }
-  if (descriptor.template?.ast) walk(descriptor.template.ast)
+  // label tables live in scripts, never in a template expression
+  for (const block of codeBlocks(file, source)) readScript(block, table && !block.isExpression, out)
   return out
 }
 
@@ -166,10 +135,7 @@ function missing(file: string, found: Found[], keys: Set<string>): string[] {
     .map((f) => at(file, f.line, f.text) + (f.context ? ` (context ${JSON.stringify(f.context)})` : ''))
 }
 
-const FILES = Object.entries(SOURCES).map(([path, source]) => {
-  const file = path.replace(/^\.\//, '')
-  return { file, ...read(file, source) }
-})
+const FILES = Object.entries(SOURCES).map(([file, source]) => ({ file, ...read(file, source) }))
 const problems = (kind: 'built' | 'plural' | 'bare') => FILES.flatMap((f) => f[kind].map((p) => at(f.file, p.line, p.text)))
 
 describe('the guard reads what it should', () => {
@@ -253,7 +219,7 @@ describe('every text of the app can be translated', () => {
   })
 
   it('every colour of swatches.json has a marked name', () => {
-    const marked = read('x.vue', SOURCES['./components/ui/UiColorField.vue']).marked.map((m) => m.text)
+    const marked = read('x.vue', SOURCES['components/ui/UiColorField.vue']).marked.map((m) => m.text)
     const labels = Object.values(swatches).flat().map((s) => (s as { label?: string }).label).filter(Boolean)
     expect(labels.length).toBeGreaterThan(5)
     expect(labels.filter((l) => !marked.includes(l!))).toEqual([])

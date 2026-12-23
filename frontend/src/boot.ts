@@ -103,7 +103,7 @@ const empty: SchedBoot = {
   demo_allowed: false,
 }
 
-const raw = (window.sched_boot || {}) as Partial<SchedBoot>
+const raw = ((typeof window !== 'undefined' && window.sched_boot) || {}) as Partial<SchedBoot>
 export const boot: SchedBoot = {
   ...empty,
   ...raw,

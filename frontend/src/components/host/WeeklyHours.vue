@@ -8,7 +8,7 @@
 // Kit only: UiSwitch, UiSelect, UiButton, UiPopover, UiCheckbox.
 import { computed, ref } from 'vue'
 import { UiButton, UiCheckbox, UiPopover, UiSelect, UiSwitch } from '@/components/ui'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 
 export interface HourRange {
   day: string
@@ -26,8 +26,8 @@ const days = computed(() => {
 })
 
 const pad = (n: number) => String(n).padStart(2, '0')
-// Times are written by Intl in the viewer's locale; the host's own 12 or 24 hour choice wins.
-const timeFmt = computed(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: !!props.hour12, timeZone: 'UTC' }))
+// Times are written by Intl in the page's locale (pageLocale()); the host's own 12 or 24 hour choice wins.
+const timeFmt = computed(() => new Intl.DateTimeFormat(pageLocale(), { hour: 'numeric', minute: '2-digit', hour12: !!props.hour12, timeZone: 'UTC' }))
 function label(t: string): string {
   const [h, m] = t.split(':').map(Number)
   return timeFmt.value.format(new Date(Date.UTC(2000, 0, 1, h || 0, m || 0)))

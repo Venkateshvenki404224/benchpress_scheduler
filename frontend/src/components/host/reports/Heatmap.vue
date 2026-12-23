@@ -10,7 +10,7 @@
 // columns and hours the rows, so the whole week reads without sideways scrolling. The panel's own width decides,
 // not the viewport, so a narrow panel on a wide screen turns too.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import { hour12 } from '@/lib/when'
 import UiTable from '@/components/ui/UiTable.vue'
 
@@ -20,11 +20,11 @@ const RAMP = ['', 'bg-ramp-1', 'bg-ramp-2', 'bg-ramp-3', 'bg-ramp-4', 'bg-ramp-5
 
 const DAYS = computed(() => {
   const base = new Date(Date.UTC(2024, 0, 1)) // a Monday
-  return [0, 1, 2, 3, 4, 5, 6].map((i) => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' }).format(new Date(base.getTime() + i * 864e5)))
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => new Intl.DateTimeFormat(pageLocale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(base.getTime() + i * 864e5)))
 })
 const DAYS_LONG = computed(() => {
   const base = new Date(Date.UTC(2024, 0, 1))
-  return [0, 1, 2, 3, 4, 5, 6].map((i) => new Intl.DateTimeFormat(undefined, { weekday: 'long', timeZone: 'UTC' }).format(new Date(base.getTime() + i * 864e5)))
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => new Intl.DateTimeFormat(pageLocale(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(base.getTime() + i * 864e5)))
 })
 const max = computed(() => Math.max(1, ...props.grid.flat()))
 const range = computed(() => {
@@ -34,7 +34,7 @@ const range = computed(() => {
   return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
 })
 const label = (h: number) => (hour12() ? `${h % 12 || 12}${h < 12 ? 'a' : 'p'}` : String(h).padStart(2, '0'))
-const nf = new Intl.NumberFormat()
+const nf = new Intl.NumberFormat(pageLocale())
 const bookingsText = (n: number) => plural(n, __('{0} booking'), __('{0} bookings'), nf.format(n))
 
 /** The ramp step of a count: 1 to 5, the busiest cell always on step 5; 0 for an empty cell. */

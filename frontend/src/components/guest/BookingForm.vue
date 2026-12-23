@@ -11,7 +11,7 @@
 import { computed, defineAsyncComponent, nextTick, onMounted, ref, watch } from 'vue'
 import { UiButton, UiCheckbox, UiForm, UiInput, UiLink, UiRadioGroup, UiTextarea } from '@/components/ui'
 import { boot } from '@/boot'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import type { BookingStore } from '@/stores/booking'
 import { zoneText } from '@/stores/booking'
 import { safeUrl } from './guestKit'
@@ -44,7 +44,7 @@ const pending = computed(() => !!s.event?.requires_confirmation)
 const whenDay = computed(() => {
   if (!s.start) return ''
   try {
-    return new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: s.tz }).format(new Date(s.start))
+    return new Intl.DateTimeFormat(pageLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: s.tz }).format(new Date(s.start))
   } catch {
     return ''
   }

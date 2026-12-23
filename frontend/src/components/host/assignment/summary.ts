@@ -1,7 +1,7 @@
 // One-line summaries of an assignment rule for the Settings list (docs/assignment-rules/44-ux.md §0.2). The server
 // sends the parts (question label and type, answer values, weekday names, host and event type names); the words are
 // built here so they follow the reader's language (Intl list and weekday formats) and go through __().
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 
 /** Stored method values (Scheduler Assignment Rule.rule, Scheduler Event Type.assignment_method). */
 export type AssignMethod = 'Round Robin' | 'Load Balancing'
@@ -15,11 +15,11 @@ export function methodLabel(value: string | null | undefined): string {
 }
 
 /** A weekday name from Intl: 0 = Monday. 1 Jan 2024 was a Monday (UTC). */
-export function weekdayName(index: number, width: 'short' | 'long' = 'short', locale?: string): string {
+export function weekdayName(index: number, width: 'short' | 'long' = 'short', locale = pageLocale()): string {
   return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + index)))
 }
 
-function orList(values: string[], locale?: string): string {
+function orList(values: string[], locale = pageLocale()): string {
   try {
     return new Intl.ListFormat(locale, { type: 'disjunction' }).format(values)
   } catch {
@@ -75,7 +75,7 @@ export function eventTypesText(titles: string[]): string {
   return __('{0} and {1} more', [list[0], list.length - 1])
 }
 
-function andList(values: string[], locale?: string): string {
+function andList(values: string[], locale = pageLocale()): string {
   try {
     return new Intl.ListFormat(locale, { type: 'conjunction' }).format(values)
   } catch {

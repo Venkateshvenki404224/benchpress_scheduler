@@ -15,7 +15,7 @@
 // T6: Reschedule (a click), a day, a time, Confirm new time: 3 decisions, nothing typed.
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { api, ApiError } from '@/api'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { boot } from '@/boot'
 import { canonicalZone } from '@/lib/zones'
 import { pageTitleFor } from '@/stores/branding'
@@ -160,12 +160,12 @@ const noTimes = computed(() => months[month.value] === 'ok' && !availableDays.va
 const monthName = computed(() => {
   if (!MONTH_RE.test(month.value)) return ''
   try {
-    return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month.value + '-15T12:00:00Z'))
+    return new Intl.DateTimeFormat(pageLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month.value + '-15T12:00:00Z'))
   } catch {
     return month.value
   }
 })
-const label = (iso: string) => formatTime(iso, tz.value, hour12.value)
+const label = (iso: string) => formatTime(iso, tz.value, hour12.value, pageLocale())
 const inWindow = (m: string) => MONTH_RE.test(m) && (!win.first || m >= win.first) && (!win.last || m <= win.last)
 
 async function loadMonth(m: string, force = false) {
@@ -347,7 +347,7 @@ async function cancelBooking(reason: string) {
 // "Thursday 17 December 2026, 9:00 to 9:30 am, Asia/Kolkata (GMT+5:30)": the same form as the confirmation.
 function whenText(startIso: string, endIso: string): string {
   try {
-    const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: tz.value }).format(new Date(startIso))
+    const day = new Intl.DateTimeFormat(pageLocale(), { dateStyle: 'full', timeZone: tz.value }).format(new Date(startIso))
     return `${day}, ${__('{0} to {1}', [label(startIso), label(endIso)])}, ${zoneText(tz.value, startIso)}`
   } catch {
     return startIso

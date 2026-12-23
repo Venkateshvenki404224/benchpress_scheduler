@@ -9,7 +9,7 @@
 // centring), so its text lines up with the card's content edge.
 // The manage token is only ever placed in a link hash (/book/r#<token>), never in a path, a query or storage.
 import { computed } from 'vue'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { UiButton, UiLink } from '@/components/ui'
 import { downloadIcs, formatTime, googleCalendarUrl, outlookCalendarUrl } from '@/guest/lib'
 import { zoneText, type PublicBooking } from '@/stores/booking'
@@ -39,8 +39,8 @@ const cancelled = computed(() => props.booking.status === 'Cancelled')
 const when = computed(() => {
   const b = props.booking
   try {
-    const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: props.tz }).format(new Date(b.start))
-    const range = __('{0} to {1}', [formatTime(b.start, props.tz, props.hour12), formatTime(b.end, props.tz, props.hour12)])
+    const day = new Intl.DateTimeFormat(pageLocale(), { dateStyle: 'full', timeZone: props.tz }).format(new Date(b.start))
+    const range = __('{0} to {1}', [formatTime(b.start, props.tz, props.hour12, pageLocale()), formatTime(b.end, props.tz, props.hour12, pageLocale())])
     return `${day}, ${range}, ${zoneText(props.tz, b.start)}`
   } catch {
     return b.start

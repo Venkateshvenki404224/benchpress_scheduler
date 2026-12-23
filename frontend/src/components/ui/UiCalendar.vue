@@ -33,7 +33,7 @@ import {
   CalendarPrev,
   CalendarRoot,
 } from 'reka-ui'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { CalendarDate, DateFormatter, getLocalTimeZone, parseDate, today } from '@internationalized/date'
 import type { DateValue } from '@internationalized/date'
 import type { UiSize } from './types'
@@ -63,7 +63,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'update:modelValue': [string | null]; 'update:month': [string] }>()
 
-const loc = computed(() => props.locale || (typeof navigator !== 'undefined' && navigator.language) || 'en-GB')
+const loc = computed(() => props.locale || pageLocale() || (typeof navigator !== 'undefined' && navigator.language) || 'en-GB')
 const tz = computed(() => props.timeZone || getLocalTimeZone())
 const touch = computed(() => props.size === 'touch' || props.size === 'lg')
 

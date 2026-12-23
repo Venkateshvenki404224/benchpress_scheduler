@@ -8,7 +8,7 @@
 // Kit only: UiPopover, UiCalendar, UiSwitch, UiSelect, UiButton.
 import { computed, ref } from 'vue'
 import { UiButton, UiCalendar, UiPopover, UiSelect, UiSwitch } from '@/components/ui'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 
 export interface DateOverride {
   date: string
@@ -29,7 +29,7 @@ const start = ref('09:00')
 const end = ref('13:00')
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const timeFmt = computed(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: !!props.hour12, timeZone: 'UTC' }))
+const timeFmt = computed(() => new Intl.DateTimeFormat(pageLocale(), { hour: 'numeric', minute: '2-digit', hour12: !!props.hour12, timeZone: 'UTC' }))
 function tl(t: string): string {
   const [h, m] = t.split(':').map(Number)
   return timeFmt.value.format(new Date(Date.UTC(2000, 0, 1, h || 0, m || 0)))
@@ -50,7 +50,7 @@ function optsFor(cur?: string) {
 }
 function fmt(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
-  return new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
+  return new Intl.DateTimeFormat(pageLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)))
 }
 const sorted = computed(() => props.modelValue.map((o, i) => ({ ...o, i })).sort((a, b) => a.date.localeCompare(b.date)))
 const label = (o: DateOverride) => (o.date_to && o.date_to !== o.date ? __('{0} to {1}', [fmt(o.date), fmt(o.date_to)]) : fmt(o.date))

@@ -2,7 +2,7 @@
 // "How invitees see it" (44-ux-spec.md section 6.2): the event type as the booking page will show it, updated as the
 // host types. A picture, not a control: the times and the button are drawn, hidden from screen readers, and in the
 // workspace colour as on the booking page (the tenant colour marks the selected time and the one primary button).
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import { computed } from 'vue'
 import { session } from '@/stores/session'
 import { kindLabel, type EventTypeForm } from './model'
@@ -26,7 +26,7 @@ const times = computed(() => {
     [9, 0],
     [9, 30],
     [10, 0],
-  ].map(([h, m]) => new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: h12 }).format(new Date(Date.UTC(2030, 0, 1, h, m))))
+  ].map(([h, m]) => new Intl.DateTimeFormat(pageLocale(), { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: h12 }).format(new Date(Date.UTC(2030, 0, 1, h, m))))
 })
 </script>
 

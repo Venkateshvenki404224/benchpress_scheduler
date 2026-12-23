@@ -18,7 +18,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import StateMessage from '@/components/common/StateMessage.vue'
 import BrandForm, { isHex, modeTokens, type BrandData } from '@/components/host/BrandForm.vue'
 import { UiButton, UiCollapsible, UiDataState, UiForm, UiToggleGroup, failureState } from '@/components/ui'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { ApiError } from '@/api'
 import { brandVars, DEFAULT_BRANDING, initialsOf, logoOf, markOf } from '@/design/brand.js'
 import { errorMessage } from '@/lib/errors'
@@ -163,8 +163,8 @@ const previewLogo = computed(() => logoOf(form.value, mode.value === 'dark'))
 const previewMark = computed(() => markOf(form.value))
 
 // A sample fortnight of the booking calendar: Monday first, two closed weekends, the 9th picked. Day and time words
-// come from Intl in the viewer's language.
-const locale = typeof navigator !== 'undefined' ? navigator.language : undefined
+// come from Intl in the page's language, on an English page in the viewer's.
+const locale = pageLocale() || (typeof navigator !== 'undefined' ? navigator.language : undefined)
 const weekdays = computed(() => {
   const f = new Intl.DateTimeFormat(locale, { weekday: 'narrow' })
   return Array.from({ length: 7 }, (_, i) => ({ key: i, text: f.format(new Date(2024, 0, 1 + i)) }))

@@ -17,7 +17,7 @@ import BreakdownTable, { type BreakdownRow } from '@/components/host/reports/Bre
 import Heatmap from '@/components/host/reports/Heatmap.vue'
 import { UiButton, UiDataState, UiPanel, UiSelect, UiSkeleton, UiTabs, UiVisuallyHidden, stateOf, toast, type UiTab } from '@/components/ui'
 import { api } from '@/api'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 
 interface Kpi {
@@ -131,8 +131,13 @@ const emptyAction = computed(() => {
 
 // -- figures --------------------------------------------------------------------------------------------------
 
-const nf = new Intl.NumberFormat()
-const pct = (v: number) => (v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0) + '%'
+const nf = new Intl.NumberFormat(pageLocale())
+function percent(fraction: number, digits = 0): string {
+  const locale = pageLocale()
+  if (!locale) return (fraction * 100).toFixed(digits) + '%'
+  return new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(fraction)
+}
+const pct = (v: number) => percent(v, v > 0 && v < 0.1 ? 1 : 0)
 type Trend = 'up' | 'down' | 'flat' | 'new'
 interface Figure {
   key: string
@@ -157,7 +162,7 @@ function delta(cur: number, prev: number, higherIsBetter: boolean, rate = false)
   }
   if (cur === prev) return { text: __('No change vs previous'), trend: 'flat', good: null }
   if (!prev) return { text: __('New'), trend: 'new', good: null }
-  const p = Math.abs(Math.round(((cur - prev) / prev) * 100)) + '%'
+  const p = percent(Math.abs(Math.round(((cur - prev) / prev) * 100)) / 100)
   return { text: cur > prev ? __('Up {0} vs previous', [p]) : __('Down {0} vs previous', [p]), trend: cur > prev ? 'up' : 'down', good: cur > prev === higherIsBetter }
 }
 const figures = computed<Figure[]>(() => {
@@ -236,7 +241,7 @@ const byEvent = computed<BreakdownRow[]>(() => (report.value?.by_event_type || [
 const byHost = computed<BreakdownRow[]>(() => (report.value?.by_host || []).map((r) => ({ key: r.host, label: r.display_name, ...r })))
 
 const dayFmt = (iso: string, year = false) =>
-  new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).format(new Date(iso + 'T12:00:00Z'))
+  new Intl.DateTimeFormat(pageLocale(), { timeZone: 'UTC', day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).format(new Date(iso + 'T12:00:00Z'))
 const rangeText = computed(() => {
   const p = report.value?.period
   return p ? __('{0} to {1}', [dayFmt(p.from), dayFmt(p.to, true)]) : ''

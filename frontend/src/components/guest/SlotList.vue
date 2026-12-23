@@ -8,7 +8,7 @@
 //     <template #zone><ZonePicker ... /></template>
 //   </SlotList>
 import { computed, ref } from 'vue'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import { UiButton } from '@/components/ui'
 import type { Slot } from '@/guest/lib'
 
@@ -28,11 +28,11 @@ const props = withDefaults(
 const emit = defineEmits<{ pick: [string] }>()
 
 const heading = ref<HTMLElement | null>(null)
-// "Thursday 17 December": the day as Intl writes it in the viewer's locale (the date is already in the chosen zone).
+// "Thursday 17 December": the day as Intl writes it in the page's locale (the date is already in the chosen zone).
 const dayLabel = computed(() => {
   if (!props.date) return ''
   try {
-    return new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+    return new Intl.DateTimeFormat(pageLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
       .format(new Date(props.date + 'T12:00:00Z'))
       .replace(/,/g, '')
   } catch {

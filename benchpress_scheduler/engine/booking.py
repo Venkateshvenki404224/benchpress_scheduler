@@ -53,7 +53,7 @@ LOCK_WAIT_SECONDS = 5
 DEFAULT_PENDING_HOURS = 48
 _KEY_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 _EVENT_REF = re.compile(r"^(?:h/([a-z0-9-]{1,80})/([a-z0-9-]{1,80})|t/([a-z0-9-]{1,80})/([a-z0-9-]{1,80}))$")
-_ANSWER_MAX = 1000
+ANSWER_MAX = 1000
 
 
 @dataclass
@@ -155,7 +155,7 @@ def clean_answers(ev, answers) -> dict:
 			if picked and opts and len(value) != len(picked):
 				bad.append(f"answers.{key}")
 		else:
-			text = plain(raw, _ANSWER_MAX, q.label or key, multiline=qtype == "long text") if raw not in (None, "") else ""
+			text = plain(raw, ANSWER_MAX, q.label or key, multiline=qtype == "long text") if raw not in (None, "") else ""
 			if qtype in ("dropdown", "radio") and text and opts and text not in opts:
 				bad.append(f"answers.{key}")
 				text = ""

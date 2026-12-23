@@ -2,8 +2,9 @@
 
 Run: bench --site scheduler.localhost run-tests --app benchpress_scheduler --module benchpress_scheduler.tests.test_default_accent
 
-- `lang` (the site language) is in the page context and in `window.sched_boot` of /scheduler and /book (plan 40 §3.6).
-- The not-allowed page answers 403, takes its colours from notify/tokens.py, uses no Nunito, carries the site
+- `lang` is in the page context and in `window.sched_boot` (plan 40 §3.6): the person's own on /scheduler, the site
+  language on /book.
+- The not-allowed page answers 403, takes its colours from notify/tokens.py, uses no Nunito, carries the person's
   language and the words of ux spec §6.16, and links only to /login (back to /scheduler).
 - The default colours come from design/brand-defaults.json (plan 40 D-18). An untouched Branding record moves to them
   through the `default_accent_untouched` patch and through setup/install.py `_run()` (fresh install); a record
@@ -78,23 +79,28 @@ def _render(path):
 	return response.status_code, response.get_data(as_text=True)
 
 
-def _boot(html):
-	m = re.search(r'window\["sched_boot"\]\s*=\s*(\{.*?\});\s*\n', html)
-	assert m, "no sched_boot in the page"
+def _boot(html, key="sched_boot"):
+	m = re.search(rf'window\["{key}"\]\s*=\s*(\{{.*?\}});\s*\n', html)
+	assert m, f"no {key} in the page"
 	return json.loads(m.group(1))
 
 
-class _SiteLanguage:
-	def set_lang(self, value):
+class _Languages:
+	def set_site_lang(self, value):
 		"""The site language for one test. Rendering a page may commit, so the System Settings row is not changed:
-		`site_lang` is replaced in both shells (test_site_lang_reads_system_settings checks the real read)."""
+		`site_lang` is replaced (test_site_lang_reads_system_settings checks the real read)."""
 		for target in ("benchpress_scheduler.www.scheduler.site_lang", "benchpress_scheduler.www.book.site_lang"):
 			patcher = mock.patch(target, return_value=value)
 			patcher.start()
 			self.addCleanup(patcher.stop)
 
+	def set_own_lang(self, value):
+		"""The person's language, as a request would set it (frappe.set_user does not)."""
+		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
+		frappe.local.lang = value
 
-class TestShellLanguage(_SiteLanguage, IntegrationTestCase):
+
+class TestShellLanguage(_Languages, IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -126,10 +132,20 @@ class TestShellLanguage(_SiteLanguage, IntegrationTestCase):
 			with mock.patch.object(frappe, "get_system_settings", return_value=bad):
 				self.assertEqual(site_lang(), "en", bad)
 
+	def test_session_lang_is_the_persons_own_and_falls_back_to_en(self):
+		from benchpress_scheduler.www.scheduler import session_lang
+
+		self.set_own_lang("de")
+		self.assertEqual(session_lang(), "de")
+		for bad in (None, "", '"><script>', "x" * 20):
+			self.set_own_lang(bad)
+			self.assertEqual(session_lang(), "en", bad)
+
 	def test_scheduler_context_and_boot_carry_lang(self):
 		from benchpress_scheduler.www import scheduler as page
 
-		self.set_lang("ar")
+		self.set_site_lang("fr")
+		self.set_own_lang("ar")
 		frappe.set_user(HOST)
 		_request("/scheduler")
 		ctx = page.get_context(frappe._dict())
@@ -140,7 +156,8 @@ class TestShellLanguage(_SiteLanguage, IntegrationTestCase):
 	def test_book_context_and_boot_carry_lang_for_a_guest(self):
 		from benchpress_scheduler.www import book as page
 
-		self.set_lang("fr")
+		self.set_site_lang("fr")
+		self.set_own_lang("ar")
 		frappe.set_user("Guest")
 		_request("/book")
 		ctx = page.get_context(frappe._dict())
@@ -149,7 +166,8 @@ class TestShellLanguage(_SiteLanguage, IntegrationTestCase):
 		self.assertNotIn("csrf_token", ctx.boot)  # unchanged for a guest
 
 	def test_rendered_shells_set_html_lang_and_the_boot_key(self):
-		self.set_lang("de")
+		self.set_site_lang("fr")
+		self.set_own_lang("de")
 		frappe.set_user(HOST)
 		status, html = _render("/scheduler")
 		self.assertEqual(status, 200)
@@ -158,12 +176,13 @@ class TestShellLanguage(_SiteLanguage, IntegrationTestCase):
 		frappe.set_user("Guest")
 		status, html = _render("/book")
 		self.assertEqual(status, 200)
-		self.assertIn('<html lang="de">', html)
-		self.assertEqual(_boot(html)["lang"], "de")
+		self.assertIn('<html lang="fr">', html)
+		self.assertEqual(_boot(html)["lang"], "fr")
 
 	# ------------------------------------------------------------------ the not-allowed page (S-17)
 	def test_not_allowed_page(self):
-		self.set_lang("de")
+		self.set_site_lang("fr")
+		self.set_own_lang("de")
 		frappe.set_user(NOROLE)
 		status, html = _render("/scheduler")
 		self.assertEqual(status, 403)

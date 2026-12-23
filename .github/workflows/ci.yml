@@ -245,6 +245,20 @@ jobs:
         env:
           CI: "Yes"
 
+      # Only new or removed text fails: dates, versions and line numbers are ignored. Not on 16.0.0, whose
+      # extractor reads differently.
+      - name: Translation template is up to date
+        if: matrix.frappe == 'version-16'
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench generate-pot-file --app benchpress_scheduler
+          git -C apps/benchpress_scheduler add -N benchpress_scheduler/locale
+          git -C apps/benchpress_scheduler diff --exit-code -I'^#' -I'^"POT-Creation-Date' -I'^"PO-Revision-Date' \
+            -I'^"Generated-By' -I'^"Project-Id-Version' -- benchpress_scheduler/locale/main.pot || {
+            echo "::error::benchpress_scheduler/locale/main.pot is out of date. In your bench, run 'bench generate-pot-file --app benchpress_scheduler' and commit the file."
+            exit 1
+          }
+
       - name: Import every module
         working-directory: /home/runner/frappe-bench/sites
         run: ../env/bin/python "$GITHUB_WORKSPACE/benchpress_scheduler/.github/helper/import_modules.py" test_site

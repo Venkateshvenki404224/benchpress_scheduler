@@ -11,7 +11,6 @@
 // list height capped at the available height); the frame grows only for a popup still placed below the content.
 // Checked on every /book/e/ twin, inline and capped at 480 px (T-33, qa/shots/ui-redesign/t33/).
 // Offline: a banner keeps the visitor informed; the page below stays usable.
-// <html lang> and dir follow the boot key `lang` (T-24 sends it; until then boot.ts falls back to 'en').
 import ProductCredit from '@/components/common/ProductCredit.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { boot } from '@/boot'
@@ -20,7 +19,6 @@ import { logoUrl, markUrl, orgName, theme, toggleTheme } from '@/stores/branding
 import { connection } from '@/stores/ui'
 import { postToParent } from '@/lib/parent'
 import { UiButton, UiLink } from '@/components/ui'
-import { dirOf } from '@/components/ui/UiProvider.vue'
 import { openPopups, popupsBottom } from '@/components/ui/popups'
 import { safeUrl, useIsEmbed, useNoindex } from './guestKit'
 
@@ -29,11 +27,6 @@ const props = withDefaults(defineProps<{ noindex?: boolean; wide?: boolean }>(),
 const embed = useIsEmbed()
 // The embed is never for search engines; secret event types, confirmation and manage pages pass noindex.
 useNoindex(() => embed || props.noindex)
-
-// The page language: what the server says (boot.lang), never a guess.
-const lang = boot.lang || 'en'
-document.documentElement.lang = lang
-document.documentElement.dir = dirOf(lang)
 
 const root = ref<HTMLElement | null>(null)
 const main = ref<HTMLElement | null>(null)

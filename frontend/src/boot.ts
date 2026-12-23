@@ -64,7 +64,8 @@ export interface SchedBoot {
   demo_mode: boolean
   demo_allowed: boolean
   site_name?: string
-  /** The site language (System Settings `language`), e.g. 'en' or 'ar'. Both shells; additive key, T-24
+  /** The page language, e.g. 'en' or 'ar': the person's own when signed in on the host pages, else the site's.
+   *  Both shells; additive key, T-24
    *  (41-api-changes.md item 4). UiProvider uses it for Reka's locale and reading direction; '' or missing = 'en'. */
   lang?: string
   // guest shell only

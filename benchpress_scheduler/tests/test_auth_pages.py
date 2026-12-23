@@ -116,6 +116,20 @@ class TestAuthPages(IntegrationTestCase):
 		for key in ("logo", "primary_color", "organisation_name"):
 			self.assertIn(key, boot["branding"])
 
+	def test_a_guest_reads_the_site_language_and_a_signed_in_person_their_own(self):
+		with (
+			mock.patch("benchpress_scheduler.www.scheduler.site_lang", return_value="de"),
+			mock.patch.object(frappe.local, "lang", "fr"),
+			mock.patch.object(auth_pages, "get_messages", side_effect=lambda lang: {"Save": lang}),
+		):
+			for person, want in (("Guest", "de"), (HOST, "fr")):
+				frappe.set_user(person)
+				ctx = frappe._dict()
+				auth_pages.apply(ctx, "update-password", {})
+				self.assertEqual(ctx.lang, want, person)
+				self.assertEqual(ctx.boot["sched_boot"]["lang"], want, person)
+				self.assertEqual(ctx.boot["__messages"], {"Save": want}, person)
+
 	def test_login_redirects_a_signed_in_user_as_frappe_does(self):
 		from benchpress_scheduler.www import login
 

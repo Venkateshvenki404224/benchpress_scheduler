@@ -38,4 +38,25 @@ describe('__', () => {
     expect(__('Save')).toBe('Enregistrer')
     expect(__('Hi {0}, {1}', ['a', 2])).toBe('Hi a, 2')
   })
+  it('prefers the entry of the context, and falls back to the plain entry', () => {
+    vi.stubGlobal('window', { __messages: { Book: 'Buch', 'Book:verb': 'Buchen' } })
+    expect(__('Book', null, 'verb')).toBe('Buchen')
+    expect(__('Book', [], 'noun')).toBe('Buch')
+    expect(__('Book')).toBe('Buch')
+    expect(__('Cancel', null, 'verb')).toBe('Cancel')
+  })
+  it('shows the text itself when a translation is empty', () => {
+    vi.stubGlobal('window', { __messages: { Save: '', Book: 'Buch', 'Book:verb': '' } })
+    expect(__('Save')).toBe('Save')
+    expect(__('Book', null, 'verb')).toBe('Buch')
+  })
+  it('fills the placeholders of the translated text, in its own order', () => {
+    vi.stubGlobal('window', { __messages: { '{0} with {1}': '{1}: {0}', 'Hi {0}:greeting': 'Salut {0}' } })
+    expect(__('{0} with {1}', ['Call', 'Ada'])).toBe('Ada: Call')
+    expect(__('Hi {0}', ['Ada'], 'greeting')).toBe('Salut Ada')
+  })
+  it('never reads a key inherited from Object', () => {
+    vi.stubGlobal('window', { __messages: {} })
+    expect(__('constructor')).toBe('constructor')
+  })
 })

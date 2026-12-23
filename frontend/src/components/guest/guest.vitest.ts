@@ -153,18 +153,7 @@ describe('shell', () => {
     const e = await shell(true)
     expect(e.find('[data-testid=guest-theme-toggle]').exists()).toBe(false)
   })
-  it('<html lang> and dir follow boot.lang', async () => {
-    const { boot } = await import('@/boot')
-    const before = boot.lang
-    boot.lang = 'ar'
-    await shell(false)
-    expect(document.documentElement.lang).toBe('ar')
-    expect(document.documentElement.dir).toBe('rtl')
-    boot.lang = before
-    await shell(false)
-    expect(document.documentElement.lang).toBe(before || 'en')
-    expect(document.documentElement.dir).toBe('ltr')
-  })
+  // <html lang> and dir are set once for every shell by main.ts: see src/main.vitest.ts.
 })
 
 describe('embed height (31 section 2.5.5): max(root bottom, lowest open popup bottom)', () => {

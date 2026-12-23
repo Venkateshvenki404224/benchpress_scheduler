@@ -6,7 +6,9 @@ No network: the Gmail profile comes from tests/fixtures/google/gmail_profile.jso
 The live OAuth SMTP send is UNVERIFIED (L3, docs/INTEGRATIONS.md). Fixtures reuse the t19.* users of test_int_mail.
 """
 
+import ast
 import email
+import inspect
 import json
 from unittest import mock
 from pathlib import Path
@@ -14,7 +16,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import frappe
 import responses
+from frappe.tests import UnitTestCase
 
+from benchpress_scheduler import i18n
 from benchpress_scheduler.api import integrations as api
 from benchpress_scheduler.integrations import gmail, google
 from benchpress_scheduler.notify import mail
@@ -23,6 +27,11 @@ from benchpress_scheduler.tests import test_int_mail as base
 FIXTURES = Path(__file__).parent / "fixtures" / "google"
 H1, H2 = base.H1, base.H2
 LINE = "Booking emails go out from the workspace address. Replies come to you."
+NO_ACCOUNT = "No outgoing email account is set up."
+SENDS_FROM = "Sends from {0}"
+DIFFERS = "{0} is connected, but it differs from your login address."
+OTHER = "t19.other@example.com"
+EMAIL_READY = "benchpress_scheduler.api._common.email_ready"  # the site's own accounts must not decide a test
 
 
 def profile(address=None):
@@ -107,6 +116,82 @@ class TestMailState(GmailCase):
 				fn()
 		for fn in (api.get_mail_state, api.begin_gmail_connect, api.finish_gmail_connect, api.disconnect_mail):
 			self.assertNotIn(fn, frappe.guest_methods)
+
+
+class TestMailLines(GmailCase):
+	def translate(self) -> dict:
+		"""A made-up catalogue where `frappe._` looks texts up, until the test ends; nothing is written to the site."""
+		words = {source: f"bps-{n} {source}" for n, source in enumerate((LINE, NO_ACCOUNT, SENDS_FROM, DIFFERS, "Google is not configured yet.", "Google has not finished connecting yet."))}
+		patcher = mock.patch("frappe.translate.get_all_translations", return_value=words)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		return words
+
+	def line(self, ready=True) -> str:
+		with mock.patch(EMAIL_READY, return_value=ready):
+			return api.get_mail_state()["line"]
+
+	def english(self):
+		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
+		frappe.local.lang = "en"
+
+	def test_workspace_and_no_account_lines(self):
+		self.as_user(H1)
+		self.english()
+		self.assertEqual((self.line(), self.line(ready=False)), (LINE, NO_ACCOUNT))
+		words = self.translate()
+		self.assertEqual((self.line(), self.line(ready=False)), (words[LINE], words[NO_ACCOUNT]))
+
+	def test_host_mailbox_line(self):
+		self.default_account(H1)
+		self.as_user(H1)
+		self.english()
+		self.assertEqual(self.line(), f"Sends from {H1}")
+		words = self.translate()
+		self.assertEqual(self.line(), words[SENDS_FROM].format(H1))
+
+	def test_other_address_line(self):
+		self.connect(address=OTHER)
+		self.english()
+		self.assertEqual(self.line(), f"{OTHER} is connected, but it differs from your login address. {LINE}")
+		words = self.translate()
+		self.assertEqual(self.line(), f"{words[DIFFERS].format(OTHER)} {words[LINE]}")
+
+	def assert_translated_error(self, call, code: str, source: str):
+		words = self.translate()
+		with self.assertRaises(frappe.ValidationError) as caught:
+			call()
+		self.assertEqual(str(caught.exception), words[source])
+		self.assertEqual(frappe.local.response["sched_error"]["code"], code)
+
+	def test_not_configured_error_is_translated(self):
+		self.as_user(H1)
+		self.assert_translated_error(api.begin_gmail_connect, "NOT_CONFIGURED", "Google is not configured yet.")
+
+	def test_invalid_error_is_translated(self):
+		self.as_user(H1)
+		self.set_client()
+		api.begin_gmail_connect()
+		self.assert_translated_error(api.finish_gmail_connect, "INVALID", "Google has not finished connecting yet.")
+
+
+class TestGmailErrorTexts(UnitTestCase):
+	def test_every_message_is_marked_and_in_the_translation_template(self):
+		i18n.get_pot_keys.cache_clear()
+		self.addCleanup(i18n.get_pot_keys.cache_clear)
+		calls = [
+			node
+			for node in ast.walk(ast.parse(inspect.getsource(gmail)))
+			if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "GmailError"
+		]
+		self.assertTrue(calls)
+		for call in calls:
+			with self.subTest(line=call.lineno):
+				marked = call.args[1] if len(call.args) == 2 else None
+				self.assertTrue(isinstance(marked, ast.Call) and getattr(marked.func, "id", None) == "N_", "message is not inside N_()")
+				text = marked.args[0]
+				self.assertTrue(isinstance(text, ast.Constant) and isinstance(text.value, str), "N_() needs a literal text")
+				self.assertIn(text.value, i18n.get_pot_keys())
 
 
 class TestBegin(GmailCase):

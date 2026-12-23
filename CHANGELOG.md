@@ -18,7 +18,9 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
   language file or a Translation record on your site now reaches the screen. Signed-in pages use the person's own
   language; booking and sign-in pages use the site's. No language ships with the app yet.
 - **Menus, settings, tours, videos, page titles, plurals and more server messages can now be translated (part of
-  #27).** English reads as before. Emails, Gmail messages and stored log text are still to come.
+  #27).** English reads as before. Emails and stored log text are still to come.
+- **The Gmail connection's status line and error messages can now be translated (part of #27).** English reads as
+  before.
 - **Dates, times, weekday and month names, lists and numbers in the app and on booking pages follow the page language
   (part of #27).** Your browser's own format is used when it is in that language. Years are
   Gregorian and digits are 0 to 9 in every language. English pages are unchanged. The hours of the Busiest times chart,

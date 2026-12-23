@@ -17,20 +17,23 @@ Variables holding a secret or token carry ``token`` in the name (rule 8.1-13).
 from __future__ import annotations
 
 import frappe
+from frappe import _
 from frappe.utils import validate_email_address
 
+from benchpress_scheduler.compat import N_
 from benchpress_scheduler.integrations import google, state
 from benchpress_scheduler.integrations.base import ProviderError, http_request, log_error_redacted
 
 CONNECTED_APP = google.CONNECTED_APP
 SUCCESS_URI = "/scheduler/integrations?gmail=1"
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
-LINE_DEFAULT = "Booking emails go out from the workspace address. Replies come to you."
-LINE_NONE = "No outgoing email account is set up."
+LINE_DEFAULT = N_("Booking emails go out from the workspace address. Replies come to you.")
+LINE_NONE = N_("No outgoing email account is set up.")
 
 
 class GmailError(Exception):
-	"""``code`` is NOT_CONFIGURED or INVALID; ``message`` is safe to show."""
+	"""``code`` is NOT_CONFIGURED or INVALID; ``message`` is safe to show: an English text marked with ``N_``, translated by
+	the API."""
 
 	def __init__(self, code: str, message: str):
 		super().__init__(message)
@@ -41,7 +44,7 @@ class GmailError(Exception):
 def connected_app():
 	"""The Connected App, created from Google Settings when missing. NOT_CONFIGURED without a Google client."""
 	if not state.google_client_configured():
-		raise GmailError("NOT_CONFIGURED", "Google is not configured yet.")
+		raise GmailError("NOT_CONFIGURED", N_("Google is not configured yet."))
 	name = frappe.db.get_value(CONNECTED_APP, {"provider_name": google.CONNECTED_APP_PROVIDER_NAME}, "name")
 	if not name:
 		google.save_connected_app(google.CONNECTED_APP_NAME, google.get_client())
@@ -69,16 +72,17 @@ def mail_state(user: str) -> dict:
 	if host_email:
 		match = frappe.db.get_value("Email Account", {"email_id": host_email, "enable_outgoing": 1}, "email_id")
 		if match:
-			return {"state": "host_mailbox", "address": match, "line": f"Sends from {match}"}
+			return {"state": "host_mailbox", "address": match, "line": _("Sends from {0}").format(match)}
 	own = _own_account(user)
 	if own and own.enable_outgoing:
-		line = f"{own.email_id} is connected, but it differs from your login address. {LINE_DEFAULT}"
+		connected = _("{0} is connected, but it differs from your login address.").format(own.email_id)
+		line = f"{connected} {_(LINE_DEFAULT)}"
 		return {"state": "default_account", "address": own.email_id, "line": line}
 	from benchpress_scheduler.api._common import email_ready  # same answer as the dashboard warning (a muted site invents a dummy account)
 
 	if email_ready():
-		return {"state": "default_account", "address": "", "line": LINE_DEFAULT}
-	return {"state": "no_account", "address": "", "line": LINE_NONE}
+		return {"state": "default_account", "address": "", "line": _(LINE_DEFAULT)}
+	return {"state": "no_account", "address": "", "line": _(LINE_NONE)}
 
 
 def begin(user: str) -> str:
@@ -92,15 +96,15 @@ def get_profile_address(token_cache) -> str:
 	try:
 		response = http_request("GET", PROFILE_URL, headers=token_cache.get_auth_header(), timeout=(3, 10), max_retries=0, raise_for_status=False)
 	except ProviderError:
-		raise GmailError("INVALID", "Could not reach Gmail. Try again.") from None
+		raise GmailError("INVALID", N_("Could not reach Gmail. Try again.")) from None
 	if response.status_code != 200:
-		raise GmailError("INVALID", "Gmail did not accept the connection. Connect again.")
+		raise GmailError("INVALID", N_("Gmail did not accept the connection. Connect again."))
 	try:
 		address = str(response.json().get("emailAddress") or "").strip().lower()
 	except (ValueError, AttributeError):
 		address = ""
 	if not address or len(address) > 140 or not validate_email_address(address):
-		raise GmailError("INVALID", "Gmail did not return a valid address.")
+		raise GmailError("INVALID", N_("Gmail did not return a valid address."))
 	return address
 
 
@@ -109,7 +113,7 @@ def finish(user: str) -> dict:
 	app = connected_app()
 	token_cache = app.get_active_token(user)
 	if not token_cache or not token_cache.get_password("access_token", raise_exception=False):
-		raise GmailError("INVALID", "Google has not finished connecting yet.")
+		raise GmailError("INVALID", N_("Google has not finished connecting yet."))
 	address = get_profile_address(token_cache)
 
 	existing = _own_account(user)
@@ -119,7 +123,7 @@ def finish(user: str) -> dict:
 	if not existing:
 		taken = frappe.db.get_value("Email Account", {"email_id": address}, "name")
 		if taken:
-			raise GmailError("INVALID", "That address is already used by another email account on this site.")
+			raise GmailError("INVALID", N_("That address is already used by another email account on this site."))
 		doc = frappe.new_doc("Email Account")
 		doc.email_account_name = f"Benchpress Gmail {address}"
 		doc.email_id = address
@@ -138,7 +142,7 @@ def finish(user: str) -> dict:
 			doc.insert()
 		except Exception as e:  # SMTP login check against Gmail (UNVERIFIED L3)
 			log_error_redacted("Gmail account creation failed", e)
-			raise GmailError("INVALID", "Gmail refused the connection for sending. Connect again.") from e
+			raise GmailError("INVALID", N_("Gmail refused the connection for sending. Connect again.")) from e
 	frappe.local.outgoing_email_account = {}
 	return mail_state(user)
 

@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Benchpress Scheduler VERSION\n"
 "Report-Msgid-Bugs-To: dev@benchpress.cloud\n"
-"POT-Creation-Date: 2026-12-23 16:34+0553\n"
-"PO-Revision-Date: 2026-12-23 16:34+0553\n"
+"POT-Creation-Date: 2026-12-23 19:04+0553\n"
+"PO-Revision-Date: 2026-12-23 19:04+0553\n"
 "Last-Translator: dev@benchpress.cloud\n"
 "Language-Team: dev@benchpress.cloud\n"
 "MIME-Version: 1.0\n"
@@ -605,7 +605,7 @@ msgstr ""
 #: frontend/src/pages/host/Bookings.vue:298
 #: frontend/src/pages/host/Bookings.vue:324
 #: frontend/src/pages/host/Dashboard.vue:502
-#: frontend/src/pages/host/Reports.vue:309
+#: frontend/src/pages/host/Reports.vue:314
 msgid "All event types"
 msgstr ""
 
@@ -615,7 +615,7 @@ msgstr ""
 
 #: frontend/src/pages/host/Bookings.vue:301
 #: frontend/src/pages/host/Bookings.vue:327
-#: frontend/src/pages/host/Reports.vue:306
+#: frontend/src/pages/host/Reports.vue:311
 msgid "All hosts"
 msgstr ""
 
@@ -631,7 +631,7 @@ msgstr ""
 msgid "All team members attend"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:303
+#: frontend/src/pages/host/Reports.vue:308
 msgid "All teams"
 msgstr ""
 
@@ -1067,6 +1067,10 @@ msgstr ""
 msgid "Booking email"
 msgstr ""
 
+#: benchpress_scheduler/integrations/gmail.py:30
+msgid "Booking emails go out from the workspace address. Replies come to you."
+msgstr ""
+
 #: frontend/src/components/host/integrations/MailLine.vue:27
 msgid "Booking emails go out from the workspace's email account again. To send from Gmail later, you sign in with Google again."
 msgstr ""
@@ -1160,13 +1164,13 @@ msgstr ""
 #: frontend/src/components/host/BookingTable.vue:58
 #: frontend/src/components/host/BookingTable.vue:120
 #: frontend/src/components/host/TeamCounts.vue:58
-#: frontend/src/components/host/reports/BookingsChart.vue:151
+#: frontend/src/components/host/reports/BookingsChart.vue:152
 #: frontend/src/components/host/reports/BreakdownTable.vue:28
 #: frontend/src/components/ui/UiDataState.vue:11
 #: frontend/src/components/ui/UiTable.vue:10 frontend/src/lib/nav.ts:23
 #: frontend/src/lib/videos.ts:24 frontend/src/pages/host/Bookings.vue:266
 #: frontend/src/pages/host/Bookings.vue:337
-#: frontend/src/pages/host/Reports.vue:171 frontend/src/router.host.ts:41
+#: frontend/src/pages/host/Reports.vue:176 frontend/src/router.host.ts:41
 msgid "Bookings"
 msgstr ""
 
@@ -1188,8 +1192,8 @@ msgstr ""
 msgid "Bookings of {0} and {1} other event types"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:379
-#: frontend/src/pages/host/Reports.vue:380
+#: frontend/src/pages/host/Reports.vue:384
+#: frontend/src/pages/host/Reports.vue:385
 msgid "Bookings over time"
 msgstr ""
 
@@ -1197,12 +1201,12 @@ msgstr ""
 msgid "Bookings over time, the busiest hours, and who and what gets booked. Export any view as a CSV file."
 msgstr ""
 
-#: frontend/src/components/host/reports/BookingsChart.vue:146
+#: frontend/src/components/host/reports/BookingsChart.vue:147
 #, python-brace-format
 msgid "Bookings over time: {0} in total, {1} cancelled. Use the arrow keys to read each bar."
 msgstr ""
 
-#: frontend/src/components/host/reports/BookingsChart.vue:148
+#: frontend/src/components/host/reports/BookingsChart.vue:149
 msgid "Bookings per day"
 msgstr ""
 
@@ -1210,7 +1214,7 @@ msgstr ""
 msgid "Bookings per hour"
 msgstr ""
 
-#: frontend/src/components/host/reports/BookingsChart.vue:148
+#: frontend/src/components/host/reports/BookingsChart.vue:149
 msgid "Bookings per week"
 msgstr ""
 
@@ -1294,7 +1298,7 @@ msgstr ""
 msgid "Bulk role assignment is limited to 500 users at a time."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:391
+#: frontend/src/pages/host/Reports.vue:396
 msgid "Busiest times"
 msgstr ""
 
@@ -1317,11 +1321,11 @@ msgstr ""
 msgid "Buttons, the selected day and time, and links. We adjust its shade so text stays readable in light and dark mode."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:395
+#: frontend/src/pages/host/Reports.vue:400
 msgid "By event type"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:400
+#: frontend/src/pages/host/Reports.vue:405
 msgid "By host"
 msgstr ""
 
@@ -1439,11 +1443,11 @@ msgstr ""
 #. Option for the 'Status' (Select) field in DocType 'Scheduler Booking'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_booking/scheduler_booking.json:44
 #: frontend/src/components/host/BookingDrawer.vue:81
-#: frontend/src/components/host/reports/BookingsChart.vue:152
-#: frontend/src/components/host/reports/BookingsChart.vue:165
+#: frontend/src/components/host/reports/BookingsChart.vue:153
+#: frontend/src/components/host/reports/BookingsChart.vue:166
 #: frontend/src/components/host/reports/BreakdownTable.vue:30
 #: frontend/src/pages/host/Bookings.vue:80
-#: frontend/src/pages/host/Reports.vue:181
+#: frontend/src/pages/host/Reports.vue:186
 msgid "Cancelled"
 msgstr ""
 
@@ -2035,6 +2039,10 @@ msgstr ""
 msgid "Could not load the health checks."
 msgstr ""
 
+#: benchpress_scheduler/integrations/gmail.py:99
+msgid "Could not reach Gmail. Try again."
+msgstr ""
+
 #: frontend/src/pages/host/EmailSettings.vue:269
 msgid "Could not reach the mail server. Check the server, port and security."
 msgstr ""
@@ -2206,7 +2214,7 @@ msgstr ""
 msgid "Date overrides"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:290
+#: frontend/src/pages/host/Reports.vue:295
 #, python-brace-format
 msgid "Dates are in {0}. Changes compare with {1}."
 msgstr ""
@@ -2215,7 +2223,7 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule_day/scheduler_assignment_rule_day.json:19
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_schedule/scheduler_schedule.py:141
 #: frontend/src/components/host/DateOverrides.vue:131
-#: frontend/src/components/host/reports/BookingsChart.vue:150
+#: frontend/src/components/host/reports/BookingsChart.vue:151
 #: frontend/src/components/host/reports/Heatmap.vue:70
 msgid "Day"
 msgstr ""
@@ -2277,7 +2285,7 @@ msgstr ""
 msgid "Declined"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:195
+#: frontend/src/pages/host/Reports.vue:200
 msgid "Declined or expired"
 msgstr ""
 
@@ -2505,8 +2513,8 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:153
-#: frontend/src/pages/host/Reports.vue:161
+#: frontend/src/pages/host/Reports.vue:158
+#: frontend/src/pages/host/Reports.vue:166
 #, python-brace-format
 msgid "Down {0} vs previous"
 msgstr ""
@@ -3094,8 +3102,8 @@ msgstr ""
 #: frontend/src/pages/host/EventTypeEditor.vue:490
 #: frontend/src/pages/host/EventTypeEditor.vue:505
 #: frontend/src/pages/host/EventTypeEditor.vue:514
-#: frontend/src/pages/host/Reports.vue:309
-#: frontend/src/pages/host/Reports.vue:396 frontend/src/router.host.ts:36
+#: frontend/src/pages/host/Reports.vue:314
+#: frontend/src/pages/host/Reports.vue:401 frontend/src/router.host.ts:36
 msgid "Event type"
 msgstr ""
 
@@ -3187,11 +3195,11 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:317
+#: frontend/src/pages/host/Reports.vue:322
 msgid "Export CSV"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:315
+#: frontend/src/pages/host/Reports.vue:320
 msgid "Exporting"
 msgstr ""
 
@@ -3347,7 +3355,7 @@ msgstr ""
 #: frontend/src/components/ui/UiSelect.vue:10
 #: frontend/src/pages/host/Bookings.vue:303
 #: frontend/src/pages/host/Bookings.vue:328
-#: frontend/src/pages/host/Reports.vue:299
+#: frontend/src/pages/host/Reports.vue:304
 msgid "From"
 msgstr ""
 
@@ -3405,6 +3413,18 @@ msgstr ""
 msgid "Gmail"
 msgstr ""
 
+#: benchpress_scheduler/integrations/gmail.py:101
+msgid "Gmail did not accept the connection. Connect again."
+msgstr ""
+
+#: benchpress_scheduler/integrations/gmail.py:107
+msgid "Gmail did not return a valid address."
+msgstr ""
+
+#: benchpress_scheduler/integrations/gmail.py:145
+msgid "Gmail refused the connection for sending. Connect again."
+msgstr ""
+
 #: frontend/src/components/common/NoticeCard.vue:19
 #: frontend/src/components/ui/UiDataState.vue:169
 #: frontend/src/pages/host/AssignmentRules.vue:355
@@ -3455,8 +3475,16 @@ msgstr ""
 msgid "Google connects per host."
 msgstr ""
 
+#: benchpress_scheduler/integrations/gmail.py:116
+msgid "Google has not finished connecting yet."
+msgstr ""
+
 #: frontend/src/components/ui/UiLink.vue:8
 msgid "Google help"
+msgstr ""
+
+#: benchpress_scheduler/integrations/gmail.py:47
+msgid "Google is not configured yet."
 msgstr ""
 
 #: frontend/src/components/host/integrations/MailLine.vue:63
@@ -3599,8 +3627,8 @@ msgstr ""
 #: frontend/src/components/host/eventtype/DetailsTab.vue:142
 #: frontend/src/pages/host/Bookings.vue:301
 #: frontend/src/pages/host/Bookings.vue:327
-#: frontend/src/pages/host/Reports.vue:306
-#: frontend/src/pages/host/Reports.vue:401 frontend/src/stores/session.ts:50
+#: frontend/src/pages/host/Reports.vue:311
+#: frontend/src/pages/host/Reports.vue:406 frontend/src/stores/session.ts:50
 msgid "Host"
 msgstr ""
 
@@ -4436,7 +4464,7 @@ msgstr ""
 #: frontend/src/pages/host/Integrations.vue:241
 #: frontend/src/pages/host/OAuthApps.vue:112
 #: frontend/src/pages/host/People.vue:454
-#: frontend/src/pages/host/Reports.vue:334
+#: frontend/src/pages/host/Reports.vue:339
 #: frontend/src/pages/host/Settings.vue:224
 #: frontend/src/pages/host/SignInSettings.vue:215
 #: frontend/src/pages/host/SystemSettings.vue:392
@@ -4637,7 +4665,7 @@ msgstr ""
 msgid "Meeting types"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:178
+#: frontend/src/pages/host/Reports.vue:183
 msgid "Meetings held"
 msgstr ""
 
@@ -4831,7 +4859,7 @@ msgstr ""
 msgid "Never holds a token or a secret."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:159
+#: frontend/src/pages/host/Reports.vue:164
 msgid "New"
 msgstr ""
 
@@ -4992,7 +5020,7 @@ msgstr ""
 msgid "No booking email failed in the last 7 days"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:356
+#: frontend/src/pages/host/Reports.vue:361
 msgid "No bookings in this period"
 msgstr ""
 
@@ -5012,8 +5040,8 @@ msgstr ""
 msgid "No cancelled bookings"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:150
-#: frontend/src/pages/host/Reports.vue:158
+#: frontend/src/pages/host/Reports.vue:155
+#: frontend/src/pages/host/Reports.vue:163
 msgid "No change vs previous"
 msgstr ""
 
@@ -5086,6 +5114,10 @@ msgstr ""
 
 #: frontend/src/pages/host/Workspace.vue:336
 msgid "No one takes bookings yet. Make yourself a host in Settings or invite someone, and the link is created."
+msgstr ""
+
+#: benchpress_scheduler/integrations/gmail.py:31
+msgid "No outgoing email account is set up."
 msgstr ""
 
 #: frontend/src/pages/host/Bookings.vue:107
@@ -5176,7 +5208,7 @@ msgid "No-show marked by"
 msgstr ""
 
 #: frontend/src/components/host/reports/BreakdownTable.vue:31
-#: frontend/src/pages/host/Reports.vue:189
+#: frontend/src/pages/host/Reports.vue:194
 msgid "No-shows"
 msgstr ""
 
@@ -5911,15 +5943,15 @@ msgstr ""
 msgid "People who open its link see Page not found. Past bookings stay in Bookings."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:211
+#: frontend/src/pages/host/Reports.vue:216
 msgid "Per day"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:212
+#: frontend/src/pages/host/Reports.vue:217
 msgid "Per week"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:296
+#: frontend/src/pages/host/Reports.vue:301
 msgid "Period"
 msgstr ""
 
@@ -5972,11 +6004,11 @@ msgstr ""
 msgid "Pick a new time"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:211
+#: frontend/src/pages/host/Reports.vue:216
 msgid "Pick a shorter period to see each day."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:323
+#: frontend/src/pages/host/Reports.vue:328
 msgid "Pick a start and an end date to see the report."
 msgstr ""
 
@@ -6425,7 +6457,7 @@ msgid "Replace keys"
 msgstr ""
 
 #: frontend/src/lib/nav.ts:26 frontend/src/lib/tours.ts:228
-#: frontend/src/lib/videos.ts:28 frontend/src/pages/host/Reports.vue:286
+#: frontend/src/lib/videos.ts:28 frontend/src/pages/host/Reports.vue:291
 #: frontend/src/router.host.ts:45
 msgid "Reports"
 msgstr ""
@@ -7196,6 +7228,11 @@ msgstr ""
 msgid "Sending account"
 msgstr ""
 
+#: benchpress_scheduler/integrations/gmail.py:75
+#, python-brace-format
+msgid "Sends from {0}"
+msgstr ""
+
 #. Option for the 'Status' (Select) field in DocType 'Scheduler Job'
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_job/scheduler_job.json:44
 msgid "Sent"
@@ -7839,7 +7876,7 @@ msgstr ""
 #: frontend/src/components/host/assignment/RuleEditor.vue:644
 #: frontend/src/pages/host/EventTypeEditor.vue:119
 #: frontend/src/pages/host/EventTypes.vue:105
-#: frontend/src/pages/host/Reports.vue:303
+#: frontend/src/pages/host/Reports.vue:308
 #: frontend/src/pages/host/TeamDetail.vue:202 frontend/src/router.host.ts:47
 msgid "Team"
 msgstr ""
@@ -7932,6 +7969,10 @@ msgstr ""
 msgid "Thanks. A Scheduler admin checks new accounts. You get an email when yours is ready."
 msgstr ""
 
+#: benchpress_scheduler/integrations/gmail.py:126
+msgid "That address is already used by another email account on this site."
+msgstr ""
+
 #: frontend/src/components/guest/StateScreens.vue:92
 msgid "That date is not open for booking"
 msgstr ""
@@ -8001,12 +8042,12 @@ msgstr ""
 msgid "The Administrator account cannot take bookings. Invite yourself from People with your own email address."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:291
+#: frontend/src/pages/host/Reports.vue:296
 #, python-brace-format
 msgid "The CSV export holds the first {0} booking."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:291
+#: frontend/src/pages/host/Reports.vue:296
 #, python-brace-format
 msgid "The CSV export holds the first {0} bookings."
 msgstr ""
@@ -8123,7 +8164,7 @@ msgstr ""
 msgid "The event type visitors book from the product page."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:265
+#: frontend/src/pages/host/Reports.vue:270
 msgid "The export could not be created. Try again."
 msgstr ""
 
@@ -8270,15 +8311,15 @@ msgstr ""
 msgid "The raw manage token of a mail job. Deleted when the job ends (Sent, Skipped, Dead); kept while Failed so Retry still sends the link."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:328
+#: frontend/src/pages/host/Reports.vue:333
 msgid "The report"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:347
+#: frontend/src/pages/host/Reports.vue:352
 msgid "The report did not load"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:364
+#: frontend/src/pages/host/Reports.vue:369
 msgid "The report did not load. The figures below are from before."
 msgstr ""
 
@@ -8330,7 +8371,7 @@ msgstr ""
 #: frontend/src/pages/host/EventTypeEditor.vue:498
 #: frontend/src/pages/host/EventTypes.vue:273
 #: frontend/src/pages/host/IntegrationLog.vue:143
-#: frontend/src/pages/host/Reports.vue:349
+#: frontend/src/pages/host/Reports.vue:354
 #: frontend/src/pages/host/TeamDetail.vue:221
 msgid "The server ran into a problem. Trying again may help."
 msgstr ""
@@ -8838,7 +8879,7 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_date_override/scheduler_date_override.json:26
 #: frontend/src/pages/host/Bookings.vue:304
 #: frontend/src/pages/host/Bookings.vue:329
-#: frontend/src/pages/host/Reports.vue:300
+#: frontend/src/pages/host/Reports.vue:305
 msgid "To"
 msgstr ""
 
@@ -8930,7 +8971,7 @@ msgstr ""
 msgid "Too many wrong tries. This account is locked for a short time. Wait, then try again."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:357
+#: frontend/src/pages/host/Reports.vue:362
 msgid "Try a longer period or clear the filters. Bookings show here as soon as someone books."
 msgstr ""
 
@@ -8956,8 +8997,8 @@ msgstr ""
 #: frontend/src/pages/host/EventTypes.vue:275
 #: frontend/src/pages/host/EventTypes.vue:291
 #: frontend/src/pages/host/IntegrationLog.vue:145
-#: frontend/src/pages/host/Reports.vue:350
-#: frontend/src/pages/host/Reports.vue:365
+#: frontend/src/pages/host/Reports.vue:355
+#: frontend/src/pages/host/Reports.vue:370
 #: frontend/src/pages/host/Settings.vue:277
 #: frontend/src/pages/host/TeamDetail.vue:222
 msgid "Try again"
@@ -9139,8 +9180,8 @@ msgstr ""
 msgid "Up to {0} days ahead"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:153
-#: frontend/src/pages/host/Reports.vue:161
+#: frontend/src/pages/host/Reports.vue:158
+#: frontend/src/pages/host/Reports.vue:166
 #, python-brace-format
 msgid "Up {0} vs previous"
 msgstr ""
@@ -9501,7 +9542,7 @@ msgstr ""
 msgid "Wednesday"
 msgstr ""
 
-#: frontend/src/components/host/reports/BookingsChart.vue:150
+#: frontend/src/components/host/reports/BookingsChart.vue:151
 msgid "Week"
 msgstr ""
 
@@ -10176,7 +10217,7 @@ msgstr ""
 msgid "Your role cannot see integrations. Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:329
+#: frontend/src/pages/host/Reports.vue:334
 msgid "Your role cannot see reports. Ask a Scheduler admin in your workspace for access."
 msgstr ""
 
@@ -10618,7 +10659,7 @@ msgid "{0} available"
 msgstr ""
 
 #: frontend/src/components/host/TeamCounts.vue:101
-#: frontend/src/components/host/reports/BookingsChart.vue:108
+#: frontend/src/components/host/reports/BookingsChart.vue:109
 #: frontend/src/components/host/reports/Heatmap.vue:38
 #: frontend/src/pages/host/Bookings.vue:119
 #, python-brace-format
@@ -10667,7 +10708,7 @@ msgstr ""
 
 #: frontend/src/components/host/TeamCounts.vue:101
 #: frontend/src/components/host/assignment/summary.ts:170
-#: frontend/src/components/host/reports/BookingsChart.vue:108
+#: frontend/src/components/host/reports/BookingsChart.vue:109
 #: frontend/src/components/host/reports/Heatmap.vue:38
 #: frontend/src/pages/host/Bookings.vue:119
 #, python-brace-format
@@ -10690,7 +10731,7 @@ msgstr ""
 msgid "{0} can take bookings"
 msgstr ""
 
-#: frontend/src/components/host/reports/BookingsChart.vue:109
+#: frontend/src/components/host/reports/BookingsChart.vue:110
 #, python-brace-format
 msgid "{0} cancelled"
 msgstr ""
@@ -10835,6 +10876,11 @@ msgstr ""
 #: benchpress_scheduler/benchpress_scheduler/doctype/scheduler_assignment_rule/scheduler_assignment_rule.py:204
 #, python-brace-format
 msgid "{0} is already in the list."
+msgstr ""
+
+#: benchpress_scheduler/integrations/gmail.py:78
+#, python-brace-format
+msgid "{0} is connected, but it differs from your login address."
 msgstr ""
 
 #: frontend/src/components/host/eventtype/SharePanel.vue:32
@@ -11061,12 +11107,12 @@ msgstr ""
 msgid "{0} now takes demo bookings. Their name, photo and free times are public."
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:183
+#: frontend/src/pages/host/Reports.vue:188
 #, python-brace-format
 msgid "{0} of bookings"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:191
+#: frontend/src/pages/host/Reports.vue:196
 #, python-brace-format
 msgid "{0} of meetings"
 msgstr ""
@@ -11108,17 +11154,17 @@ msgstr ""
 msgid "{0} paused"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:173
+#: frontend/src/pages/host/Reports.vue:178
 #, python-brace-format
 msgid "{0} pending"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:151
+#: frontend/src/pages/host/Reports.vue:156
 #, python-brace-format
 msgid "{0} point"
 msgstr ""
 
-#: frontend/src/pages/host/Reports.vue:151
+#: frontend/src/pages/host/Reports.vue:156
 #, python-brace-format
 msgid "{0} points"
 msgstr ""
@@ -11210,8 +11256,8 @@ msgstr ""
 #: frontend/src/components/host/reports/Heatmap.vue:50
 #: frontend/src/lib/when.ts:33 frontend/src/lib/when.ts:35
 #: frontend/src/pages/guest/ManageBooking.vue:351
-#: frontend/src/pages/host/Reports.vue:242
-#: frontend/src/pages/host/Reports.vue:246
+#: frontend/src/pages/host/Reports.vue:247
+#: frontend/src/pages/host/Reports.vue:251
 #, python-brace-format
 msgid "{0} to {1}"
 msgstr ""

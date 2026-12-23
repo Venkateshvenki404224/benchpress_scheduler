@@ -14,9 +14,17 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
 - **An [API reference](docs/API.md), an [OpenAPI file](docs/openapi.json) and a rule for
   [what stays stable](docs/STABILITY.md) from 1.0.0.** The reference names the stable methods, the internal ones, and
   the documents that are safe to use over Frappe's REST API.
+- **The app and the booking pages show translations (part of #27).** They use Frappe's translation system, so a
+  language file or a Translation record on your site now reaches the screen. Signed-in pages use the person's own
+  language; booking and sign-in pages use the site's. No language ships with the app yet.
 
 ### Changed
 
+- **A site that is not in English now shows some text in its language among English text.** Frappe's own translations
+  cover common words such as "Save", "Cancel" and "Email", and they show on booking pages too. Add Translation records
+  for the rest, or keep the site in English until a language ships.
+- **Hosts keep their own language after a site language change.** Frappe copies the site language to each user when
+  the user is made. A System Manager changes it on the User.
 - **After the upgrade, a site with a host has one new event type, "Book a demo".** It is unlisted, and the upgrade makes
   nobody newly bookable and adds no weekly hours: the event type is Off, unless the product page is already on and its
   host already has hours and another active event type. Where the button is hidden for this, Workspace > Product page

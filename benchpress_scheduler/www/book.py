@@ -7,6 +7,7 @@ Frappe then demands the header)."""
 import frappe
 
 from benchpress_scheduler.branding import get_public_branding
+from benchpress_scheduler.i18n import get_messages
 from benchpress_scheduler.security.headers import page_nonce
 from benchpress_scheduler.www.scheduler import _single, site_lang
 
@@ -32,7 +33,7 @@ def get_context(context):
 		"embed": bool(embed),
 		"lang": lang,
 	}
-	boot = {"sched_boot": sched_boot}
+	boot = {"sched_boot": sched_boot, "__messages": get_messages(lang)}
 	if frappe.session.user != "Guest":
 		boot["csrf_token"] = frappe.sessions.get_csrf_token()
 	context.boot = boot

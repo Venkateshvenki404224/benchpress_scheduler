@@ -3,7 +3,7 @@ import 'vue'
 
 declare module 'vue' {
   interface ComponentCustomProperties {
-    /** Translate: __('Save'), __('Hello {0}', [name]). */
-    __: (text: string, args?: unknown[]) => string
+    /** Translate: __('Save'), __('Hello {0}', [name]), __('Book', null, 'verb'). */
+    __: (text: string, args?: unknown[] | null, context?: string) => string
   }
 }

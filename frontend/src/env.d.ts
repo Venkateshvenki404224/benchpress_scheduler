@@ -5,7 +5,7 @@ interface Window {
   csrf_token?: string
   /** Boot object from the www controllers (plan 40 §3.1). See src/boot.ts. */
   sched_boot?: import('./boot').SchedBoot
-  /** Translations Frappe injects for the session language, if any. */
+  /** This app's translations for the page language, written by the www controllers (i18n.py). */
   __messages?: Record<string, string>
 }
 

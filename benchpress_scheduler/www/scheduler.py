@@ -10,6 +10,7 @@ import frappe
 
 from benchpress_scheduler.api._common import ADMIN_ROLES, SCHEDULER_ROLES
 from benchpress_scheduler.branding import get_public_branding
+from benchpress_scheduler.i18n import get_messages
 from benchpress_scheduler.security.headers import page_nonce
 
 no_cache = 1
@@ -36,11 +37,20 @@ def _single(doctype: str):
 _LANG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
 
-def site_lang() -> str:
-	"""The site language (System Settings `language`, for example 'en' or 'ar') for `<html lang>` and the boot data
-	of both shells (plan 40 §3.6). Anything that is not a plain language tag reads as 'en'."""
-	value = str(frappe.get_system_settings("language") or "").strip()
+def _language_tag(value) -> str:
+	"""Anything that is not a plain language tag reads as 'en'."""
+	value = str(value or "").strip()
 	return value if _LANG.match(value) else "en"
+
+
+def site_lang() -> str:
+	"""The site language (System Settings `language`), for the pages a visitor sees."""
+	return _language_tag(frappe.get_system_settings("language"))
+
+
+def session_lang() -> str:
+	"""The signed-in person's own language, which the server's messages already use."""
+	return _language_tag(frappe.local.lang)
 
 
 def _host_profile(user: str):
@@ -82,7 +92,7 @@ def get_context(context):
 	if user == "Guest":
 		_login_redirect()
 
-	lang = site_lang()
+	lang = session_lang()
 	context.lang = lang
 	user_roles = set(frappe.get_roles(user))
 	if not user_roles & set(SCHEDULER_ROLES + ("System Manager",)):
@@ -116,7 +126,11 @@ def get_context(context):
 		"site_name": site_name,
 		"lang": lang,
 	}
-	context.boot = {"sched_boot": sched_boot, "csrf_token": frappe.sessions.get_csrf_token()}
+	context.boot = {
+		"sched_boot": sched_boot,
+		"csrf_token": frappe.sessions.get_csrf_token(),
+		"__messages": get_messages(lang),
+	}
 	context.csp_nonce = page_nonce()
 	context.no_cache = 1
 	return context

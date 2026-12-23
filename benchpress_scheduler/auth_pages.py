@@ -16,9 +16,10 @@ Each controller keeps Frappe's own page logic and only adds to it:
 The endpoints stay Frappe's own (/api/method/login, user.sign_up, user.reset_password, user.update_password,
 frappe.www.login.send_login_link and the LDAP login method). Nothing is whitelisted for these pages.
 
-The boot object (window.sched_boot, kind 'auth') holds the public branding subset, the site language and the
-switches above. No secret, no token and no other person's data; csrf_token is added only for a signed-in session
-(a Guest has none, and Frappe checks the header only when the session has a token).
+The boot object (window.sched_boot, kind 'auth') holds the public branding subset, the page language (the site's
+for a Guest, else the person's own) and the switches above. No secret, no token and no other person's data;
+csrf_token is added only for a signed-in session (a Guest has none, and Frappe checks the header only when the
+session has a token).
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from benchpress_scheduler.api._common import SCHEDULER_ROLES
 from benchpress_scheduler.branding import _url as branding_url
 from benchpress_scheduler.branding import get_public_branding
 from benchpress_scheduler.compat import get_request_host
+from benchpress_scheduler.i18n import get_messages
 from benchpress_scheduler.security.headers import page_nonce
 
 WELCOME = "welcome"
@@ -149,11 +151,11 @@ def login_settings(context) -> dict:
 
 
 def apply(context, page: str, auth: dict) -> None:
-	"""Put the auth shell's boot object, the language and the CSP nonce on `context`."""
-	from benchpress_scheduler.www.scheduler import site_lang
+	"""Put the auth shell's boot object, translations, the language and the CSP nonce on `context`."""
+	from benchpress_scheduler.www.scheduler import session_lang, site_lang
 
 	user = frappe.session.user
-	lang = site_lang()
+	lang = site_lang() if user == "Guest" else session_lang()
 	boot = {
 		"sched_boot": {
 			"kind": "auth",
@@ -163,7 +165,8 @@ def apply(context, page: str, auth: dict) -> None:
 			"show_powered_by": _show_powered_by(),
 			"lang": lang,
 			"auth": auth,
-		}
+		},
+		"__messages": get_messages(lang),
 	}
 	if user != "Guest":
 		boot["csrf_token"] = frappe.sessions.get_csrf_token()

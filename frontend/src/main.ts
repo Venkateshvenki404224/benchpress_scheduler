@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { dirOf } from './components/ui/UiProvider.vue'
 import { schedFetcher } from './api'
 import { boot } from './boot'
 import { installI18n } from './i18n'
@@ -8,6 +9,11 @@ import { installBranding } from './stores/branding'
 import { installPwa } from './stores/pwa'
 import { plainText, toast } from './lib/toast'
 import './style.css'
+
+// The page language: what the server says (boot.lang).
+const lang = boot.lang || 'en'
+document.documentElement.lang = lang
+document.documentElement.dir = dirOf(lang)
 
 // Tenant colours (light + dark), favicon and theme from the branding record before anything renders.
 installBranding()

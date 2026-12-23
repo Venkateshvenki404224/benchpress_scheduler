@@ -12,15 +12,10 @@ import { computed } from 'vue'
 import { boot } from '@/boot'
 import { UiLink } from '@/components/ui'
 import AuthArt from '@/components/auth/AuthArt.vue'
-import { dirOf } from '@/components/ui/UiProvider.vue'
 import { logoUrl, markUrl, markInitials, orgName } from '@/stores/branding'
 import AccountReady from './AccountReady.vue'
 import SetPassword from './SetPassword.vue'
 import SignIn from './SignIn.vue'
-
-const lang = boot.lang || 'en'
-document.documentElement.lang = lang
-document.documentElement.dir = dirOf(lang)
 
 const view = computed(() => (boot.page === 'update-password' ? SetPassword : boot.page === 'welcome' ? AccountReady : SignIn))
 const logo = computed(() => logoUrl())

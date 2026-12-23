@@ -25,6 +25,37 @@
 
 5. Before you change a screen, a component or an email, read [UI standards](UI-STANDARDS.md): every rule with its source link, the check that enforces it, and how to add a component.
 
+## Translations
+
+The app uses Frappe's translation system. Mark text with `__()` in the frontend (`__('Book', null, 'verb')` gives the
+translator a context) and `_()` in Python. `benchpress_scheduler/locale/main.pot` lists every marked string, and only
+those strings are sent to the pages.
+
+**After you add, change or remove text**, run this in the `frappe-bench` folder (it needs no site) and commit the file:
+
+```sh
+bench generate-pot-file --app benchpress_scheduler
+```
+
+The server tests job on Frappe `version-16` fails when the file is out of date; dates and line numbers do not count.
+Restart the bench afterwards: each server process reads the file once. Test files are left out
+(`babel_extractors.csv`). If two branches both changed text and `main.pot` conflicts, generate
+it again.
+
+**To try a translation** without a language file, add a **Translation** record in Desk (language, source text,
+translated text), then reload the page. For a language file (`locale/<language>.po`), run
+`bench build --app benchpress_scheduler` and then `bench --site <site> clear-cache`: Frappe caches translations.
+
+Which language a page uses:
+
+| Page | Language |
+| :-- | :-- |
+| `/scheduler`, its "not allowed" page, `/welcome`, signed-in `/update-password` | The person's own (User > Language) |
+| `/book`, `/login`, `/update-password` from an email link | The site's (System Settings > Language) |
+
+Frappe copies the site language to each user when the user is made. After you change the site language, existing
+hosts keep the old one until a System Manager changes it on their User.
+
 ## Branches and releases
 
 - **`main` holds the latest release.** `bench get-app ... --branch main` installs it, and a Frappe Cloud bench group

@@ -1,0 +1,3 @@
+**.vitest.ts,ignore
+benchpress_scheduler/tests/**,ignore
+**.ts,frappe.gettext.extractors.javascript.extract

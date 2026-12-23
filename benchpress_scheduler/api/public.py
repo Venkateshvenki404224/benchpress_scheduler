@@ -467,15 +467,14 @@ def _validate_create(start, name, email, tz, answers, consent, idempotency_key, 
 	if not isinstance(answers, dict):
 		bad.append("answers")
 	else:
-		qtypes = {q.key: q.type for q in ev.get("questions") or []}
-		keys = set(qtypes)
+		keys = {q.key for q in ev.get("questions") or []}
 		if len(answers) > MAX_ANSWER_KEYS:
 			bad.append("answers")
 		else:
 			for k, v in answers.items():
 				if k not in keys:
 					bad.append(f"answers.{k}" if isinstance(k, str) and _ANSWER_KEY.match(k) else "answers")
-				elif isinstance(v, str) and len(v) > (2000 if qtypes[k] == "long text" else 1000):
+				elif isinstance(v, str) and len(v) > engine.ANSWER_MAX:
 					bad.append(f"answers.{k}")
 		try:
 			if len(json.dumps(answers, default=str).encode("utf-8")) > MAX_ANSWERS_BYTES:

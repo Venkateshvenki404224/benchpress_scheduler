@@ -82,6 +82,7 @@ class GuestCase(IntegrationTestCase):
 			questions=[
 				{"key": "company", "label": "Company", "type": "short text", "required": 0},
 				{"key": "plan", "label": "Plan", "type": "dropdown", "required": 0, "options": "Basic\nPro"},
+				{"key": "notes", "label": "Notes", "type": "long text", "required": 0},
 			],
 		)
 		cls.ref = cls.ev.route_key
@@ -173,7 +174,7 @@ class TestGuestApi(GuestCase):
 		self.assertIn(self.ev.slug, [e["slug"] for e in page["events"]])
 		page = public.get_public_page(event_ref=self.ref)
 		self.assertEqual(page["event"]["title"], self.ev.title)
-		self.assertEqual([q["key"] for q in page["event"]["questions"]], ["company", "plan"])
+		self.assertEqual([q["key"] for q in page["event"]["questions"]], ["company", "plan", "notes"])
 		self.assertEqual(page["event"]["questions"][1]["options"], ["Basic", "Pro"])
 		month = start_in()[:7]
 		self.assertTrue(page["event"]["first_month"] <= month <= page["event"]["last_month"])
@@ -227,6 +228,7 @@ class TestGuestApi(GuestCase):
 			({"answers": {"unknown": "x"}}, "answers.unknown"),
 			({"answers": {"plan": "Gold"}}, "answers.plan"),
 			({"answers": {"company": "x" * 1001}}, "answers.company"),
+			({"answers": {"notes": "x" * 1001}}, "answers.notes"),
 			({"answers": {"company": "x" * 9000}}, "answers"),
 			({"answers": {f"k{i}": "x" for i in range(60)}}, "answers"),
 			({"idempotency_key": "short"}, "idempotency_key"),
@@ -239,6 +241,10 @@ class TestGuestApi(GuestCase):
 			self.assertEqual(sched_code(), "INVALID", str(override))
 			self.assertIn(field, frappe.local.response["sched_error"]["data"]["fields"], str(override))
 		self.assertEqual(frappe.db.count("Scheduler Booking", {"event_type": self.ev.name}), 0)
+
+	def test_a_long_text_answer_of_the_most_characters_is_kept(self):
+		made = self.create(answers={"notes": "x" * 1000})
+		self.assertEqual(public.get_booking(token=made["manage_token"])["answers"]["notes"], "x" * 1000)
 
 	def test_other_methods_validate_too(self):
 		token = secrets.token_urlsafe(32)

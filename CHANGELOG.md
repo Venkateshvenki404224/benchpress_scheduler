@@ -38,6 +38,9 @@ All notable changes to Benchpress Scheduler are listed here. The format follows
   Benchpress is involved, so the setup card, the Google keys request, the Email page, the dashboard email
   warning, the health panel, the System page and the sign-in warnings now say "System Manager (your site administrator)" or "your site administrator". The Settings
   group for System Managers is now called **Site administration**.
+- **A long text answer over 1,000 characters sent through the API is refused with the `INVALID` code and the question's
+  key.** One check allowed 2,000 characters and the next only 1,000, so the refusal came without them. The booking page
+  already stops at 1,000.
 
 ## [0.3.2] - 2026-12-17
 

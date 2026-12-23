@@ -10,7 +10,7 @@
 // shows only when a row on the page can be retried.
 import { computed } from 'vue'
 import { UiBadge, UiButton, UiLink, UiTable, type UiColumn } from '@/components/ui'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import { PART_LABEL, PROVIDER_NAME, relativeTime } from './state'
 
 export interface JobRow {
@@ -62,7 +62,7 @@ const COLUMNS = computed<UiColumn[]>(() => [
 const when = (r: JobRow) => relativeTime(r.modified)
 const exact = (r: JobRow) => {
   const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(r.modified) ? r.modified : String(r.modified || '').replace(' ', 'T') + 'Z')
-  return Number.isNaN(t) ? r.modified : new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(t)
+  return Number.isNaN(t) ? r.modified : new Intl.DateTimeFormat(pageLocale() || document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(t)
 }
 // The service in words. A job with no linked account reports only its kind ("calendar"): it reads "Calendar".
 const KIND_PART: Record<string, string> = { calendar: __('Calendar'), meeting: __('Meeting') }

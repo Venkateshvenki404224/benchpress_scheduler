@@ -34,7 +34,7 @@ import {
 } from '@/components/ui'
 import type { UiDataStatus, UiTab } from '@/components/ui'
 import { api } from '@/api'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import { errorMessage } from '@/lib/errors'
 import { useHostSearch } from '@/lib/hostSearch'
 import { groupBySlot, zoneLabel } from '@/lib/when'
@@ -115,7 +115,7 @@ const empty = computed(() => EMPTY[tab.value] || EMPTY.upcoming)
 const meetings = computed(() => groupBySlot(rows.value as never[]).length)
 const totalText = computed(() => {
   const bookings = capped.value
-    ? __('{0}+ bookings', [total.value.toLocaleString()])
+    ? __('{0}+ bookings', [total.value.toLocaleString(pageLocale())])
     : plural(total.value, __('{0} booking'), __('{0} bookings'))
   if (meetings.value === rows.value.length) return bookings
   const shown = plural(meetings.value, __('{0} meeting'), __('{0} meetings'))

@@ -48,17 +48,18 @@ export function groupByLocalDate(slots: Slot[], tz: string): Record<string, Slot
 // (notify/mail.py _fmt_time), so the guest pages do too: the day period in lower case, a no-break space before it so
 // a time never wraps, and two-digit hours on the 24 hour clock.
 const timeFmtCache = new Map<string, Intl.DateTimeFormat>();
-export function formatTime(iso: string, tz: string, hour12 = true): string {
-  const key = `${tz}|${hour12 ? 12 : 24}`;
+// `locale` is the page language on a page that is not English (pageLocale()); its day period is left as Intl writes it.
+export function formatTime(iso: string, tz: string, hour12 = true, locale?: string): string {
+  const key = `${locale || ""}|${tz}|${hour12 ? 12 : 24}`;
   let f = timeFmtCache.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat("en", {
+    f = new Intl.DateTimeFormat(locale || "en", {
       timeZone: tz, hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", hourCycle: hour12 ? "h12" : "h23",
     });
     timeFmtCache.set(key, f);
   }
   return f
     .formatToParts(new Date(iso))
-    .map((p) => (p.type === "dayPeriod" ? p.value.toLowerCase() : p.type === "literal" && /^\s+$/.test(p.value) ? "\u00a0" : p.value))
+    .map((p) => (p.type === "dayPeriod" && !locale ? p.value.toLowerCase() : p.type === "literal" && /^\s+$/.test(p.value) ? "\u00a0" : p.value))
     .join("");
 }

@@ -13,7 +13,7 @@ import { UiButton, UiDataState, UiLink, UiPanel, UiSkeleton, UiTable, UiVisually
 import { api } from '@/api'
 import { settingsTo } from '@/lib/settingsLink'
 import { isAdmin } from '@/stores/session'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 
 export interface CountRow {
   host: string
@@ -51,7 +51,7 @@ async function load(quiet = false) {
   }
 }
 
-const nf = new Intl.NumberFormat()
+const nf = new Intl.NumberFormat(pageLocale())
 const countOf = (r: CountRow) => Number(r.count ?? r.confirmed ?? 0)
 const columns = computed(() => [
   { key: 'host', label: __('Host'), primary: true },

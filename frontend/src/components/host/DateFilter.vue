@@ -5,7 +5,7 @@
 // and focus returns to the button. Test id: date-<label> on the button (kept).
 import { computed, ref, useId } from 'vue'
 import { UiButton, UiCalendar, UiPopover } from '@/components/ui'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 
 const props = defineProps<{ modelValue: string; label: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
@@ -16,7 +16,7 @@ const id = useId()
 const shown = computed(() => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(props.modelValue || '')) return __('Any date')
   const d = new Date(props.modelValue + 'T12:00:00Z')
-  return isNaN(d.getTime()) ? props.modelValue : new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(d)
+  return isNaN(d.getTime()) ? props.modelValue : new Intl.DateTimeFormat(pageLocale(), { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(d)
 })
 function pick(v: string | null) {
   emit('update:modelValue', v || '')

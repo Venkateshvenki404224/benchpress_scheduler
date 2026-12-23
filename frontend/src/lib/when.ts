@@ -1,6 +1,6 @@
 // Booking times for the host app: always the host's zone (profile, else the browser's), with the zone name.
 // UTC is only the wire format. Used by BookingTable, BookingDrawer and ReschedulePicker.
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { session } from '@/stores/session'
 import { canonicalZone } from '@/lib/zones'
 
@@ -19,7 +19,7 @@ export const hour12 = () => (session.host?.time_format || session.settings?.time
 export function fmt(iso: string, opts: Intl.DateTimeFormatOptions, zone = hostZone()): string {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat(undefined, { timeZone: zone, hour12: hour12(), ...opts }).format(d)
+  return new Intl.DateTimeFormat(pageLocale(), { timeZone: zone, hour12: hour12(), ...opts }).format(d)
 }
 
 /** '9:00 to 10:00 AM' (one meridiem when both ends share it), '09:00 to 10:00' in 24 h. No zone: show it once per list. */
@@ -37,7 +37,7 @@ export function timeRange(start: string, end: string): string {
 /** The host's zone name once, for a list heading: 'India Standard Time (Asia/Kolkata)'. */
 export const zoneLabel = () => {
   const z = hostZone()
-  const long = new Intl.DateTimeFormat(undefined, { timeZone: z, timeZoneName: 'long' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value
+  const long = new Intl.DateTimeFormat(pageLocale(), { timeZone: z, timeZoneName: 'long' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value
   return long && long !== z ? `${long} (${z})` : z
 }
 
@@ -70,7 +70,14 @@ export function groupBySlot<T extends SlotRow>(rows: T[]): (T & { more: T[] })[]
 }
 export const dayLabel = (iso: string) => fmt(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 export const dayLong = (iso: string) => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-export const zoneAbbr = (iso: string) => fmt(iso, { timeZoneName: 'short' }).split(' ').pop() || ''
+export function zoneAbbr(iso: string): string {
+  const locale = pageLocale()
+  const d = new Date(iso)
+  // Other languages do not all write the zone last.
+  if (!locale || isNaN(d.getTime())) return fmt(iso, { timeZoneName: 'short' }).split(' ').pop() || ''
+  const parts = new Intl.DateTimeFormat(locale, { timeZone: hostZone(), timeZoneName: 'short' }).formatToParts(d)
+  return parts.find((p) => p.type === 'timeZoneName')?.value || ''
+}
 export const dateTime = (iso: string) => `${dayLabel(iso)}, ${fmt(iso, { hour: 'numeric', minute: '2-digit' })} ${zoneAbbr(iso)}`
 
 /** 'YYYY-MM-DD' of an instant in the host's zone. */

@@ -12,7 +12,7 @@
 // The manage token lives in memory only (never storage, never logged).
 import { computed, reactive } from 'vue'
 import { api, ApiError } from '@/api'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { boot } from '@/boot'
 import { canonicalZone } from '@/lib/zones'
 import {
@@ -218,7 +218,7 @@ export function createBookingStore(eventRef: string, search: string | URLSearchP
   const selectedSlot = computed(() => (s.start ? s.slots[s.start] || null : null))
 
   function slotLabel(iso: string): string {
-    return formatTime(iso, s.tz, s.hour12)
+    return formatTime(iso, s.tz, s.hour12, pageLocale())
   }
 
   function inWindow(month: string): boolean {

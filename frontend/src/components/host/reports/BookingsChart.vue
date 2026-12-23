@@ -10,7 +10,7 @@
 // 'YYYY-MM-DD' (a day, or the Monday of a week) and are formatted without a time zone.
 // No colour literal in this folder (DS-09): every colour is a var() of src/design/tokens.css.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
-import { __, plural } from '@/i18n'
+import { __, plural, pageLocale } from '@/i18n'
 import UiTable from '@/components/ui/UiTable.vue'
 
 export interface SeriesPoint {
@@ -100,11 +100,12 @@ const bars = computed(() =>
 )
 
 const parse = (iso: string) => new Date(iso + 'T12:00:00Z')
-const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', ...opts }).format(parse(iso))
+const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(pageLocale(), { timeZone: 'UTC', ...opts }).format(parse(iso))
 const short = (iso: string) => fmt(iso, { day: 'numeric', month: 'short' })
 const long = (iso: string) =>
   props.grain === 'week' ? __('Week of {0}', [fmt(iso, { day: 'numeric', month: 'short', year: 'numeric' })]) : fmt(iso, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })
-const nf = new Intl.NumberFormat()
+const nf = new Intl.NumberFormat(pageLocale())
+const tick = (n: number) => (pageLocale() ? nf.format(n) : String(n)) // English keeps its plain axis: 5000
 const bookingsText = (n: number) => plural(n, __('{0} booking'), __('{0} bookings'), nf.format(n))
 const cancelledText = (n: number) => __('{0} cancelled', [nf.format(n)])
 
@@ -178,7 +179,7 @@ const tableRows = computed(() => props.series.map((s) => ({ key: s.date, when: l
         <rect v-if="tip" :x="PAD.left + slot * tip.i" :y="PAD.top" :width="slot" :height="innerH" class="bc-band" />
         <template v-for="t in ticks" :key="t">
           <line :x1="PAD.left" :x2="width - PAD.right" :y1="y(t)" :y2="y(t)" class="bc-grid" />
-          <text :x="PAD.left - 8" :y="y(t) + 4" text-anchor="end" class="bc-axis">{{ t }}</text>
+          <text :x="PAD.left - 8" :y="y(t) + 4" text-anchor="end" class="bc-axis">{{ tick(t) }}</text>
         </template>
       </g>
       <g aria-hidden="true">

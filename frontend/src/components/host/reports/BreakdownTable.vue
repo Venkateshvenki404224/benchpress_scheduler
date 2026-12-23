@@ -8,7 +8,7 @@
 // bar sits before the count so the counts line up at the end edge. From 640 px the table keeps 460 px and scrolls sideways
 // if a panel is ever narrower (none is at 640, 768, 1366 or 1920 px).
 import { computed } from 'vue'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import UiTable from '@/components/ui/UiTable.vue'
 
 export interface BreakdownRow {
@@ -22,7 +22,7 @@ export interface BreakdownRow {
   share: number
 }
 const props = defineProps<{ rows: BreakdownRow[]; firstColumn: string; testid: string }>()
-const nf = new Intl.NumberFormat()
+const nf = new Intl.NumberFormat(pageLocale())
 const columns = computed(() => [
   { key: 'label', label: props.firstColumn, class: 'max-w-[220px]' },
   { key: 'total', label: __('Bookings'), class: 'sm:w-[38%]' },

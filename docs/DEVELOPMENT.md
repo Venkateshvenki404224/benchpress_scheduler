@@ -45,6 +45,9 @@ Frappe's extractor reads only a literal written inside the call, so:
 
 `yarn test` fails for a literal `__()` that `main.pot` does not have.
 
+**To format a date, time, list or number** that people read, pass `pageLocale()` from `@/i18n` to `Intl` or
+`toLocaleString` (`formatTime` in `guest/lib` takes it as its last argument). It is `undefined` on an English page.
+
 **After you add, change or remove text**, run this in the `frappe-bench` folder (it needs no site) and commit the file:
 
 ```sh

@@ -12,7 +12,7 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { boot } from '@/boot'
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 import { postToParent } from '@/lib/parent'
 import { pageTitleFor } from '@/stores/branding'
 import { addMonth, createBookingStore, weekStartIndex } from '@/stores/booking'
@@ -59,7 +59,7 @@ const noTimes = computed(() => bk.state === 'ready' && bk.monthLoaded && !bk.mon
 const chosenLabel = computed(() => {
   if (!bk.start) return ''
   try {
-    const d = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: bk.tz }).format(new Date(bk.start))
+    const d = new Intl.DateTimeFormat(pageLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: bk.tz }).format(new Date(bk.start))
     return `${d.replace(/,/g, '')}, ${bk.slotLabel(bk.start)}`
   } catch {
     return bk.slotLabel(bk.start)
@@ -82,7 +82,7 @@ const grid = computed(() => {
 function fmtMonth(m?: string): string {
   if (!m) return ''
   try {
-    return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m + '-01T12:00:00Z'))
+    return new Intl.DateTimeFormat(pageLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m + '-01T12:00:00Z'))
   } catch {
     return m
   }

@@ -2,7 +2,7 @@
 // provider the sign-in page shows: on, with a client ID, a base address and a stored secret (frappe/www/login.py).
 // Before a change that can lower the count, the screen judges it here: refuse at 0, ask before password goes off,
 // else save. The server refuses the same changes (benchpress_scheduler/sign_in_guard.py); this says it before the click.
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 
 export interface LoginKey {
   name: string
@@ -83,7 +83,7 @@ export function onlyWay(state: WaysState): string | null {
 
 export function joinWords(words: string[]): string {
   if (typeof Intl !== 'undefined' && 'ListFormat' in Intl) {
-    const lang = document.documentElement.lang || 'en'
+    const lang = pageLocale() || document.documentElement.lang || 'en'
     return new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(words)
   }
   return words.join(', ')

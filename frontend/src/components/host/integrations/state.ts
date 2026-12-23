@@ -1,6 +1,6 @@
 // Integration card words (design notes 3.2, plan 3.5). The badge label comes ONLY from the server's `state`.
 // "Connected" is printed for state `connected` and nowhere else (G15): do not write that word in any other string.
-import { __ } from '@/i18n'
+import { __, pageLocale } from '@/i18n'
 
 export interface CardCalendar {
   id: string
@@ -70,7 +70,7 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso.replace(' ', 'T') + 'Z')
   if (Number.isNaN(t)) return ''
   const s = Math.round((t - now) / 1000)
-  const rtf = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' })
+  const rtf = new Intl.RelativeTimeFormat(pageLocale() || document.documentElement.lang || undefined, { numeric: 'auto' })
   const abs = Math.abs(s)
   if (abs < 60) return rtf.format(0, 'second')
   if (abs < 3600) return rtf.format(Math.round(s / 60), 'minute')

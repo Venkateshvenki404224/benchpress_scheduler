@@ -6,6 +6,7 @@
 // Translations come from the dictionary the server puts on the page (window.__messages): 'text:context' first,
 // then 'text', else the text itself is shown.
 import type { App } from 'vue'
+import { boot } from './boot'
 
 export function __(text: string, args?: unknown[] | null, context?: string): string {
   const dict = (typeof window !== 'undefined' && window.__messages) || {}
@@ -22,6 +23,28 @@ const fill = (text: string, args: unknown[]) => text.replace(/\{(\d+)\}/g, (m, i
  *    plural(3, __('{0} booking'), __('{0} bookings'), '3,000') -> '3,000 bookings' (optional display text for {0}) */
 export function plural(n: number, one: string, many: string, shown?: string | number, args: unknown[] = []): string {
   return fill(n === 1 ? one : many, [shown ?? n, ...args])
+}
+
+const localeOf = (tag: string) => {
+  try {
+    return new Intl.Locale(tag.replace(/_/g, '-'))
+  } catch {
+    return undefined
+  }
+}
+
+/** The locale to give Intl for what people read. Undefined on an English page: the browser's own format is kept.
+ * Else the browser's locale when it is the page's language (page de, browser de-AT: de-AT), else the page's, with the
+ * Gregorian calendar and Latin digits: 'de-AT-u-ca-gregory-nu-latn'. */
+export function pageLocale(): string | undefined {
+  const page = localeOf(boot.lang || 'en')
+  if (!page || page.language === 'en') return undefined
+  const own = localeOf((typeof navigator !== 'undefined' && navigator.language) || '')
+  // the same script too: a zh-TW page in a zh-CN browser stays in traditional characters
+  const locale = own?.language === page.language && own.maximize().script === page.maximize().script ? own : page
+  // The calendar grid and plain counts are always Gregorian and in Latin digits: Thai (Buddhist years) or Persian
+  // (own calendar and digits) would otherwise show two years or two kinds of digits on one screen.
+  return new Intl.Locale(locale, { calendar: 'gregory', numberingSystem: 'latn' }).toString()
 }
 
 export function installI18n(app: App): void {

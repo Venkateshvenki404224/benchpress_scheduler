@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Settings (ux spec 44 section 6.11; plan 40 S-13): my profile (photo, name, booking link, bio), time zone and time
-// format, my calendars and my mailbox. One column. Profile and Time are one UiForm saved by "Save" under both panels
+// Settings (ux spec 44 section 6.11; plan 40 S-13): my profile (photo, name, booking link, bio), language, time zone
+// and time format, my calendars and my mailbox. One column. Profile and Time are one UiForm saved by "Save" under both panels
 // (47 host 8, 48 M14: not inside the Time panel, where it read as saving Time only; Workspace and Branding put Save
 // below their cards the same way); "Saved" shows beside it (settings-saved) until the next edit, then "Unsaved changes" (no toast, section
 // 10). Errors show by their field (UiForm), typed values stay. The calendar and mailbox rows show the state the API
@@ -8,6 +8,8 @@
 // An admin with no host profile (for example the site's Administrator) edits their own account here (AccountForm: photo,
 // name, time zone; owner, 12 Dec 2026), with one short line under it about taking bookings: Make me a host (not for
 // Administrator) or Open People.
+// The language is on the person's User, not their Scheduler Host: Save writes the profile first, then a changed
+// language, and reloads the page only when both worked.
 // The six states go through UiDataState.
 import { settingsTo } from '@/lib/settingsLink'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -15,6 +17,7 @@ import { createResource } from 'frappe-ui'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ProfileForm, { type ProfileData } from '@/components/host/ProfileForm.vue'
 import AccountForm from '@/components/host/AccountForm.vue'
+import LanguageSelect from '@/components/host/LanguageSelect.vue'
 import CalendarSelect from '@/components/host/integrations/CalendarSelect.vue'
 import MailLine from '@/components/host/integrations/MailLine.vue'
 import { badgeOf, type MailState } from '@/components/host/integrations/state'
@@ -49,6 +52,12 @@ const HOST = 'Scheduler Host'
 const hostValues = createResource<(Profile & { name: string }) | null>({ url: 'frappe.client.get_value', method: 'GET' })
 const setHost = createResource<Profile>({ url: 'frappe.client.set_value' })
 const hostName = ref('')
+const userValues = createResource<{ language?: string | null } | null>({ url: 'frappe.client.get_value', method: 'GET' })
+const setUser = createResource({ url: 'frappe.client.set_value' })
+const language = ref('')
+const savedLanguage = ref('')
+const languageUnread = ref(false)
+const languageError = ref<unknown>(null)
 interface Card {
   provider: string
   scope?: string
@@ -110,6 +119,16 @@ async function loadCards() {
   }
 }
 
+async function loadLanguage() {
+  try {
+    const row = await userValues.fetch({ doctype: 'User', filters: { name: session.user }, fieldname: ['language'] })
+    language.value = savedLanguage.value = row?.language || ''
+    languageUnread.value = false
+  } catch {
+    languageUnread.value = true
+  }
+}
+
 async function load() {
   if (noHost) {
     loading.value = false
@@ -124,6 +143,7 @@ async function load() {
     hostName.value = p.name
     form.value = Object.assign({ display_name: '', slug: '', photo: '', bio: '', timezone: 'UTC' }, p, { time_format: fmt(p?.time_format) })
     loaded.value = { ...form.value }
+    await loadLanguage()
     status.value = 'idle'
   } catch (e) {
     loadError.value = e
@@ -135,9 +155,11 @@ async function load() {
 onMounted(load)
 
 const EDITED: (keyof Profile)[] = ['display_name', 'slug', 'photo', 'bio', 'timezone', 'time_format']
-const dirty = computed(() => !!form.value && !!loaded.value && EDITED.some((k) => String(form.value![k] ?? '') !== String(loaded.value![k] ?? '')))
+const dirty = computed(
+  () => !!form.value && !!loaded.value && (language.value !== savedLanguage.value || EDITED.some((k) => String(form.value![k] ?? '') !== String(loaded.value![k] ?? ''))),
+)
 watch(
-  form,
+  [form, language],
   () => {
     if (status.value !== 'idle' && dirty.value) status.value = 'idle'
   },
@@ -148,6 +170,7 @@ const hasFieldErrors = computed(() => Object.keys(formErrors.value).length > 0)
 async function save() {
   if (!form.value) return
   saveError.value = null
+  languageError.value = null
   const errs: Record<string, string> = {}
   if (!form.value.display_name.trim()) errs.display_name = __('Enter your name.')
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(form.value.slug)) errs.slug = __('Use 3 to 50 lower-case letters, numbers and hyphens, not starting or ending with a hyphen.')
@@ -162,7 +185,7 @@ async function save() {
     const saved = await setHost.submit({ doctype: HOST, name: hostName.value, fieldname: values })
     form.value = { ...form.value, ...saved, time_format: fmt(saved?.time_format) }
     loaded.value = { ...form.value }
-    status.value = 'saved'
+    if (await saveLanguage()) status.value = 'saved'
   } catch (e: any) {
     const msg = errorMessage(e)
     const fields = e instanceof ApiError ? e.data?.fields : null
@@ -175,11 +198,28 @@ async function save() {
     saving.value = false
   }
 }
-const notSaved = computed(() =>
-  hasFieldErrors.value || (saveError.value instanceof ApiError && Array.isArray(saveError.value.data?.fields) && saveError.value.data.fields.length)
+/** After the profile: false when the language could not be saved; the choice stays for another try. */
+async function saveLanguage() {
+  if (language.value === savedLanguage.value) return true
+  try {
+    await setUser.submit({ doctype: 'User', name: session.user, fieldname: { language: language.value } })
+  } catch (e: any) {
+    const message = e?.data?.fields?.language
+    if (message) formErrors.value = { language: String(message) }
+    languageError.value = e
+    status.value = 'error'
+    return false
+  }
+  savedLanguage.value = language.value
+  window.location.reload()
+  return true
+}
+const notSaved = computed(() => {
+  if (languageError.value) return __('Profile saved. Language not saved. {0}', [errorMessage(languageError.value)])
+  return hasFieldErrors.value || (saveError.value instanceof ApiError && Array.isArray(saveError.value.data?.fields) && saveError.value.data.fields.length)
     ? __('Not saved. Fix the fields marked above.')
-    : __('Not saved. {0}', [errorMessage(saveError.value)]),
-)
+    : __('Not saved. {0}', [errorMessage(saveError.value)])
+})
 
 const formatOptions = computed(() => [
   { value: '12h', label: __('12 hour') },
@@ -234,8 +274,9 @@ const googleReady = computed(() => allCards.value.some((c) => c.provider === 'go
             <ProfileForm :model-value="form" :saved-photo="loaded?.photo" @update:model-value="(v: ProfileData) => form && (form = { ...form, ...v })" />
           </UiPanel>
 
-          <UiPanel :title="__('Time')">
+          <UiPanel :title="__('Language and time')">
             <div class="grid gap-5 sm:grid-cols-2">
+              <LanguageSelect v-model="language" :error="formErrors.language" :unread="languageUnread" :disabled="saving" />
               <UiCombobox
                 :model-value="form.timezone"
                 :options="zoneOptions(form.timezone)"

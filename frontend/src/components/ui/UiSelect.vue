@@ -126,7 +126,7 @@ const ITEM: Record<UiSize, string> = { sm: 'min-h-8', md: 'min-h-8', lg: 'min-h-
       >
         <span class="flex min-w-0 items-center gap-2">
           <slot name="trigger-prefix" />
-          <SelectValue :placeholder="placeholder ?? __('Choose')" class="truncate">{{ selectedLabel }}</SelectValue>
+          <SelectValue :placeholder="placeholder ?? __('Choose')" class="truncate"><template v-if="selectedLabel">{{ selectedLabel }}</template></SelectValue>
         </span>
         <SelectIcon class="shrink-0 text-ink-2"><span class="lucide-chevron-down size-4" aria-hidden="true"></span></SelectIcon>
       </SelectTrigger>

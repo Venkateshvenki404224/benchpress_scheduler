@@ -15,7 +15,7 @@ const open = defineModel<boolean>('open', { required: true })
     <ol class="mt-5 flex flex-col gap-4">
       <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 text-sm text-ink">
         <span class="text-ink-2 tabular-nums" aria-hidden="true">1</span>
-        <span>{{ __('Set up their profile: name, photo and time zone, in Settings.') }}</span>
+        <span>{{ __('Set up their profile: name, photo, language and time zone, in Settings.') }}</span>
       </li>
       <li class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 text-sm text-ink">
         <span class="text-ink-2 tabular-nums" aria-hidden="true">2</span>

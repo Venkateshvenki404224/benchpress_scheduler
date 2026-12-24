@@ -1,5 +1,5 @@
 """Settings › Profile (owner, 12 Dec 2026): every signed-in person reads and saves their own User (name, photo, time
-zone) through Frappe's REST (`frappe.client`, findings 1.2). user_account.check_own_account names each wrong field; it
+zone, language) through Frappe's REST (`frappe.client`, findings 1.2). user_account.check_own_account names each wrong field; it
 applies only to a person's own record, so sign-up, social sign-in and an admin's changes run as Frappe has them.
 Rolled back."""
 
@@ -8,7 +8,7 @@ from frappe.tests import IntegrationTestCase
 
 from benchpress_scheduler.tests import rest
 
-ACCOUNT_FIELDS = ["email", "first_name", "last_name", "full_name", "user_image", "time_zone"]
+ACCOUNT_FIELDS = ["email", "first_name", "last_name", "full_name", "user_image", "time_zone", "language"]
 HOST = "t-account-host@example.com"
 OTHER = "t-account-other@example.com"
 
@@ -19,6 +19,13 @@ def make_user(email: str, roles: list[str]) -> str:
 			{"doctype": "User", "email": email, "first_name": "Test", "send_welcome_email": 0, "roles": [{"role": r} for r in roles]}
 		).insert(ignore_permissions=True)
 	return email
+
+
+def a_language(enabled: int, other_than: str | None = None) -> str:
+	filters = {"enabled": enabled, "name": ["not in", ["en", other_than or "en"]]}
+	name = frappe.db.get_value("Language", filters)
+	assert name, f"the site has no Language with enabled={enabled}"
+	return name
 
 
 class TestOwnAccount(IntegrationTestCase):
@@ -49,6 +56,23 @@ class TestOwnAccount(IntegrationTestCase):
 		out = self.save({"first_name": " Renamed ", "last_name": "Host", "time_zone": "Europe/London"})
 		self.assertEqual((out["first_name"], out["last_name"], out["time_zone"]), ("Renamed", "Host", "Europe/London"))
 		self.assertEqual(frappe.db.get_value("User", HOST, "full_name"), "Renamed Host")
+
+	def test_a_host_changes_their_own_language(self):
+		language = a_language(1, other_than=frappe.db.get_value("User", HOST, "language"))
+		self.assertEqual(self.save({"language": language})["language"], language)
+		self.assertEqual(frappe.db.get_value("User", HOST, "language"), language)
+
+	def test_a_disabled_language_is_refused_on_the_language_field(self):
+		before = frappe.db.get_value("User", HOST, "language")
+		errors = self.errors_of({"language": a_language(0)})
+		self.assertEqual(errors, {"language": "Pick a language from the list."})
+		self.assertEqual(frappe.db.get_value("User", HOST, "language"), before)
+
+	def test_a_language_disabled_after_it_was_chosen_does_not_block_other_changes(self):
+		disabled = a_language(0)
+		frappe.db.set_value("User", HOST, "language", disabled)
+		out = self.save({"first_name": "Renamed", "language": disabled})
+		self.assertEqual((out["first_name"], out["language"]), ("Renamed", disabled))
 
 	def test_each_field_gets_its_own_message_that_says_what_to_do(self):
 		# fix round 1, D3: no shared "Please check the highlighted fields.", no "please"
@@ -109,7 +133,7 @@ class TestOwnAccount(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("User", HOST, "user_image"), "https://lh3.example.com/other.png")
 
 	def test_a_host_changes_nothing_else_on_their_own_user(self):
-		"""Frappe lets a user write their own User at permission level 0; a host may change only name, photo and zone.
+		"""Frappe lets a user write their own User at permission level 0; a host may change only name, photo, zone and language.
 		A password goes through Frappe's update_password, which asks for the old one."""
 		stored = frappe.db.get_value("User", HOST, ["enabled", "username", "simultaneous_sessions"], as_dict=True)
 		for values in (
@@ -120,6 +144,7 @@ class TestOwnAccount(IntegrationTestCase):
 			{"redirect_url": "https://evil.example.com"},
 			{"last_password_reset_date": "2020-01-01"},
 			{"first_name": "Allowed", "enabled": 0},  # an allowed field does not carry a refused one through
+			{"language": a_language(1), "enabled": 0},
 			{"social_logins": [{"provider": "google", "userid": "fake-id"}]},
 		):
 			frappe.db.savepoint("account_guard")
